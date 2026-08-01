@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/assets/css/premium.css?v=5">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=6">
   <style>
     /* Critical inline styles - guarantees base look even if external CSS fails */
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
@@ -48,6 +48,7 @@
       max-width: 1200px; margin: 0 auto;
       display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; width: 100%;
     }
+    @media (max-width: 1024px) { .hero-layout { grid-template-columns: 1fr; } }
     .hero-left { position: relative; z-index: 2; }
     .hero-line { display: block; font-size: 4.5rem; font-weight: 800; line-height: 1.05; color: #fff; }
     @media (max-width: 1024px) { .hero-line { font-size: 3rem; } }
