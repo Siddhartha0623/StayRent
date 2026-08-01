@@ -3,20 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StayRent â€” Find Your Perfect Stay Near Campus</title>
+  <title>StayRent — Find Your Perfect Stay Near Campus</title>
   <meta name="description" content="StayRent helps students find verified PGs, hostels, and apartments near their college. Safe, affordable, broker-free.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <link rel="stylesheet" href="/assets/css/premium.css?v=4">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=5">
   <style>
     /* Critical inline styles - guarantees base look even if external CSS fails */
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #0B1020;
+      background: #0F172A;
       color: #e2e8f0;
       overflow-x: hidden;
     }
@@ -24,10 +23,14 @@
     ul { list-style: none; }
     .navbar {
       position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
-      padding: 16px 0;
+      height: 76px; display: flex; align-items: center;
+      background: rgba(15,23,42,0.55);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border-bottom: 1px solid rgba(255,255,255,0.05);
     }
     .nav-inner {
-      max-width: 1200px; margin: 0 auto; padding: 0 24px;
+      width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px;
       display: flex; align-items: center; justify-content: space-between;
     }
     .nav-brand { display: flex; align-items: center; gap: 8px; font-size: 1.25rem; font-weight: 700; color: #fff; }
@@ -46,7 +49,7 @@
       display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; width: 100%;
     }
     .hero-left { position: relative; z-index: 2; }
-    .hero-line { display: block; font-size: 3.8rem; font-weight: 800; line-height: 1.08; color: #fff; }
+    .hero-line { display: block; font-size: 4.5rem; font-weight: 800; line-height: 1.05; color: #fff; }
     .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
     .section { padding: 100px 0; }
   </style>
@@ -76,6 +79,7 @@
 
 <section class="hero" id="home">
   <div class="hero-bg">
+    <div class="mesh-layer"></div>
     <div class="aurora-layer">
       <div class="aurora-blob"></div>
       <div class="aurora-blob"></div>
@@ -85,22 +89,7 @@
       <div class="glass-blob"></div>
       <div class="glass-blob"></div>
     </div>
-    <div class="grid-layer"></div>
-    <div class="ring-layer">
-      <div class="ring-orb"><div class="ring-orb-inner"></div></div>
-      <div class="ring-orb"><div class="ring-orb-inner"></div></div>
-      <div class="ring-orb"><div class="ring-orb-inner"></div></div>
-    </div>
-    <div class="rays-layer">
-      <div class="ray-beam"></div>
-      <div class="ray-beam"></div>
-    </div>
     <div class="canvas-layer" id="hero-canvas"></div>
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
-    <div class="grain"></div>
-    <div class="stars" id="stars"></div>
   </div>
   <div class="hero-layout">
     <div class="hero-left">
@@ -135,56 +124,74 @@
     </div>
     <div class="hero-right">
       <div class="phone-glow"></div>
-      <div class="phone-mock" id="phoneMock">
-        <div class="phone-notch"></div>
-        <div class="phone-screen" id="phoneScreen">
-          <div class="ps-header">
-            <div class="ps-icon"><i class="fas fa-house-chimney"></i></div>
-            <span>StayRent</span>
+      <div class="phone-float">
+        <div class="phone-mock" id="phoneMock">
+          <div class="phone-notch"></div>
+          <div class="phone-screen" id="phoneScreen">
+            <div class="ps-header">
+              <div class="ps-icon"><i class="fas fa-house-chimney"></i></div>
+              <span>StayRent</span>
+            </div>
+            <div class="ps-search"><i class="fas fa-search"></i> Search rooms, PGs...</div>
+            <div class="ps-feed" id="phoneFeed">
+              <div class="ps-card">
+                <div class="ps-card-img" style="background:linear-gradient(135deg,#4F46E5,#7C3AED)"><i class="fas fa-bed"></i></div>
+                <div class="ps-card-info"><strong>PG near IIT Delhi</strong><span>&#x20B9;8,500/mo - 2.3 km</span></div>
+              </div>
+              <div class="ps-card">
+                <div class="ps-card-img" style="background:linear-gradient(135deg,#2DD4BF,#0D9488)"><i class="fas fa-building"></i></div>
+                <div class="ps-card-info"><strong>1 BHK Koramangala</strong><span>&#x20B9;12,000/mo - 1.1 km</span></div>
+              </div>
+              <div class="ps-card">
+                <div class="ps-card-img" style="background:linear-gradient(135deg,#FF6B6B,#DC2626)"><i class="fas fa-hotel"></i></div>
+                <div class="ps-card-info"><strong>Hostel near Pune Uni</strong><span>&#x20B9;5,200/mo - 0.8 km</span></div>
+              </div>
+            </div>
+            <div class="ps-nav"><i class="fas fa-house active"></i><i class="fas fa-heart"></i><i class="fas fa-comment"></i><i class="fas fa-user"></i></div>
           </div>
-          <div class="ps-search"><i class="fas fa-search"></i> Search rooms, PGs...</div>
-          <div class="ps-feed" id="phoneFeed">
-            <div class="ps-card">
-              <div class="ps-card-img" style="background:linear-gradient(135deg,#4F46E5,#7C3AED)"><i class="fas fa-bed"></i></div>
-              <div class="ps-card-info"><strong>PG near IIT Delhi</strong><span>&#x20B9;8,500/mo - 2.3 km</span></div>
+          <div class="ps-screens" id="phoneScreens">
+            <div class="ps-overlay" data-screen="map">
+              <div class="ps-map-bg"><div class="ps-map-pin" style="top:30%;left:40%"><i class="fas fa-location-dot"></i></div><div class="ps-map-pin" style="top:55%;left:60%"><i class="fas fa-location-dot"></i></div><div class="ps-map-pin" style="top:40%;left:25%"><i class="fas fa-location-dot"></i></div></div>
             </div>
-            <div class="ps-card">
-              <div class="ps-card-img" style="background:linear-gradient(135deg,#2DD4BF,#0D9488)"><i class="fas fa-building"></i></div>
-              <div class="ps-card-info"><strong>1 BHK Koramangala</strong><span>&#x20B9;12,000/mo - 1.1 km</span></div>
+            <div class="ps-overlay" data-screen="booking">
+              <div class="ps-booking"><i class="fas fa-check-circle"></i><strong>Booking Confirmed!</strong><span>PG near Christ University</span><span class="ps-meta">Move-in: Aug 15</span></div>
             </div>
-            <div class="ps-card">
-              <div class="ps-card-img" style="background:linear-gradient(135deg,#FF6B6B,#DC2626)"><i class="fas fa-hotel"></i></div>
-              <div class="ps-card-info"><strong>Hostel near Pune Uni</strong><span>&#x20B9;5,200/mo - 0.8 km</span></div>
+            <div class="ps-overlay" data-screen="heart">
+              <div class="ps-heart"><i class="fas fa-heart" style="font-size:2.5rem;color:#FF6B6B"></i><strong>Saved to Favorites</strong><span>3 properties shortlisted</span></div>
+            </div>
+            <div class="ps-overlay" data-screen="profile">
+              <div class="ps-profile"><div class="ps-avatar">AP</div><strong>Ananya Patel</strong><span>Student - B.Tech CSE</span><div class="ps-badge"><i class="fas fa-shield-check"></i> Verified Account</div></div>
             </div>
           </div>
-          <div class="ps-nav"><i class="fas fa-house active"></i><i class="fas fa-heart"></i><i class="fas fa-comment"></i><i class="fas fa-user"></i></div>
         </div>
-        <div class="ps-screens" id="phoneScreens">
-          <div class="ps-overlay" data-screen="map">
-            <div class="ps-map-bg"><div class="ps-map-pin" style="top:30%;left:40%"><i class="fas fa-location-dot"></i></div><div class="ps-map-pin" style="top:55%;left:60%"><i class="fas fa-location-dot"></i></div><div class="ps-map-pin" style="top:40%;left:25%"><i class="fas fa-location-dot"></i></div></div>
-          </div>
-          <div class="ps-overlay" data-screen="booking">
-            <div class="ps-booking"><i class="fas fa-check-circle"></i><strong>Booking Confirmed!</strong><span>PG near Christ University</span><span class="ps-meta">Move-in: Aug 15</span></div>
-          </div>
-          <div class="ps-overlay" data-screen="heart">
-            <div class="ps-heart"><i class="fas fa-heart" style="font-size:2.5rem;color:#FF6B6B"></i><strong>Saved to Favorites</strong><span>3 properties shortlisted</span></div>
-          </div>
-          <div class="ps-overlay" data-screen="profile">
-            <div class="ps-profile"><div class="ps-avatar">AP</div><strong>Ananya Patel</strong><span>Student - B.Tech CSE</span><div class="ps-badge"><i class="fas fa-shield-check"></i> Verified Account</div></div>
-          </div>
-        </div>
+        <div class="phone-shadow"></div>
       </div>
       <div class="float-card fc-tl">
-        <div class="fc-img" style="background:linear-gradient(135deg,#ccfbf1,#a7f3d0);color:#0d9488"><i class="fas fa-bed"></i></div>
-        <div class="fc-info"><strong>PG near IIT Delhi</strong><span class="fc-price">&#x20B9;8,500/mo</span></div>
+        <div class="fc-img" style="background:linear-gradient(135deg,#4F46E5,#7C3AED)"><i class="fas fa-bed"></i></div>
+        <div class="fc-info">
+          <strong>PG near IIT Delhi</strong>
+          <div class="fc-meta"><span class="fc-price">&#x20B9;8,500<span>/mo</span></span><span class="fc-rating"><i class="fas fa-star"></i> 4.8</span></div>
+          <span class="fc-dist"><i class="fas fa-location-dot"></i> 2.3 km away</span>
+        </div>
+        <span class="fc-verify"><i class="fas fa-shield-check"></i></span>
       </div>
       <div class="float-card fc-bl">
-        <div class="fc-img" style="background:linear-gradient(135deg,#e0f2fe,#bae6fd);color:#0284c7"><i class="fas fa-building"></i></div>
-        <div class="fc-info"><strong>1 BHK Koramangala</strong><span class="fc-price">&#x20B9;12,000/mo</span></div>
+        <div class="fc-img" style="background:linear-gradient(135deg,#2DD4BF,#0D9488)"><i class="fas fa-building"></i></div>
+        <div class="fc-info">
+          <strong>1 BHK Koramangala</strong>
+          <div class="fc-meta"><span class="fc-price">&#x20B9;12,000<span>/mo</span></span><span class="fc-rating"><i class="fas fa-star"></i> 4.6</span></div>
+          <span class="fc-dist"><i class="fas fa-location-dot"></i> 1.1 km away</span>
+        </div>
+        <span class="fc-verify"><i class="fas fa-shield-check"></i></span>
       </div>
       <div class="float-card fc-tr">
-        <div class="fc-img" style="background:linear-gradient(135deg,#fce7f3,#fbcfe8);color:#db2777"><i class="fas fa-hotel"></i></div>
-        <div class="fc-info"><strong>Hostel near Pune Uni</strong><span class="fc-price">&#x20B9;5,200/mo</span></div>
+        <div class="fc-img" style="background:linear-gradient(135deg,#FF6B6B,#DC2626)"><i class="fas fa-hotel"></i></div>
+        <div class="fc-info">
+          <strong>Hostel near Pune Uni</strong>
+          <div class="fc-meta"><span class="fc-price">&#x20B9;5,200<span>/mo</span></span><span class="fc-rating"><i class="fas fa-star"></i> 4.9</span></div>
+          <span class="fc-dist"><i class="fas fa-location-dot"></i> 0.8 km away</span>
+        </div>
+        <span class="fc-verify"><i class="fas fa-shield-check"></i></span>
       </div>
       <div class="float-badge fc-br"><i class="fas fa-shield-check"></i> 100% Verified</div>
     </div>

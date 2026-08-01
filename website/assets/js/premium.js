@@ -180,19 +180,6 @@
     }
   }
 
-  /* ─── Stars (existing) ─── */
-  var starsEl = q("#stars");
-  if (starsEl) {
-    var frag = "";
-    for (var i = 0; i < 80; i++) {
-      var x = Math.random() * 100, y = Math.random() * 100;
-      var s = Math.random() * 1.5 + 0.5;
-      var o = Math.random() * 0.4 + 0.15;
-      frag += '<circle cx="' + x + '" cy="' + y + '" r="' + (s * 0.4) + '" fill="rgba(255,255,255,' + o + ')" />';
-    }
-    starsEl.innerHTML = '<svg viewBox="0 0 100 100" style="width:100%;height:100%">' + frag + "</svg>";
-  }
-
   /* ─── Featured properties carousel (real data from API) ─── */
   var carouselTrack = q("#carouselTrack");
   var propertyTypeIcon = {
@@ -319,6 +306,27 @@
     });
   }
 
+  /* ─── Hero mouse parallax (max 6px, rAF-throttled) ─── */
+  if (heroRight) {
+    var mpPending = false;
+    heroRight.style.willChange = "transform";
+    document.addEventListener("mousemove", function (e) {
+      if (mpPending) return;
+      mpPending = true;
+      requestAnimationFrame(function () {
+        mpPending = false;
+        var nx = (e.clientX / window.innerWidth) - 0.5;
+        var ny = (e.clientY / window.innerHeight) - 0.5;
+        heroRight.style.transform = "translate3d(" + (nx * 6).toFixed(2) + "px," + (ny * 6).toFixed(2) + "px,0)";
+      });
+    }, { passive: true });
+    document.addEventListener("mouseleave", function () {
+      heroRight.style.transition = "transform 0.5s ease";
+      heroRight.style.transform = "translate3d(0,0,0)";
+      setTimeout(function () { heroRight.style.transition = ""; }, 520);
+    });
+  }
+
   /* ─── Cursor glow ─── */
   var cursor = document.createElement("div");
   cursor.className = "cursor-glow";
@@ -330,19 +338,42 @@
   });
   document.addEventListener("mouseleave", function () { cursor.style.opacity = "0"; });
 
-  /* ─── Navbar rAF ─── */
+  /* ─── Navbar scroll (passive listener, rAF-throttled) ─── */
   var navbar = q("#navbar");
-  var scrollY = 0;
   if (navbar) {
-    (function updateNavbar() {
+    var navPending = false;
+    var lastNavY = -1;
+    function updateNavbar() {
+      navPending = false;
       var sy = window.pageYOffset || document.documentElement.scrollTop;
-      if (sy !== scrollY) {
-        scrollY = sy;
-        if (scrollY > 40) navbar.classList.add("scrolled");
-        else navbar.classList.remove("scrolled");
+      if (sy === lastNavY) return;
+      lastNavY = sy;
+      if (sy > 40) navbar.classList.add("scrolled");
+      else navbar.classList.remove("scrolled");
+    }
+    window.addEventListener("scroll", function () {
+      if (!navPending) {
+        navPending = true;
+        requestAnimationFrame(updateNavbar);
       }
-      requestAnimationFrame(updateNavbar);
-    })();
+    }, { passive: true });
+    updateNavbar();
+  }
+
+  /* ─── Subtle hero parallax (max 6px) ─── */
+  var heroBg = q(".hero-bg");
+  if (heroBg) {
+    var paraxPending = false;
+    window.addEventListener("scroll", function () {
+      if (paraxPending) return;
+      paraxPending = true;
+      requestAnimationFrame(function () {
+        paraxPending = false;
+        var y = window.pageYOffset || document.documentElement.scrollTop;
+        var ty = Math.max(-6, Math.min(6, y * 0.06));
+        heroBg.style.transform = "translate3d(0," + ty.toFixed(2) + "px,0)";
+      });
+    }, { passive: true });
   }
 
   /* ─── Smooth anchor scroll ─── */
@@ -360,17 +391,21 @@
     });
   }
 
-  /* ─── Magnetic buttons ─── */
-  var btns = qa(".btn-primary, .btn-glass");
-  for (var i = 0; i < btns.length; i++) {
-    btns[i].addEventListener("mousemove", function (e) {
-      var rect = this.getBoundingClientRect();
-      var x = e.clientX - rect.left - rect.width / 2;
-      var y = e.clientY - rect.top - rect.height / 2;
-      this.style.transform = "translate(" + (x * 0.15) + "px, " + (y * 0.15) + "px)";
-    });
-    btns[i].addEventListener("mouseleave", function () { this.style.transform = ""; });
-  }
+  /* ─── Button ripple (primary + glass) ─── */
+  document.addEventListener("pointerdown", function (e) {
+    var btn = e.target.closest(".btn-primary, .btn-glass");
+    if (!btn) return;
+    var rect = btn.getBoundingClientRect();
+    var size = Math.max(rect.width, rect.height);
+    var ripple = document.createElement("span");
+    ripple.className = "btn-ripple";
+    ripple.style.width = size + "px";
+    ripple.style.height = size + "px";
+    ripple.style.left = (e.clientX - rect.left - size / 2) + "px";
+    ripple.style.top = (e.clientY - rect.top - size / 2) + "px";
+    btn.appendChild(ripple);
+    setTimeout(function () { if (ripple.parentNode) ripple.parentNode.removeChild(ripple); }, 700);
+  });
 
   /* ================================================================ */
   /*  NEW INTERACTIVE LOGIC                                           */
