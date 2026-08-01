@@ -50,8 +50,10 @@
     }
     .hero-left { position: relative; z-index: 2; }
     .hero-line { display: block; font-size: 4.5rem; font-weight: 800; line-height: 1.05; color: #fff; }
+    @media (max-width: 1024px) { .hero-line { font-size: 3rem; } }
+    @media (max-width: 640px) { .hero-line { font-size: 2.25rem; } }
     .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
-    .section { padding: 100px 0; }
+    .section { padding: 96px 0; }
   </style>
 </head>
 <body>
