@@ -1,0 +1,147 @@
+/* StayRent — Profile / Edit Profile page styles */
+
+/* ─── Layout ─── */
+.profile-main {
+  min-height: 100vh;
+  padding: 110px 24px 80px;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(79, 70, 229, 0.16), transparent 60%),
+    radial-gradient(900px 500px at 10% 10%, rgba(45, 212, 191, 0.08), transparent 55%),
+    #0B1020;
+}
+.profile-shell { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+
+.card {
+  border-radius: 18px;
+  background: linear-gradient(165deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  padding: 26px;
+}
+
+/* ─── Profile header ─── */
+.profile-head { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+.profile-avatar { border-radius: 50%; overflow: hidden; flex: none; box-shadow: 0 12px 34px rgba(79, 70, 229, 0.4); }
+.profile-id { flex: 1 1 260px; min-width: 0; }
+.profile-id h1 { font-size: 1.5rem; font-weight: 800; color: #fff; margin-bottom: 6px; }
+.profile-id p { font-size: 0.86rem; color: #94a3b8; margin-bottom: 4px; }
+.role-chip {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #A5B4FC;
+  background: rgba(99, 102, 241, 0.14);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  text-transform: capitalize;
+}
+.profile-head-actions { margin-left: auto; }
+
+/* ─── Edit form ─── */
+.profile-edit-head { margin-bottom: 20px; }
+.profile-edit-head h2 { font-size: 1.15rem; font-weight: 700; color: #fff; margin-bottom: 4px; }
+.profile-edit-head h2 i { color: #818cf8; margin-right: 8px; }
+.profile-edit-head p { font-size: 0.84rem; color: #94a3b8; }
+
+.pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 20px; }
+.pf-field { display: flex; flex-direction: column; gap: 7px; }
+.pf-field.pf-full { grid-column: 1 / -1; }
+.pf-field label { font-size: 0.82rem; font-weight: 600; color: #cbd5e1; }
+.pf-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font-size: 0.9rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.pf-input:focus { border-color: #4F46E5; background: rgba(79, 70, 229, 0.08); }
+.pf-input:disabled { opacity: 0.55; cursor: not-allowed; }
+.pf-input option { background: #0B1020; color: #fff; }
+.pf-note { font-size: 0.84rem; color: #94a3b8; padding: 10px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); }
+
+.pf-role { display: none; }
+.pf-role.pf-show { display: flex; }
+
+.pf-actions { margin-top: 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+/* ─── Photo modal ─── */
+.photo-modal {
+  position: fixed; inset: 0; z-index: 2000;
+  display: none;
+  align-items: center; justify-content: center;
+  padding: 20px;
+  background: rgba(4, 8, 20, 0.78);
+  backdrop-filter: blur(10px);
+}
+.photo-modal.active { display: flex; }
+.photo-modal-box {
+  position: relative;
+  width: min(560px, 100%);
+  border-radius: 18px;
+  background: #101830;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  padding: 26px;
+  animation: pfIn 0.22s ease both;
+}
+@keyframes pfIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.photo-modal-close {
+  position: absolute; top: 14px; right: 14px;
+  width: 32px; height: 32px; border: none; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08); color: #94a3b8;
+  font-size: 1.1rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.photo-modal-close:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.photo-modal-box h3 { font-size: 1.1rem; font-weight: 700; color: #fff; margin-bottom: 4px; }
+.photo-modal-box h3 i { color: #818cf8; margin-right: 8px; }
+.photo-modal-sub { font-size: 0.82rem; color: #94a3b8; margin-bottom: 16px; }
+
+.crop-stage {
+  display: none;
+  width: 100%;
+  max-height: 320px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0B1020;
+  margin-bottom: 14px;
+}
+.crop-stage.has-image { display: block; }
+.crop-stage img { display: block; max-width: 100%; }
+
+.photo-dropzone {
+  border: 2px dashed rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  padding: 34px 20px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.03);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.photo-dropzone.drag { border-color: #4F46E5; background: rgba(79, 70, 229, 0.1); }
+.dz-ico {
+  display: inline-flex;
+  width: 54px; height: 54px; border-radius: 50%;
+  background: linear-gradient(135deg, #4F46E5, #7C3AED);
+  color: #fff; font-size: 1.3rem; align-items: center; justify-content: center;
+  margin-bottom: 12px;
+}
+.photo-dropzone p { font-size: 0.9rem; color: #e2e8f0; margin-bottom: 4px; }
+.photo-dropzone .dz-or { color: #64748b; font-size: 0.8rem; }
+.dz-actions { display: flex; gap: 10px; justify-content: center; margin: 14px 0 6px; flex-wrap: wrap; }
+.dz-hint { font-size: 0.76rem; color: #64748b; }
+
+.crop-actions { margin-top: 16px; display: flex; gap: 10px; justify-content: flex-end; }
+
+@media (max-width: 640px) {
+  .pf-grid { grid-template-columns: 1fr; }
+  .profile-head { flex-direction: column; text-align: center; }
+  .profile-head-actions { margin-left: 0; }
+}

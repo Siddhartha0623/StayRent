@@ -1,0 +1,396 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StayRent â€” Find Your Perfect Stay Near Campus</title>
+  <meta name="description" content="StayRent helps students find verified PGs, hostels, and apartments near their college. Safe, affordable, broker-free.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="stylesheet" href="/assets/css/premium.css?v=4">
+  <style>
+    /* Critical inline styles - guarantees base look even if external CSS fails */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0B1020;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+    a { text-decoration: none; color: inherit; }
+    ul { list-style: none; }
+    .navbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+      padding: 16px 0;
+    }
+    .nav-inner {
+      max-width: 1200px; margin: 0 auto; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-brand { display: flex; align-items: center; gap: 8px; font-size: 1.25rem; font-weight: 700; color: #fff; }
+    .nav-icon { color: #4F46E5; font-size: 1.1rem; }
+    .brand-accent { color: #4F46E5; }
+    .nav-links { display: flex; gap: 32px; }
+    .nav-links a { font-size: 0.875rem; font-weight: 500; color: #94a3b8; }
+    .nav-actions { display: flex; gap: 12px; }
+    .hero {
+      min-height: 100vh; display: flex; align-items: center;
+      padding: 120px 40px 80px; position: relative; overflow: hidden;
+    }
+    .hero-layout {
+      position: relative; z-index: 1;
+      max-width: 1200px; margin: 0 auto;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; width: 100%;
+    }
+    .hero-left { position: relative; z-index: 2; }
+    .hero-line { display: block; font-size: 3.8rem; font-weight: 800; line-height: 1.08; color: #fff; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+    .section { padding: 100px 0; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar" id="navbar">
+  <div class="nav-inner">
+    <a href="/" class="nav-brand">
+      <span class="nav-icon"><i class="fas fa-house-chimney"></i></span>
+      <span>Stay<span class="brand-accent">Rent</span></span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#properties">Properties</a></li>
+      <li><a href="#how-it-works">How It Works</a></li>
+      <li><a href="#reviews">Reviews</a></li>
+    </ul>
+    <div class="nav-actions">
+      <a href="#" class="btn-glass btn-sm" data-modal="login">Sign In</a>
+      <a href="/register.php" class="btn-primary btn-sm">Get Started</a>
+    </div>
+  </div>
+</nav>
+
+<div class="profile-card-host" id="profileCardHome"></div>
+
+<section class="hero" id="home">
+  <div class="hero-bg">
+    <div class="aurora-layer">
+      <div class="aurora-blob"></div>
+      <div class="aurora-blob"></div>
+      <div class="aurora-blob"></div>
+    </div>
+    <div class="blob-layer">
+      <div class="glass-blob"></div>
+      <div class="glass-blob"></div>
+    </div>
+    <div class="grid-layer"></div>
+    <div class="ring-layer">
+      <div class="ring-orb"><div class="ring-orb-inner"></div></div>
+      <div class="ring-orb"><div class="ring-orb-inner"></div></div>
+      <div class="ring-orb"><div class="ring-orb-inner"></div></div>
+    </div>
+    <div class="rays-layer">
+      <div class="ray-beam"></div>
+      <div class="ray-beam"></div>
+    </div>
+    <div class="canvas-layer" id="hero-canvas"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="grain"></div>
+    <div class="stars" id="stars"></div>
+  </div>
+  <div class="hero-layout">
+    <div class="hero-left">
+      <div class="hero-badge">Trusted by 10,000+ students across India</div>
+      <h1 class="hero-title">
+        <span class="hero-line">Find Your</span>
+        <span class="hero-line hero-gradient">Perfect Stay.</span>
+      </h1>
+      <p class="hero-sub">Discover verified PGs, hostels and apartments near your college in seconds.</p>
+      <div class="hero-btns">
+        <a href="#" class="btn-primary btn-lg btn-glow" data-modal="search">Search Properties</a>
+        <a href="#" class="btn-glass btn-lg" data-modal="list-property">List Your Property</a>
+      </div>
+      <div class="hero-stats">
+        <div class="stat">
+          <span class="stat-num" data-to="10000">0</span><span class="stat-suf">+</span>
+          <span class="stat-lbl">Properties</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num" data-to="5000">0</span><span class="stat-suf">+</span>
+          <span class="stat-lbl">Students</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num" data-to="2000">0</span><span class="stat-suf">+</span>
+          <span class="stat-lbl">Owners</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num">4.9</span>
+          <span class="stat-lbl"><i class="fas fa-star"></i> Rating</span>
+        </div>
+      </div>
+    </div>
+    <div class="hero-right">
+      <div class="phone-glow"></div>
+      <div class="phone-mock" id="phoneMock">
+        <div class="phone-notch"></div>
+        <div class="phone-screen" id="phoneScreen">
+          <div class="ps-header">
+            <div class="ps-icon"><i class="fas fa-house-chimney"></i></div>
+            <span>StayRent</span>
+          </div>
+          <div class="ps-search"><i class="fas fa-search"></i> Search rooms, PGs...</div>
+          <div class="ps-feed" id="phoneFeed">
+            <div class="ps-card">
+              <div class="ps-card-img" style="background:linear-gradient(135deg,#4F46E5,#7C3AED)"><i class="fas fa-bed"></i></div>
+              <div class="ps-card-info"><strong>PG near IIT Delhi</strong><span>&#x20B9;8,500/mo - 2.3 km</span></div>
+            </div>
+            <div class="ps-card">
+              <div class="ps-card-img" style="background:linear-gradient(135deg,#2DD4BF,#0D9488)"><i class="fas fa-building"></i></div>
+              <div class="ps-card-info"><strong>1 BHK Koramangala</strong><span>&#x20B9;12,000/mo - 1.1 km</span></div>
+            </div>
+            <div class="ps-card">
+              <div class="ps-card-img" style="background:linear-gradient(135deg,#FF6B6B,#DC2626)"><i class="fas fa-hotel"></i></div>
+              <div class="ps-card-info"><strong>Hostel near Pune Uni</strong><span>&#x20B9;5,200/mo - 0.8 km</span></div>
+            </div>
+          </div>
+          <div class="ps-nav"><i class="fas fa-house active"></i><i class="fas fa-heart"></i><i class="fas fa-comment"></i><i class="fas fa-user"></i></div>
+        </div>
+        <div class="ps-screens" id="phoneScreens">
+          <div class="ps-overlay" data-screen="map">
+            <div class="ps-map-bg"><div class="ps-map-pin" style="top:30%;left:40%"><i class="fas fa-location-dot"></i></div><div class="ps-map-pin" style="top:55%;left:60%"><i class="fas fa-location-dot"></i></div><div class="ps-map-pin" style="top:40%;left:25%"><i class="fas fa-location-dot"></i></div></div>
+          </div>
+          <div class="ps-overlay" data-screen="booking">
+            <div class="ps-booking"><i class="fas fa-check-circle"></i><strong>Booking Confirmed!</strong><span>PG near Christ University</span><span class="ps-meta">Move-in: Aug 15</span></div>
+          </div>
+          <div class="ps-overlay" data-screen="heart">
+            <div class="ps-heart"><i class="fas fa-heart" style="font-size:2.5rem;color:#FF6B6B"></i><strong>Saved to Favorites</strong><span>3 properties shortlisted</span></div>
+          </div>
+          <div class="ps-overlay" data-screen="profile">
+            <div class="ps-profile"><div class="ps-avatar">AP</div><strong>Ananya Patel</strong><span>Student - B.Tech CSE</span><div class="ps-badge"><i class="fas fa-shield-check"></i> Verified Account</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="float-card fc-tl">
+        <div class="fc-img" style="background:linear-gradient(135deg,#ccfbf1,#a7f3d0);color:#0d9488"><i class="fas fa-bed"></i></div>
+        <div class="fc-info"><strong>PG near IIT Delhi</strong><span class="fc-price">&#x20B9;8,500/mo</span></div>
+      </div>
+      <div class="float-card fc-bl">
+        <div class="fc-img" style="background:linear-gradient(135deg,#e0f2fe,#bae6fd);color:#0284c7"><i class="fas fa-building"></i></div>
+        <div class="fc-info"><strong>1 BHK Koramangala</strong><span class="fc-price">&#x20B9;12,000/mo</span></div>
+      </div>
+      <div class="float-card fc-tr">
+        <div class="fc-img" style="background:linear-gradient(135deg,#fce7f3,#fbcfe8);color:#db2777"><i class="fas fa-hotel"></i></div>
+        <div class="fc-info"><strong>Hostel near Pune Uni</strong><span class="fc-price">&#x20B9;5,200/mo</span></div>
+      </div>
+      <div class="float-badge fc-br"><i class="fas fa-shield-check"></i> 100% Verified</div>
+    </div>
+  </div>
+</section>
+
+<section class="trusted section">
+  <div class="trusted-inner">
+    <p class="trusted-label">Trusted by students at</p>
+    <div class="trusted-logos">
+      <span>IIT Delhi</span><span>DU</span><span>RVCE</span><span>Pune Uni</span><span>VIT</span>
+      <span>NIT</span><span>BITS</span><span>Christ</span><span>SRM</span><span>LPU</span>
+      <span>IIT Delhi</span><span>DU</span><span>RVCE</span><span>Pune Uni</span><span>VIT</span>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="features">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-badge">Why StayRent</span>
+      <h2>Everything you need, nothing you don't</h2>
+      <p>Search, compare, and book - all in one place. No brokers, no hassle.</p>
+    </div>
+    <div class="features-grid">
+      <div class="f-card">
+        <div class="f-icon" style="background:rgba(79,70,229,0.12);color:#4F46E5"><i class="fas fa-search"></i></div>
+        <h3>Smart Search</h3>
+        <p>Find rooms near your college with intelligent filters. Price, type, amenities, distance.</p>
+      </div>
+      <div class="f-card">
+        <div class="f-icon" style="background:rgba(45,212,191,0.12);color:#2DD4BF"><i class="fas fa-shield-check"></i></div>
+        <h3>Safe and Verified</h3>
+        <p>Every property and owner is verified. Browse with complete confidence.</p>
+      </div>
+      <div class="f-card">
+        <div class="f-icon" style="background:rgba(255,107,107,0.12);color:#FF6B6B"><i class="fas fa-bolt"></i></div>
+        <h3>Instant Booking</h3>
+        <p>Book in minutes. Transparent pricing, digital agreements, no hidden fees.</p>
+      </div>
+      <div class="f-card">
+        <div class="f-icon" style="background:rgba(255,176,32,0.12);color:#FFB020"><i class="fas fa-phone"></i></div>
+        <h3>24/7 Support</h3>
+        <p>Dedicated support team available round the clock for any issues.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="properties">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-badge">Popular Rentals</span>
+      <h2>Featured Properties</h2>
+      <p>Hand-picked listings near top colleges across India.</p>
+    </div>
+  </div>
+  <div class="carousel-wrap">
+    <div class="carousel" id="propCarousel">
+      <div class="carousel-track" id="carouselTrack">
+        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#4F46E5,#7C3AED)"><i class="fas fa-bed"></i></div><div class="prop-body"><h4>Cozy PG near IIT Delhi</h4><p>&#x20B9;8,500/mo - 2.3 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.8</span></div></div>
+        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#2DD4BF,#0D9488)"><i class="fas fa-building"></i></div><div class="prop-body"><h4>1 BHK in Koramangala</h4><p>&#x20B9;12,000/mo - 1.1 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.6</span></div></div>
+        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#FF6B6B,#DC2626)"><i class="fas fa-hotel"></i></div><div class="prop-body"><h4>Hostel near Pune Uni</h4><p>&#x20B9;5,200/mo - 0.8 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.9</span></div></div>
+        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#FFB020,#EA580C)"><i class="fas fa-city"></i></div><div class="prop-body"><h4>Studio in HSR Layout</h4><p>&#x20B9;15,000/mo - 2.8 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.7</span></div></div>
+        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#8B5CF6,#6D28D9)"><i class="fas fa-door-open"></i></div><div class="prop-body"><h4>Single Room near Christ</h4><p>&#x20B9;6,500/mo - 0.5 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.9</span></div></div>
+        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#0EA5E9,#0369A1)"><i class="fas fa-users"></i></div><div class="prop-body"><h4>Shared Room in Powai</h4><p>&#x20B9;4,200/mo - 1.5 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.5</span></div></div>
+        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#4F46E5,#7C3AED)"><i class="fas fa-bed"></i></div><div class="prop-body"><h4>Cozy PG near IIT Delhi</h4><p>&#x20B9;8,500/mo - 2.3 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.8</span></div></div>
+        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#2DD4BF,#0D9488)"><i class="fas fa-building"></i></div><div class="prop-body"><h4>1 BHK in Koramangala</h4><p>&#x20B9;12,000/mo - 1.1 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.6</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how-it-works">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-badge">Simple Process</span>
+      <h2>How It Works</h2>
+      <p>Four steps to your perfect home. No middlemen, no paperwork.</p>
+    </div>
+    <div class="steps-grid">
+      <div class="step"><div class="step-num">01</div><div class="step-icon" style="background:rgba(79,70,229,0.12);color:#4F46E5"><i class="fas fa-search"></i></div><h3>Search</h3><p>Browse thousands of verified properties near your college.</p></div>
+      <div class="step"><div class="step-num">02</div><div class="step-icon" style="background:rgba(45,212,191,0.12);color:#2DD4BF"><i class="fas fa-comment"></i></div><h3>Connect</h3><p>Chat with owners directly. No third-party interference.</p></div>
+      <div class="step"><div class="step-num">03</div><div class="step-icon" style="background:rgba(255,107,107,0.12);color:#FF6B6B"><i class="fas fa-file-signature"></i></div><h3>Book</h3><p>Secure your stay with a digital agreement in minutes.</p></div>
+      <div class="step"><div class="step-num">04</div><div class="step-icon" style="background:rgba(255,176,32,0.12);color:#FFB020"><i class="fas fa-box-open"></i></div><h3>Move In</h3><p>Confirm and start your new chapter. Zero brokerage.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="safety">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-badge">Safety First</span>
+      <h2>Built on Trust</h2>
+      <p>Every listing, owner, and interaction is verified and secured.</p>
+    </div>
+    <div class="safety-grid">
+      <div class="s-card"><div class="s-icon"><i class="fas fa-id-card"></i></div><h3>Verified Owners</h3><p>Identity and document verification for every owner.</p></div>
+      <div class="s-card"><div class="s-icon"><i class="fas fa-clipboard-check"></i></div><h3>Property Verification</h3><p>On-ground team verifies every listing before publishing.</p></div>
+      <div class="s-card"><div class="s-icon"><i class="fas fa-lock"></i></div><h3>Secure Payments</h3><p>All transactions encrypted and PCI-DSS compliant.</p></div>
+      <div class="s-card"><div class="s-icon"><i class="fas fa-headset"></i></div><h3>24/7 Support</h3><p>Round-the-clock assistance for any issue.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="reviews">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-badge">Testimonials</span>
+      <h2>What Students Say</h2>
+      <p>Join thousands of students who found their perfect home.</p>
+    </div>
+    <div class="reviews-grid">
+      <div class="r-card"><div class="r-stars"><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></div><p>"Found a verified PG 5 minutes from college in 2 days. Seamless experience."</p><div class="r-auth"><div class="r-avatar" style="background:#4F46E5">AP</div><div><strong>Ananya Patel</strong><span>RVCE, Bangalore</span></div></div></div>
+      <div class="r-card"><div class="r-stars"><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></div><p>"Occupancy went from 60% to 95% after listing on StayRent. Game-changer for owners."</p><div class="r-auth"><div class="r-avatar" style="background:#FF6B6B">VK</div><div><strong>Vikram Kumar</strong><span>Owner, Pune</span></div></div></div>
+      <div class="r-card"><div class="r-stars"><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star-half-alt"></i></div><p>"Found a shared room near my coaching center. No broker, no commission, felt safe."</p><div class="r-auth"><div class="r-avatar" style="background:#2DD4BF">RM</div><div><strong>Riya Mehta</strong><span>DU, Delhi</span></div></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-section">
+  <div class="container">
+    <div class="cta-inner">
+      <div class="cta-glow"></div>
+      <h2>Ready to find your perfect stay?</h2>
+      <p>Join 10,000+ students who found their home through StayRent.</p>
+      <div class="cta-btns">
+        <a href="#" class="btn-primary btn-lg btn-glow" data-modal="search">Search Properties</a>
+        <a href="#" class="btn-glass btn-lg" data-modal="list-property">List Your Property</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <h3><i class="fas fa-house-chimney" style="color:#4F46E5"></i> Stay<span style="color:#4F46E5">Rent</span></h3>
+        <p>India's most trusted rental platform for students. Verified properties, zero brokerage.</p>
+      </div>
+      <div class="footer-col"><h4>Product</h4><ul><li><a href="#" data-modal="search">Search</a></li><li><a href="#features">Features</a></li><li><a href="#how-it-works">Pricing</a></li><li><a href="/pages/contact.php">FAQ</a></li></ul></div>
+      <div class="footer-col"><h4>Company</h4><ul><li><a href="/pages/about.php">About</a></li><li><a href="/pages/about.php">Blog</a></li><li><a href="/pages/contact.php">Careers</a></li><li><a href="/pages/contact.php">Contact</a></li></ul></div>
+      <div class="footer-col"><h4>Legal</h4><ul><li><a href="/pages/privacy.php">Privacy</a></li><li><a href="/pages/terms.php">Terms</a></li><li><a href="/pages/contact.php">Refund</a></li><li><a href="/pages/privacy.php">Cookie Policy</a></li></ul></div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; 2026 StayRent Technologies. All rights reserved.</span>
+      <div class="footer-social">
+        <a href="#"><i class="fab fa-twitter"></i></a>
+        <a href="#"><i class="fab fa-instagram"></i></a>
+        <a href="#"><i class="fab fa-linkedin-in"></i></a>
+        <a href="#"><i class="fab fa-youtube"></i></a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<div class="modal-overlay" id="modalLogin">
+  <div class="modal-box">
+    <button class="modal-close" data-close="modalLogin">&times;</button>
+    <div class="modal-header">
+      <div class="modal-icon"><i class="fas fa-house-chimney"></i></div>
+      <h3>Welcome Back</h3>
+      <p>Sign in to your StayRent account</p>
+    </div>
+    <form id="formLogin" autocomplete="off">
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" class="form-input" id="loginEmail" placeholder="you@college.edu" required>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" class="form-input" id="loginPassword" placeholder="Enter your password" required>
+      </div>
+      <div class="form-error" id="loginError"></div>
+      <button type="submit" class="btn-primary btn-full" id="loginBtn">Sign In</button>
+    </form>
+    <div class="modal-footer-text">
+      Don't have an account? <a href="/register.php">Get Started</a>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalSearch"></div>
+
+<div class="modal-overlay" id="modalListProperty">
+  <div class="modal-box modal-box-wide">
+    <button class="modal-close" data-close="modalListProperty">&times;</button>
+    <div class="modal-header">
+      <div class="modal-icon"><i class="fas fa-plus-circle"></i></div>
+      <h3>List Your Property</h3>
+      <p>Reach thousands of students looking for rentals</p>
+    </div>
+    <div id="listPropertyContent">
+      <p style="color:#94a3b8;text-align:center;margin:20px 0;">Please sign in as a Property Owner to list your property.</p>
+      <button class="btn-primary btn-full" data-modal="login" style="margin-top:8px;">Sign In as Owner</button>
+      <p style="color:#64748b;text-align:center;margin:16px 0 0;font-size:0.85rem;">Don't have an owner account? <a href="/register.php?role=owner" data-switch="register" data-role="owner" style="color:#818CF8;">Register as Owner</a></p>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="/assets/js/avatar.js?v=1"></script>
+<script src="/assets/js/premium.js"></script>
+<script src="/assets/js/profile-card.js?v=1"></script>
+<script src="/assets/js/bg-animation.js"></script>
+</body>
+</html>

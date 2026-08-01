@@ -1,0 +1,97 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/user.dart';
+import '../services/auth_service.dart';
+
+enum AuthStatus { initial, loading, authenticated, unauthenticated, error }
+
+class AuthState {
+  final AuthStatus status;
+  final User? user;
+  final String? error;
+
+  AuthState({this.status = AuthStatus.initial, this.user, this.error});
+
+  AuthState copyWith({AuthStatus? status, User? user, String? error}) {
+    return AuthState(
+      status: status ?? this.status,
+      user: user ?? this.user,
+      error: error,
+    );
+  }
+}
+
+class AuthNotifier extends StateNotifier<AuthState> {
+  final _authService = AuthService();
+
+  AuthNotifier() : super(AuthState());
+
+  Future<void> checkAuth() async {
+    state = state.copyWith(status: AuthStatus.loading);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('auth_token');
+      if (token == null) {
+        state = state.copyWith(status: AuthStatus.unauthenticated);
+        return;
+      }
+      final user = await _authService.getCurrentUser();
+      if (user != null) {
+        state = state.copyWith(status: AuthStatus.authenticated, user: user);
+      } else {
+        state = state.copyWith(status: AuthStatus.unauthenticated);
+      }
+    } catch (e) {
+      state = state.copyWith(status: AuthStatus.unauthenticated);
+    }
+  }
+
+  Future<void> login(String email, String password) async {
+    state = state.copyWith(status: AuthStatus.loading);
+    try {
+      final data = await _authService.login(email: email, password: password);
+      final user = data['user'] != null ? User.fromJson(data['user']) : null;
+      state = state.copyWith(status: AuthStatus.authenticated, user: user);
+    } catch (e) {
+      state = state.copyWith(status: AuthStatus.error, error: _extractError(e));
+    }
+  }
+
+  Future<void> signup(String name, String email, String phone, String password) async {
+    state = state.copyWith(status: AuthStatus.loading);
+    try {
+      final data = await _authService.signup(
+        fullName: name, email: email, phone: phone, password: password,
+      );
+      final user = data['user'] != null ? User.fromJson(data['user']) : null;
+      state = state.copyWith(status: AuthStatus.authenticated, user: user);
+    } catch (e) {
+      state = state.copyWith(status: AuthStatus.error, error: _extractError(e));
+    }
+  }
+
+  Future<void> logout() async {
+    await _authService.logout();
+    state = AuthState(status: AuthStatus.unauthenticated);
+  }
+
+  Future<void> refreshUser() async {
+    final user = await _authService.getCurrentUser();
+    if (user != null) {
+      state = state.copyWith(user: user);
+    }
+  }
+
+  void updateUser(User user) {
+    state = state.copyWith(user: user);
+  }
+
+  String _extractError(dynamic e) {
+    if (e is Exception) return e.toString().replaceFirst('Exception: ', '');
+    return 'An unexpected error occurred';
+  }
+}
+
+final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
+  return AuthNotifier();
+});

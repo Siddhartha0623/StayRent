@@ -1,0 +1,860 @@
+{
+  "info": {
+    "name": "StayRent API - Complete Test Collection",
+    "description": "Comprehensive API test collection for StayRent platform.\n\nBase URL: http://localhost:8000/api\n\nEnvironment Variables:\n  base_url = http://localhost:8000/api\n  student_token = (auto-set by login script)\n  owner_token = (auto-set by login script)\n  provider_token = (auto-set by login script)\n  admin_token = (auto-set by login script)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000/api" }
+  ],
+  "item": [
+    {
+      "name": "00 - Health Check",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/health.php" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - Authentication",
+      "item": [
+        {
+          "name": "Register Student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Registration successful', function() {",
+                  "  var json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  pm.environment.set('student_token', json.data.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/auth/register.php" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"full_name\":\"Test Student\",\"email\":\"test_postman@gmail.com\",\"phone\":\"9800000001\",\"password\":\"Test@1234\",\"role\":\"student\"}" }
+          }
+        },
+        {
+          "name": "Login Student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login successful', function() {",
+                  "  var json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  pm.environment.set('student_token', json.data.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/auth/login.php" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"rahul@gmail.com\",\"password\":\"Secret@123\"}" }
+          }
+        },
+        {
+          "name": "Login Owner",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login successful', function() {",
+                  "  var json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  pm.environment.set('owner_token', json.data.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/auth/login.php" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"priya@gmail.com\",\"password\":\"Owner@123\"}" }
+          }
+        },
+        {
+          "name": "Login Provider",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login successful', function() {",
+                  "  var json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  pm.environment.set('provider_token', json.data.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/auth/login.php" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"vikram@gmail.com\",\"password\":\"Provider@123\"}" }
+          }
+        },
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login successful', function() {",
+                  "  var json = pm.response.json();",
+                  "  pm.expect(json.success).to.be.true;",
+                  "  pm.environment.set('admin_token', json.data.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/auth/login.php" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"admin@stayrent.com\",\"password\":\"Admin@123\"}" }
+          }
+        },
+        {
+          "name": "Get Me",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/auth/me.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/auth/logout.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/auth/forgot-password.php" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"rahul@gmail.com\"}" }
+          }
+        },
+        {
+          "name": "Invalid Login",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/auth/login.php" },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"wrong@gmail.com\",\"password\":\"WrongPass\"}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Properties",
+      "item": [
+        {
+          "name": "List Properties",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/properties/list.php" } }
+        },
+        {
+          "name": "Search Properties",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/properties/search.php?city=Bangalore" } }
+        },
+        {
+          "name": "Featured Properties",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/properties/featured.php" } }
+        },
+        {
+          "name": "Nearby Properties",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/properties/nearby.php?latitude=12.9716&longitude=77.5946" } }
+        },
+        {
+          "name": "Property Detail",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/properties/detail.php?id=1" } }
+        },
+        {
+          "name": "Create Property (Owner)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/properties/create.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"title\":\"Test Property\",\"description\":\"Test listing\",\"property_type_id\":1,\"room_type_id\":5,\"address\":\"123 Test St\",\"city\":\"Bangalore\",\"state\":\"Karnataka\",\"latitude\":12.9352,\"longitude\":77.6245,\"rent_amount\":20000,\"deposit_amount\":40000,\"available_from\":\"2026-08-01\",\"total_rooms\":2,\"total_bathrooms\":1,\"floor_number\":2,\"total_floors\":4,\"furnishing_status\":\"semi_furnished\",\"amenities\":[1,2,3]}" }
+          }
+        },
+        {
+          "name": "Update Property (Owner)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/properties/update.php?id=1" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"title\":\"Updated Title\",\"rent_amount\":22000}" }
+          }
+        },
+        {
+          "name": "Delete Property (Owner)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/properties/delete.php?id=999" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{owner_token}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Bookings",
+      "item": [
+        {
+          "name": "Create Booking (Student)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/bookings/create.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"property_id\":2,\"start_date\":\"2027-04-01\",\"end_date\":\"2027-04-30\",\"notes\":\"Test booking\"}" }
+          }
+        },
+        {
+          "name": "List Bookings (Student)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/bookings/list.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        },
+        {
+          "name": "List Bookings (Owner)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/bookings/list.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{owner_token}}" }]
+          }
+        },
+        {
+          "name": "Booking Detail",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/bookings/detail.php?id=2" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        },
+        {
+          "name": "Approve Booking (Owner)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/bookings/approve.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":999}" }
+          }
+        },
+        {
+          "name": "Reject Booking (Owner)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/bookings/reject.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":999,\"reason\":\"Not available\"}" }
+          }
+        },
+        {
+          "name": "Cancel Booking (Student)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/bookings/cancel.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":999,\"reason\":\"Changed plans\"}" }
+          }
+        },
+        {
+          "name": "Pay Booking (Student)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/bookings/payment.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":999,\"payment_method\":\"upi\",\"transaction_id\":\"TXN_123\"}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Services",
+      "item": [
+        {
+          "name": "List Categories (Public)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/services/categories.php" } }
+        },
+        {
+          "name": "Create Service Request (Student)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/service-requests/create.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"category_id\":1,\"title\":\"Fan not working\",\"description\":\"Ceiling fan making noise\",\"address\":\"123 Koramangala\",\"latitude\":12.9352,\"longitude\":77.6245,\"scheduled_date\":\"2026-08-25\",\"scheduled_time\":\"10:00:00\"}" }
+          }
+        },
+        {
+          "name": "Accept Service Request (Provider)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/service-requests/accept.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{provider_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":999,\"service_amount\":500}" }
+          }
+        },
+        {
+          "name": "Complete Service (Provider)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/service-requests/complete.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{provider_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":999,\"completion_notes\":\"Fixed successfully\"}" }
+          }
+        },
+        {
+          "name": "Provider Dashboard",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/providers/dashboard.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{provider_token}}" }]
+          }
+        },
+        {
+          "name": "Update Provider Profile (PUT)",
+          "request": {
+            "method": "PUT",
+            "url": { "raw": "{{base_url}}/providers/profile.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{provider_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"description\":\"Updated bio\",\"experience_years\":5,\"base_price\":600}" }
+          }
+        },
+        {
+          "name": "Nearby Providers (Public)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/providers/nearby.php?latitude=12.9716&longitude=77.5946" } }
+        },
+        {
+          "name": "Provider Detail (Public)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/providers/detail.php?id=1" } }
+        }
+      ]
+    },
+    {
+      "name": "05 - Favorites",
+      "item": [
+        {
+          "name": "Toggle Favorite (Student)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/favorites/toggle.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"property_id\":1}" }
+          }
+        },
+        {
+          "name": "List Favorites (Student)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/favorites/list.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        },
+        {
+          "name": "Check Favorite",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/favorites/check.php?property_id=1" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Reviews",
+      "item": [
+        {
+          "name": "List Reviews (Public)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/reviews/list.php?property_id=1" } }
+        },
+        {
+          "name": "Property Summary (Public)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/reviews/property-summary.php?property_id=1" } }
+        },
+        {
+          "name": "Create Review (Student)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/reviews/create.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"property_id\":2,\"booking_id\":5,\"rating\":4,\"comment\":\"Good place\"}" }
+          }
+        },
+        {
+          "name": "Owner Reply (Owner)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/reviews/reply.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":999,\"reply\":\"Thank you!\"}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Messages",
+      "item": [
+        {
+          "name": "Send Message",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/messages/send.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"receiver_id\":3,\"message\":\"Hello!\",\"property_id\":1}" }
+          }
+        },
+        {
+          "name": "Conversations",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/messages/conversations.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        },
+        {
+          "name": "List Messages",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/messages/list.php?conversation_id=5" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Subscriptions",
+      "item": [
+        {
+          "name": "List Plans (Public)",
+          "request": { "method": "GET", "url": { "raw": "{{base_url}}/subscriptions/plans.php" } }
+        },
+        {
+          "name": "Current Subscription (Owner)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/subscriptions/current.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{owner_token}}" }]
+          }
+        },
+        {
+          "name": "Subscribe (Owner)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/subscriptions/subscribe.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"plan_id\":1}" }
+          }
+        },
+        {
+          "name": "Cancel Subscription (Owner)",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/subscriptions/cancel.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{owner_token}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Notifications",
+      "item": [
+        {
+          "name": "List Notifications",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/notifications/list.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        },
+        {
+          "name": "Unread Count",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/notifications/unread-count.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        },
+        {
+          "name": "Mark Read",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/notifications/read.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":1}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Complaints",
+      "item": [
+        {
+          "name": "Create Complaint",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/complaints/create.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"target_type\":\"property\",\"target_id\":1,\"subject\":\"Noise issue\",\"description\":\"Neighbor plays loud music\"}" }
+          }
+        },
+        {
+          "name": "List Complaints",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/complaints/list.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 - Emergency",
+      "item": [
+        {
+          "name": "Create Emergency Alert",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/emergency/alert.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"alert_type\":\"sos\",\"message\":\"Feeling unsafe\",\"latitude\":12.9716,\"longitude\":77.5946}" }
+          }
+        },
+        {
+          "name": "Share Location",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/emergency/share-location.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"alert_id\":1,\"latitude\":12.9716,\"longitude\":77.5946,\"message\":\"Live location\"}" }
+          }
+        },
+        {
+          "name": "Add Emergency Contact",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/emergency/contacts.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Emergency Contact\",\"phone\":\"9876543210\",\"relationship\":\"Friend\"}" }
+          }
+        },
+        {
+          "name": "List Emergency Contacts",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/emergency/contacts.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 - Owner",
+      "item": [
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/owner/dashboard.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{owner_token}}" }]
+          }
+        },
+        {
+          "name": "Submit Verification",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/owner/verify.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"government_id_type\":\"aadhaar\",\"government_id_number\":\"1234-5678-9012\"}" }
+          }
+        },
+        {
+          "name": "Verification Status",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/owner/verification-status.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{owner_token}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 - Users",
+      "item": [
+        {
+          "name": "Get Profile (GET)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/users/profile.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }]
+          }
+        },
+        {
+          "name": "Update Profile (PUT)",
+          "request": {
+            "method": "PUT",
+            "url": { "raw": "{{base_url}}/users/profile.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"full_name\":\"Rahul Sharma\",\"city\":\"Bangalore\"}" }
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/users/change-password.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{student_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"current_password\":\"Secret@123\",\"new_password\":\"Secret@123\"}" }
+          }
+        },
+        {
+          "name": "Upload Profile Photo",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/users/profile-photo.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{student_token}}" }],
+            "body": { "mode": "formdata", "formdata": [{ "key": "file", "type": "file", "src": "test_image.jpg" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 - Admin",
+      "item": [
+        {
+          "name": "Dashboard Stats",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/admin/stats.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }]
+          }
+        },
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/admin/users/list.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }]
+          }
+        },
+        {
+          "name": "Toggle User Active",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/admin/users/toggle-active.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":5}" }
+          }
+        },
+        {
+          "name": "List Properties",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/admin/properties/list.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }]
+          }
+        },
+        {
+          "name": "Approve Property",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/admin/properties/approve.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":999,\"action\":\"approve\"}" }
+          }
+        },
+        {
+          "name": "List Bookings",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/admin/bookings.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }]
+          }
+        },
+        {
+          "name": "List Service Requests",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/admin/service-requests.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }]
+          }
+        },
+        {
+          "name": "List Complaints",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/admin/complaints/list.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }]
+          }
+        },
+        {
+          "name": "Update Complaint",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/admin/complaints/update.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":999,\"status\":\"resolved\",\"admin_remarks\":\"Fixed\"}" }
+          }
+        },
+        {
+          "name": "List Subscriptions",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/admin/subscriptions.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }]
+          }
+        },
+        {
+          "name": "List Payments",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/admin/payments.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }]
+          }
+        },
+        {
+          "name": "Verify Provider",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/admin/providers/verify.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":1,\"action\":\"verify\"}" }
+          }
+        },
+        {
+          "name": "List Emergency Alerts",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/admin/emergency-alerts.php" },
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }]
+          }
+        },
+        {
+          "name": "Update Emergency Alert",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/admin/emergency-alerts/update.php" },
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"id\":999,\"status\":\"acknowledged\"}" }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+class ApiConstants {
+  ApiConstants._();
+
+  static const String _emulatorBase = 'http://10.0.2.2:8000/api';
+  static const String _localBase = 'http://localhost:8000/api';
+  static const String _prodBase = 'https://api.stayrent.com/api';
+
+  static String get baseUrl {
+    const env = String.fromEnvironment('API_ENV', defaultValue: 'emulator');
+    switch (env) {
+      case 'prod':
+        return _prodBase;
+      case 'local':
+        return _localBase;
+      default:
+        return _emulatorBase;
+    }
+  }
+
+  // Auth
+  static const String register = '/auth/register.php';
+  static const String login = '/auth/login.php';
+  static const String logout = '/auth/logout.php';
+  static const String me = '/auth/me.php';
+
+  // Properties
+  static const String properties = '/properties/list.php';
+  static String propertyById(String id) => '/properties/detail.php?id=$id';
+  static const String nearbyProperties = '/properties/nearby.php';
+  static const String searchProperties = '/properties/search.php';
+  static const String featuredProperties = '/properties/featured.php';
+  static const String nearbyPlaces = '/properties/nearby-places.php';
+
+  // Bookings
+  static const String bookings = '/bookings/list.php';
+  static String bookingById(String id) => '/bookings/detail.php?id=$id';
+  static const String createBooking = '/bookings/create.php';
+  static const String cancelBooking = '/bookings/cancel.php';
+  static const String payBooking = '/bookings/payment.php';
+
+  // Favorites
+  static const String favorites = '/favorites/list.php';
+  static const String toggleFavorite = '/favorites/toggle.php';
+  static String checkFavorite(String propertyId) => '/favorites/check.php?property_id=$propertyId';
+
+  // Messages
+  static const String conversations = '/messages/conversations.php';
+  static String conversationMessages(String conversationId) => '/messages/conversation.php?id=$conversationId';
+  static const String sendMessage = '/messages/send.php';
+
+  // Reviews
+  static String propertyReviews(String propertyId) => '/reviews/list.php?property_id=$propertyId';
+  static const String createReview = '/reviews/create.php';
+  static const String serviceReview = '/reviews/service.php';
+  static String propertyReviewSummary(String propertyId) => '/reviews/property-summary.php?property_id=$propertyId';
+
+  // Services
+  static const String serviceCategories = '/services/categories.php';
+  static String serviceProviders(String categoryId) => '/providers/nearby.php?category_id=$categoryId';
+  static String serviceProviderById(String id) => '/providers/detail.php?id=$id';
+  static const String serviceRequests = '/service-requests/list.php';
+  static String serviceRequestById(String id) => '/service-requests/detail.php?id=$id';
+  static const String createServiceRequest = '/service-requests/create.php';
+  static const String cancelServiceRequest = '/service-requests/cancel.php';
+
+  // Emergency
+  static const String emergencyAlert = '/emergency/alert.php';
+  static const String emergencyContacts = '/emergency/contacts.php';
+  static String emergencyContactById(String id) => '/emergency/contacts.php?id=$id';
+  static const String shareLocation = '/emergency/share-location.php';
+
+  // Notifications
+  static const String notifications = '/notifications/list.php';
+  static const String markNotificationsRead = '/notifications/read.php';
+  static const String unreadNotifications = '/notifications/unread-count.php';
+
+  // Complaints
+  static const String complaints = '/complaints/list.php';
+  static const String createComplaint = '/complaints/create.php';
+
+  // Users
+  static const String updateProfile = '/users/profile.php';
+  static const String profilePhoto = '/users/profile-photo.php';
+  static const String changePassword = '/users/change-password.php';
+
+  // Health
+  static const String health = '/health.php';
+}
+
+class AppConstants {
+  AppConstants._();
+
+  static const String appName = 'StayRent';
+  static const String appTagline = 'Find Your Perfect Stay';
+  static const String defaultCurrency = '₹';
+  static const double defaultLat = 28.6139;
+  static const double defaultLng = 77.2090;
+  static const double defaultRadius = 5.0;
+  static const int pageSize = 20;
+  static const int maxUploadSizeMB = 5;
+  static const List<String> supportedLocales = ['en', 'hi'];
+}

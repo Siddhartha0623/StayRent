@@ -1,0 +1,7 @@
+RewriteEngine On
+
+RewriteRule ^auth/login$ auth/login.php [L]
+RewriteRule ^auth/logout$ auth/logout.php [L]
+RewriteRule ^auth/check$ auth/check_auth.php [L]
+RewriteRule ^pages/([a-z_]+)$ pages/$1.php [L]
+RewriteRule ^api/([a-z_]+)$ api/$1.php [L]

@@ -1,0 +1,64 @@
+# ============================================================
+# StayRent - .gitignore
+# ============================================================
+
+# Environment
+.env
+.env.local
+.env.production
+
+# PHP
+api/vendor/
+composer.lock
+
+# Uploads (user data - never commit)
+uploads/
+api/uploads/properties/*
+api/uploads/profiles/*
+api/uploads/certificates/*
+api/uploads/emergency/*
+!api/uploads/.htaccess
+!api/uploads/verification/.htaccess
+!api/uploads/properties/.gitkeep
+!api/uploads/profiles/.gitkeep
+
+# Flutter
+mobile/*/build/
+mobile/*/.dart_tool/
+mobile/*/.flutter-plugins
+mobile/*/.flutter-plugins-dependencies
+mobile/*/android/
+mobile/*/ios/
+mobile/*/macos/
+mobile/*/linux/
+mobile/*/web/
+mobile/*/windows/
+*.apk
+*.aab
+*.ipa
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Rate limit temp files
+/tmp/
+
+# Local test artifacts
+tests/cookie.txt
+
+# Deployment artifacts
+deploy/*.sql.gz
+deploy/*.sql
