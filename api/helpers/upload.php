@@ -16,12 +16,18 @@
 
 /**
  * ─── Property image rules ─────────────────────────────────────
- * Product spec: JPG/JPEG/PNG/WEBP, 300KB–1MB, max 3 per property,
- * each photo tagged with a mandatory or optional label.
+ * Product spec: JPG/JPEG/PNG/WEBP, 300KB–1MB, each photo tagged
+ * with a category. Required sections gate publishing:
+ *   building   -> exactly 1 (serves as the default cover)
+ *   bedroom / bathroom / kitchen -> 1–3
+ *   food       -> 1–3, only when the Mess amenity is selected
+ *   common_area / parking / balcony -> 0–3 (optional)
+ * Grand total capped at 22 photos per property.
  */
 define('PROPERTY_IMAGE_MIN_SIZE',  300 * 1024);          // 300KB
 define('PROPERTY_IMAGE_MAX_SIZE',  1 * 1024 * 1024);     // 1MB
-define('PROPERTY_IMAGE_MAX_COUNT', 3);
+define('PROPERTY_IMAGE_MAX_TOTAL', 22);                  // 1 + 3*4 + 3*3
+define('MESS_AMENITY_ID', 17);
 
 const PROPERTY_IMAGE_ALLOWED_TYPES = [
     'image/jpeg',
@@ -32,20 +38,115 @@ const PROPERTY_IMAGE_ALLOWED_TYPES = [
 const PROPERTY_IMAGE_ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 
 /**
- * Mandatory photo types (must cover these for a complete listing)
- * and optional photo types. 'food' is only relevant when the
- * property includes a Mess/Food amenity.
+ * Canonical photo categories. Each entry:
+ *   label     – human-readable section name
+ *   required  – must reach `min` for a publishable listing
+ *   min/max   – acceptable photo count for the section
+ *   messOnly  – only relevant when the Mess amenity is selected
  */
-const PROPERTY_IMAGE_LABELS = [
-    'building'    => ['label' => 'Building Front View', 'required' => true],
-    'room'        => ['label' => 'Room / Bedroom',      'required' => true],
-    'bathroom'    => ['label' => 'Bathroom',            'required' => true],
-    'kitchen'     => ['label' => 'Kitchen',             'required' => true],
-    'food'        => ['label' => 'Food / Mess',         'required' => true],
-    'common_area' => ['label' => 'Common Area',         'required' => false],
-    'parking'     => ['label' => 'Parking',             'required' => false],
-    'balcony'     => ['label' => 'Balcony / Garden',    'required' => false],
+const PROPERTY_IMAGE_CATEGORIES = [
+    'building'    => ['label' => 'Building Front View', 'required' => true,  'min' => 1, 'max' => 1, 'messOnly' => false],
+    'bedroom'     => ['label' => 'Room / Bedroom',      'required' => true,  'min' => 1, 'max' => 3, 'messOnly' => false],
+    'bathroom'    => ['label' => 'Bathroom',            'required' => true,  'min' => 1, 'max' => 3, 'messOnly' => false],
+    'kitchen'     => ['label' => 'Kitchen',             'required' => true,  'min' => 1, 'max' => 3, 'messOnly' => false],
+    'food'        => ['label' => 'Food / Mess',         'required' => true,  'min' => 1, 'max' => 3, 'messOnly' => true],
+    'common_area' => ['label' => 'Common Area',         'required' => false, 'min' => 0, 'max' => 3, 'messOnly' => false],
+    'parking'     => ['label' => 'Parking',             'required' => false, 'min' => 0, 'max' => 3, 'messOnly' => false],
+    'balcony'     => ['label' => 'Balcony / Garden',    'required' => false, 'min' => 0, 'max' => 3, 'messOnly' => false],
 ];
+
+/**
+ * Metadata for a category (falls back to 'bedroom').
+ */
+function propertyImageCategoryMeta(string $category): array
+{
+    return PROPERTY_IMAGE_CATEGORIES[$category] ?? PROPERTY_IMAGE_CATEGORIES['bedroom'];
+}
+
+/**
+ * Normalize a photo category, falling back to 'bedroom' when unknown.
+ */
+function normalizePropertyImageCategory(?string $category): string
+{
+    $category = strtolower(trim((string) $category));
+    return isset(PROPERTY_IMAGE_CATEGORIES[$category]) ? $category : 'bedroom';
+}
+
+/**
+ * Collect multipart property photos (images[] + categories[], parallel).
+ *
+ * @return array list of ['file' => array, 'category' => string, 'index' => int]
+ */
+function collectPropertyImageFiles(array $categories): array
+{
+    $files = [];
+    if (!isset($_FILES['images']) || !is_array($_FILES['images']) || !is_array($_FILES['images']['name'])) {
+        return $files;
+    }
+    $count = count($_FILES['images']['name']);
+    if (!is_array($categories)) {
+        $categories = [];
+    }
+    for ($i = 0; $i < $count; $i++) {
+        $files[] = [
+            'file'     => [
+                'name'     => $_FILES['images']['name'][$i],
+                'type'     => $_FILES['images']['type'][$i],
+                'tmp_name' => $_FILES['images']['tmp_name'][$i],
+                'error'    => $_FILES['images']['error'][$i],
+                'size'     => $_FILES['images']['size'][$i],
+            ],
+            'category' => normalizePropertyImageCategory($categories[$i] ?? null),
+            'index'    => $i,
+        ];
+    }
+    return $files;
+}
+
+/**
+ * Parse a parallel `categories` array from $_POST (array or JSON string).
+ */
+function propertyImageCategoriesInput(): array
+{
+    $categories = $_POST['categories'] ?? [];
+    if (is_string($categories)) {
+        $decoded = json_decode($categories, true);
+        $categories = is_array($decoded) ? $decoded : [];
+    }
+    return is_array($categories) ? $categories : [];
+}
+
+/**
+ * Validate per-category photo counts against the product rules.
+ *
+ * @param array $counts     map of category => count (int)
+ * @param bool  $hasMess    whether the Mess/Food amenity is selected
+ * @param bool  $enforceMin also enforce required-section minimums
+ * @return array            ['ok' => bool, 'errors' => array<string,string>]
+ */
+function validatePropertyImageCategoryCounts(array $counts, bool $hasMess, bool $enforceMin = true): array
+{
+    $errors = [];
+    foreach (PROPERTY_IMAGE_CATEGORIES as $key => $meta) {
+        $count = (int) ($counts[$key] ?? 0);
+
+        if ($meta['messOnly'] && !$hasMess) {
+            if ($count > 0) {
+                $errors[$key] = $meta['label'] . ' photos can only be added when the Mess amenity is selected';
+            }
+            continue;
+        }
+
+        if ($enforceMin && $count < $meta['min']) {
+            $errors[$key] = 'Required photo missing: ' . $meta['label']
+                . ' (' . $meta['min'] . ($meta['min'] === $meta['max'] ? ' photo' : '–' . $meta['max'] . ' photos') . ')';
+        } elseif ($count > $meta['max']) {
+            $errors[$key] = $meta['label'] . ' accepts at most ' . $meta['max']
+                . ' photo' . ($meta['max'] === 1 ? '' : 's');
+        }
+    }
+    return ['ok' => empty($errors), 'errors' => $errors];
+}
 
 /**
  * Validate a property image against the product rules.
@@ -100,12 +201,31 @@ function propertyImageUrl(string $filename): string
 }
 
 /**
- * Normalize a photo label, falling back to 'room' when unknown.
+ * Whether a property already has the Mess/Food amenity attached.
  */
-function normalizePropertyImageLabel(?string $label): string
+function propertyHasMessAmenity(PDO $db, int $propertyId): bool
 {
-    $label = strtolower(trim((string) $label));
-    return isset(PROPERTY_IMAGE_LABELS[$label]) ? $label : 'room';
+    $stmt = $db->prepare("SELECT COUNT(*) FROM property_amenities WHERE property_id = :pid AND amenity_id = :aid");
+    $stmt->execute([':pid' => $propertyId, ':aid' => MESS_AMENITY_ID]);
+    return (int) $stmt->fetchColumn() > 0;
+}
+
+/**
+ * Existing photo counts per category for a property.
+ */
+function propertyImageCategoryCounts(PDO $db, int $propertyId): array
+{
+    $counts = [];
+    foreach (array_keys(PROPERTY_IMAGE_CATEGORIES) as $key) {
+        $counts[$key] = 0;
+    }
+    $stmt = $db->prepare("SELECT category, COUNT(*) AS c FROM property_images WHERE property_id = :pid GROUP BY category");
+    $stmt->execute([':pid' => $propertyId]);
+    while ($row = $stmt->fetch()) {
+        $key = normalizePropertyImageCategory($row['category']);
+        $counts[$key] = (int) $row['c'];
+    }
+    return $counts;
 }
 
 /**

@@ -3,7 +3,7 @@
  * StayRent API - Manage Property Images
  *
  * Serves the path-style routes:
- *   POST   /api/properties/{id}/images           -> add photos (multipart: images[] + labels[] + cover_index)
+ *   POST   /api/properties/{id}/images           -> add photos (multipart: images[] + categories[] + cover_index)
  *   DELETE /api/properties/{id}/images/{imageId} -> remove a photo
  *   PUT    /api/properties/{id}/images           -> set cover (JSON: {"image_id": N})
  *
@@ -34,101 +34,92 @@ try {
         sendForbidden('You can only manage your own properties');
     }
 
-    $method = $_SERVER['REQUEST_METHOD'];
+    $hasMess = propertyHasMessAmenity($db, $propertyId);
+    $method  = $_SERVER['REQUEST_METHOD'];
 
     // ─── ADD PHOTOS ─────────────────────────────────────────
     if ($method === 'POST') {
-        $newFiles = [];
-        if (isset($_FILES['images']) && is_array($_FILES['images']) && is_array($_FILES['images']['name'])) {
-            $count = count($_FILES['images']['name']);
-            for ($i = 0; $i < $count; $i++) {
-                $newFiles[] = [
-                    'name'     => $_FILES['images']['name'][$i],
-                    'type'     => $_FILES['images']['type'][$i],
-                    'tmp_name' => $_FILES['images']['tmp_name'][$i],
-                    'error'    => $_FILES['images']['error'][$i],
-                    'size'     => $_FILES['images']['size'][$i],
-                ];
-            }
-        }
+        $newFiles = collectPropertyImageFiles(propertyImageCategoriesInput());
 
         if (count($newFiles) === 0) {
             sendValidationErrors(['images' => 'No photos provided']);
         }
 
-        $existingTotal = $db->prepare("SELECT COUNT(*) FROM property_images WHERE property_id = :pid");
-        $existingTotal->execute([':pid' => $propertyId]);
-        $current = (int) $existingTotal->fetchColumn();
-
-        if ($current + count($newFiles) > PROPERTY_IMAGE_MAX_COUNT) {
-            sendValidationErrors(['images' => 'Maximum ' . PROPERTY_IMAGE_MAX_COUNT . ' photos per property']);
+        $existingTotal = (int) $db->query("SELECT COUNT(*) FROM property_images WHERE property_id = $propertyId")->fetchColumn();
+        if ($existingTotal + count($newFiles) > PROPERTY_IMAGE_MAX_TOTAL) {
+            sendValidationErrors(['images' => 'Maximum ' . PROPERTY_IMAGE_MAX_TOTAL . ' photos per property']);
         }
 
-        foreach ($newFiles as $i => $file) {
-            $checkImg = validatePropertyImage($file);
+        foreach ($newFiles as $entry) {
+            $checkImg = validatePropertyImage($entry['file']);
             if (!$checkImg['valid']) {
-                sendValidationErrors(['images_' . $i => $checkImg['error']]);
+                sendValidationErrors(['images_' . $entry['index'] => $checkImg['error']]);
             }
         }
 
-        $labelInput = $_POST['labels'] ?? [];
-        if (is_string($labelInput)) {
-            $labelInput = json_decode($labelInput, true) ?: [];
+        $counts = propertyImageCategoryCounts($db, $propertyId);
+        foreach ($newFiles as $entry) {
+            $counts[$entry['category']]++;
         }
-        if (!is_array($labelInput)) {
-            $labelInput = [];
+        // Adding only validates per-category max (min is enforced at publish).
+        $countCheck = validatePropertyImageCategoryCounts($counts, $hasMess, false);
+        if (!$countCheck['ok']) {
+            sendValidationErrors($countCheck['errors']);
         }
+
         $coverIndex = isset($_POST['cover_index']) ? (int) $_POST['cover_index'] : -1;
+        $startOrder = (int) $db->query("SELECT COALESCE(MAX(display_order), -1) + 1 FROM property_images WHERE property_id = $propertyId")->fetchColumn();
 
-        $startOrder = $db->prepare("SELECT COALESCE(MAX(display_order), -1) + 1 FROM property_images WHERE property_id = :pid");
-        $startOrder->execute([':pid' => $propertyId]);
-        $order = (int) $startOrder->fetchColumn();
-
-        $uploaded = [];
-        foreach ($newFiles as $i => $file) {
-            $result = handleFileUpload($file, 'properties');
+        $uploaded   = [];
+        $insertedIds = [];
+        $order      = $startOrder;
+        foreach ($newFiles as $entry) {
+            $result = handleFileUpload($entry['file'], 'properties');
             if (!$result['success']) {
                 sendServerError($result['error']);
             }
 
-            $label = normalizePropertyImageLabel($labelInput[$i] ?? null);
-            $isPrimary = ($i === $coverIndex) ? 1 : 0;
-            $thisOrder = $order++;
-
             $imgStmt = $db->prepare("
-                INSERT INTO property_images (property_id, image_path, label, is_primary, display_order)
-                VALUES (:pid, :path, :label, :primary, :order)
+                INSERT INTO property_images (property_id, image_path, category, is_cover, display_order)
+                VALUES (:pid, :path, :category, 0, :order)
             ");
             $imgStmt->execute([
-                ':pid'     => $propertyId,
-                ':path'    => $result['filename'],
-                ':label'   => $label,
-                ':primary' => $isPrimary,
-                ':order'   => $thisOrder,
+                ':pid'      => $propertyId,
+                ':path'     => $result['filename'],
+                ':category' => $entry['category'],
+                ':order'    => $order,
             ]);
 
+            $insertedIds[] = (int) $db->lastInsertId();
             $uploaded[] = [
                 'id'            => (int) $db->lastInsertId(),
                 'url'           => propertyImageUrl($result['filename']),
-                'label'         => $label,
-                'is_primary'    => (bool) $isPrimary,
-                'display_order' => $thisOrder,
+                'category'      => $entry['category'],
+                'is_cover'      => false,
+                'display_order' => $order,
             ];
+            $order++;
         }
 
-        $hasPrimary = $db->prepare("SELECT COUNT(*) FROM property_images WHERE property_id = :pid AND is_primary = 1");
-        $hasPrimary->execute([':pid' => $propertyId]);
-        if ($hasPrimary->fetchColumn() === 0) {
-            $first = $db->prepare("SELECT id FROM property_images WHERE property_id = :pid ORDER BY display_order ASC LIMIT 1");
-            $first->execute([':pid' => $propertyId]);
-            $firstRow = $first->fetch();
-            if ($firstRow) {
-                $db->prepare("UPDATE property_images SET is_primary = 1 WHERE id = :iid")
-                   ->execute([':iid' => $firstRow['id']]);
-                foreach ($uploaded as $idx => $img) {
-                    if ($img['id'] === (int) $firstRow['id']) {
-                        $uploaded[$idx]['is_primary'] = true;
-                    }
+        // Honor cover_index for the new batch, then guarantee one cover exists.
+        $coverId = null;
+        if ($coverIndex >= 0 && isset($insertedIds[$coverIndex])) {
+            $coverId = $insertedIds[$coverIndex];
+        } else {
+            $hasCover = (int) $db->query("SELECT COUNT(*) FROM property_images WHERE property_id = $propertyId AND is_cover = 1")->fetchColumn();
+            if ($hasCover === 0) {
+                $first = $db->query("SELECT id FROM property_images WHERE property_id = $propertyId ORDER BY (category = 'building') DESC, display_order ASC LIMIT 1")->fetch();
+                if ($first) {
+                    $coverId = (int) $first['id'];
+                }
+            }
+        }
+        if ($coverId !== null) {
+            $db->prepare("UPDATE property_images SET is_cover = 1 WHERE id = :iid")
+               ->execute([':iid' => $coverId]);
+            foreach ($uploaded as $idx => $img) {
+                if ($img['id'] === $coverId) {
+                    $uploaded[$idx]['is_cover'] = true;
                 }
             }
         }
@@ -151,24 +142,51 @@ try {
             sendValidationErrors(['image_ids' => 'Image ID is required']);
         }
 
+        // Fetch rows first so we can enforce required-section minimums.
+        $rows = [];
+        $ph = [];
+        $params = [':pid' => $propertyId];
+        foreach ($removeIds as $i => $rid) {
+            $key = ':rid' . $i;
+            $ph[] = $key;
+            $params[$key] = (int) $rid;
+        }
+        $ph = implode(',', $ph);
+        $imgStmt = $db->prepare("
+            SELECT id, image_path, category, is_cover
+            FROM property_images
+            WHERE property_id = :pid AND id IN ($ph)
+        ");
+        $imgStmt->execute($params);
+        while ($row = $imgStmt->fetch()) {
+            $rows[(int) $row['id']] = $row;
+        }
+
+        $counts = propertyImageCategoryCounts($db, $propertyId);
+        foreach ($rows as $row) {
+            $counts[normalizePropertyImageCategory($row['category'])]--;
+        }
+        $countCheck = validatePropertyImageCategoryCounts($counts, $hasMess, true);
+        if (!$countCheck['ok']) {
+            sendValidationErrors($countCheck['errors']);
+        }
+
         foreach ($removeIds as $rid) {
-            $img = $db->prepare("SELECT id, image_path, is_primary FROM property_images WHERE id = :iid AND property_id = :pid");
-            $img->execute([':iid' => $rid, ':pid' => $propertyId]);
-            $row = $img->fetch();
+            $row = $rows[(int) $rid] ?? null;
             if (!$row) {
                 continue;
             }
 
             deleteFile('/api/uploads/properties/' . $row['image_path']);
             $db->prepare("DELETE FROM property_images WHERE id = :iid")
-               ->execute([':iid' => $rid]);
+               ->execute([':iid' => (int) $rid]);
 
-            if ((int) $row['is_primary'] === 1) {
-                $promote = $db->prepare("SELECT id FROM property_images WHERE property_id = :pid ORDER BY display_order ASC LIMIT 1");
+            if ((int) $row['is_cover'] === 1) {
+                $promote = $db->prepare("SELECT id FROM property_images WHERE property_id = :pid ORDER BY (category = 'building') DESC, display_order ASC LIMIT 1");
                 $promote->execute([':pid' => $propertyId]);
                 $next = $promote->fetch();
                 if ($next) {
-                    $db->prepare("UPDATE property_images SET is_primary = 1 WHERE id = :iid")
+                    $db->prepare("UPDATE property_images SET is_cover = 1 WHERE id = :iid")
                        ->execute([':iid' => $next['id']]);
                 }
             }
@@ -191,9 +209,9 @@ try {
             sendValidationErrors(['image_id' => 'Photo does not belong to this property']);
         }
 
-        $db->prepare("UPDATE property_images SET is_primary = 0 WHERE property_id = :pid")
+        $db->prepare("UPDATE property_images SET is_cover = 0 WHERE property_id = :pid")
            ->execute([':pid' => $propertyId]);
-        $db->prepare("UPDATE property_images SET is_primary = 1 WHERE id = :iid")
+        $db->prepare("UPDATE property_images SET is_cover = 1 WHERE id = :iid")
            ->execute([':iid' => $coverId]);
 
         sendSuccess(['cover_image_id' => $coverId], 'Cover photo updated');

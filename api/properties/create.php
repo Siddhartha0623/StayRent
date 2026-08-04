@@ -72,50 +72,45 @@ if (!isset($input['rent_amount']) || !is_numeric($input['rent_amount']) || $inpu
     sendValidationErrors(['rent_amount' => 'Rent must be a positive number']);
 }
 
-// ─── Collect property photos ────────────────────────────────
-// Product rule: publishing is blocked until at least one photo
-// (JPG/JPEG/PNG/WEBP, 300KB–1MB) has been uploaded, max 3 per property.
-$imageFiles = [];
-if (isset($_FILES['images']) && is_array($_FILES['images']) && is_array($_FILES['images']['name'])) {
-    $count = count($_FILES['images']['name']);
-    for ($i = 0; $i < $count; $i++) {
-        $imageFiles[] = [
-            'name'     => $_FILES['images']['name'][$i],
-            'type'     => $_FILES['images']['type'][$i],
-            'tmp_name' => $_FILES['images']['tmp_name'][$i],
-            'error'    => $_FILES['images']['error'][$i],
-            'size'     => $_FILES['images']['size'][$i],
-        ];
-    }
+// ─── Collect property photos by category ────────────────────
+// Product rule: publishing is blocked until every required photo
+// section is complete (building 1, bedroom/bathroom/kitchen 1–3,
+// food 1–3 when the Mess amenity is selected; optional sections 0–3).
+$imageFiles   = collectPropertyImageFiles(propertyImageCategoriesInput());
+$categoryCounts = [];
+foreach (array_keys(PROPERTY_IMAGE_CATEGORIES) as $key) {
+    $categoryCounts[$key] = 0;
+}
+foreach ($imageFiles as $entry) {
+    $categoryCounts[$entry['category']]++;
 }
 
 if (count($imageFiles) === 0) {
     sendValidationErrors(['images' => 'At least one photo is required before publishing']);
 }
-if (count($imageFiles) > PROPERTY_IMAGE_MAX_COUNT) {
-    sendValidationErrors(['images' => 'Maximum ' . PROPERTY_IMAGE_MAX_COUNT . ' photos per property']);
+if (count($imageFiles) > PROPERTY_IMAGE_MAX_TOTAL) {
+    sendValidationErrors(['images' => 'Maximum ' . PROPERTY_IMAGE_MAX_TOTAL . ' photos per property']);
 }
 
 $imageErrors = [];
-foreach ($imageFiles as $i => $file) {
-    $check = validatePropertyImage($file);
+foreach ($imageFiles as $entry) {
+    $check = validatePropertyImage($entry['file']);
     if (!$check['valid']) {
-        $imageErrors['images_' . $i] = $check['error'];
+        $imageErrors['images_' . $entry['index']] = $check['error'];
     }
 }
 if (!empty($imageErrors)) {
     sendValidationErrors($imageErrors);
 }
 
-// Photo labels (parallel to images[]) and cover selection
-$labelInput = $_POST['labels'] ?? [];
-if (is_string($labelInput)) {
-    $labelInput = json_decode($labelInput, true) ?: [];
+$amenityIds = array_map('intval', (array) ($input['amenity_ids'] ?? []));
+$hasMess    = in_array(MESS_AMENITY_ID, $amenityIds, true);
+$countCheck = validatePropertyImageCategoryCounts($categoryCounts, $hasMess);
+if (!$countCheck['ok']) {
+    sendValidationErrors($countCheck['errors']);
 }
-if (!is_array($labelInput)) {
-    $labelInput = [];
-}
-$coverIndex = isset($_POST['cover_index']) ? (int) $_POST['cover_index'] : 0;
+
+$coverIndex = isset($_POST['cover_index']) ? (int) $_POST['cover_index'] : -1;
 
 try {
     $db = db();
@@ -177,7 +172,6 @@ try {
     $propertyId = (int) $db->lastInsertId();
 
     // ─── Attach amenities ───────────────────────────────────
-    $amenityIds = $input['amenity_ids'] ?? [];
     if (!empty($amenityIds) && is_array($amenityIds)) {
         $amenStmt = $db->prepare("
             INSERT INTO property_amenities (property_id, amenity_id)
@@ -190,41 +184,59 @@ try {
 
     // ─── Handle image uploads ───────────────────────────────
     $uploadedImages = [];
-    foreach ($imageFiles as $i => $file) {
+    $insertedIds    = [];
+    foreach ($imageFiles as $entry) {
+        $file = $entry['file'];
         $result = handleFileUpload($file, 'properties');
         if (!$result['success']) {
             continue;
         }
 
-        $isPrimary = ($i === $coverIndex) ? 1 : 0;
-        $label     = normalizePropertyImageLabel($labelInput[$i] ?? null);
-
         $imgStmt = $db->prepare("
-            INSERT INTO property_images (property_id, image_path, label, is_primary, display_order)
-            VALUES (:pid, :path, :label, :primary, :order)
+            INSERT INTO property_images (property_id, image_path, category, is_cover, display_order)
+            VALUES (:pid, :path, :category, 0, :order)
         ");
         $imgStmt->execute([
-            ':pid'     => $propertyId,
-            ':path'    => $result['filename'],
-            ':label'   => $label,
-            ':primary' => $isPrimary,
-            ':order'   => $i,
+            ':pid'      => $propertyId,
+            ':path'     => $result['filename'],
+            ':category' => $entry['category'],
+            ':order'    => $entry['index'],
         ]);
 
+        $insertedIds[] = (int) $db->lastInsertId();
         $uploadedImages[] = [
             'id'            => (int) $db->lastInsertId(),
             'url'           => propertyImageUrl($result['filename']),
-            'label'         => $label,
-            'is_primary'    => (bool) $isPrimary,
-            'display_order' => $i,
+            'category'      => $entry['category'],
+            'is_cover'      => false,
+            'display_order' => $entry['index'],
         ];
     }
 
-    // Guarantee exactly one cover photo
-    if (count($uploadedImages) > 0 && !in_array(true, array_column($uploadedImages, 'is_primary'), true)) {
-        $db->prepare("UPDATE property_images SET is_primary = 1 WHERE id = :id")
-           ->execute([':id' => $uploadedImages[0]['id']]);
-        $uploadedImages[0]['is_primary'] = true;
+    // Guarantee exactly one cover photo: honor cover_index, else default
+    // to the Building Front View (the canonical listing cover).
+    $coverId = null;
+    if ($coverIndex >= 0 && isset($insertedIds[$coverIndex])) {
+        $coverId = $insertedIds[$coverIndex];
+    } else {
+        foreach ($imageFiles as $idx => $entry) {
+            if ($entry['category'] === 'building' && isset($insertedIds[$idx])) {
+                $coverId = $insertedIds[$idx];
+                break;
+            }
+        }
+        if ($coverId === null && isset($insertedIds[0])) {
+            $coverId = $insertedIds[0];
+        }
+    }
+    if ($coverId !== null) {
+        $db->prepare("UPDATE property_images SET is_cover = 1 WHERE id = :id")
+           ->execute([':id' => $coverId]);
+        foreach ($uploadedImages as $idx => $img) {
+            if ($img['id'] === $coverId) {
+                $uploadedImages[$idx]['is_cover'] = true;
+            }
+        }
     }
 
     sendCreated([

@@ -252,9 +252,9 @@ CREATE TABLE IF NOT EXISTS property_images (
     id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     property_id     INT UNSIGNED NOT NULL,
     image_path      VARCHAR(500) NOT NULL,
-    label           VARCHAR(60) NOT NULL DEFAULT 'room',
+    category        VARCHAR(60) NOT NULL DEFAULT 'building',
     display_order   INT UNSIGNED NOT NULL DEFAULT 0,
-    is_primary      TINYINT(1) NOT NULL DEFAULT 0,
+    is_cover        TINYINT(1) NOT NULL DEFAULT 0,
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     INDEX idx_pi_property (property_id),

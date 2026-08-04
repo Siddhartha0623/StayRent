@@ -205,23 +205,39 @@
     if (params.get("create") === "1") openCreateModal();
   } catch (e) { /* ignore */ }
 
-  /* ─── Property photo uploader ─── */
-  var PHOTO_LABELS = [
-    { value: "building",    text: "Building Front View", req: true },
-    { value: "room",        text: "Room / Bedroom",      req: true },
-    { value: "bathroom",    text: "Bathroom",            req: true },
-    { value: "kitchen",     text: "Kitchen",             req: true },
-    { value: "food",        text: "Food / Mess",         req: true, messOnly: true },
-    { value: "common_area", text: "Common Area",         req: false },
-    { value: "parking",     text: "Parking",             req: false },
-    { value: "balcony",     text: "Balcony / Garden",    req: false }
+  /* ─── Property photo uploader (per-category sections) ─── */
+  var PHOTO_CATEGORIES = [
+    { key: "building",    icon: "fa-building",       title: "Building Front View", helper: "The front facade — helps students recognize the place",          min: 1, max: 1, req: true,  messOnly: false, accent1: "#6366f1", accent2: "#8b5cf6" },
+    { key: "bedroom",     icon: "fa-bed",            title: "Room / Bedroom",      helper: "Show the room exactly as it is",                             min: 1, max: 3, req: true,  messOnly: false, accent1: "#06b6d4", accent2: "#3b82f6" },
+    { key: "bathroom",    icon: "fa-shower",         title: "Bathroom",            helper: "Clean, well-lit bathroom shots",                             min: 1, max: 3, req: true,  messOnly: false, accent1: "#22c55e", accent2: "#14b8a6" },
+    { key: "kitchen",     icon: "fa-kitchen-set",    title: "Kitchen",             helper: "Counters, sink, cooking area and storage",                   min: 1, max: 3, req: true,  messOnly: false, accent1: "#f59e0b", accent2: "#ef4444" },
+    { key: "food",        icon: "fa-utensils",       title: "Food / Mess",         helper: "Meals, menu or the mess hall",                               min: 1, max: 3, req: true,  messOnly: true,  accent1: "#f97316", accent2: "#f43f5e" },
+    { key: "common_area", icon: "fa-couch",          title: "Common Area",         helper: "Lounge, lobby or shared space (optional)",                   min: 0, max: 3, req: false, messOnly: false, accent1: "#a855f7", accent2: "#d946ef" },
+    { key: "parking",     icon: "fa-square-parking", title: "Parking",             helper: "Parking slot or garage (optional)",                         min: 0, max: 3, req: false, messOnly: false, accent1: "#64748b", accent2: "#475569" },
+    { key: "balcony",     icon: "fa-tree",           title: "Balcony / Garden",    helper: "Balcony or outdoor space (optional)",                       min: 0, max: 3, req: false, messOnly: false, accent1: "#10b981", accent2: "#84cc16" }
   ];
-  var PHOTO_MAX = 3;
   var PHOTO_MIN_SIZE = 300 * 1024;
   var PHOTO_MAX_SIZE = 1024 * 1024;
   var PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-  var selectedPhotos = []; // {file, url, label, isCover}
+  var catPhotos = {};
+  for (var ci = 0; ci < PHOTO_CATEGORIES.length; ci++) catPhotos[PHOTO_CATEGORIES[ci].key] = [];
+  var pendingReplace = {};
+
+  function catMeta(key) {
+    for (var i = 0; i < PHOTO_CATEGORIES.length; i++) {
+      if (PHOTO_CATEGORIES[i].key === key) return PHOTO_CATEGORIES[i];
+    }
+    return PHOTO_CATEGORIES[0];
+  }
+
+  function messEnabled() {
+    return q("#amenityMess") ? q("#amenityMess").checked : false;
+  }
+
+  function catVisible(c) {
+    return !c.messOnly || messEnabled();
+  }
 
   function fmtSize(bytes) {
     return (bytes / 1024).toFixed(0) + "KB";
@@ -236,161 +252,337 @@
       return "Photo must be at least 300KB (" + file.name + " is " + fmtSize(file.size) + ")";
     }
     if (file.size > PHOTO_MAX_SIZE) {
-      return "Photo must not exceed 1MB (" + file.name + " is " + fmtSize(file.size) + ")";
+      return "Photo must not exceed 1MB — it will be compressed automatically (" + file.name + " is " + fmtSize(file.size) + ")";
     }
     return "";
   }
 
-  function showPhotoError(msg) {
-    var el = q("#photoError");
-    if (!el) return;
-    el.textContent = msg || "";
+  function setCatError(key, msg) {
+    var el = q('.ps-err[data-cat="' + key + '"]');
+    if (el) el.textContent = msg || "";
   }
 
-  function buildLabelOptions(selected) {
-    var messOn = q("#amenityMess") ? q("#amenityMess").checked : false;
-    var req = '<optgroup label="Required photo">';
-    var opt = '<optgroup label="Optional photo">';
-    for (var i = 0; i < PHOTO_LABELS.length; i++) {
-      var L = PHOTO_LABELS[i];
-      if (L.messOnly && !messOn) continue;
-      var html = '<option value="' + L.value + '"' + (selected === L.value ? " selected" : "") + ">" + L.text + "</option>";
-      if (L.req) req += html; else opt += html;
+  function setCatProgress(key, frac) {
+    var bar = q('.ps-progress[data-cat="' + key + '"]');
+    if (!bar) return;
+    var span = bar.querySelector("span");
+    if (!span) return;
+    if (!frac || frac <= 0) { bar.classList.remove("show"); span.style.width = "0%"; return; }
+    bar.classList.add("show");
+    span.style.width = Math.round(frac * 100) + "%";
+  }
+
+  function dataURLtoBlob(dataUrl) {
+    var parts = dataUrl.split(",");
+    var mime = parts[0].match(/:(.*?);/)[1];
+    var bstr = atob(parts[1]);
+    var n = bstr.length;
+    var u8 = new Uint8Array(n);
+    for (var i = 0; i < n; i++) u8[i] = bstr.charCodeAt(i);
+    return new Blob([u8], { type: mime });
+  }
+
+  /* Downscale + re-encode images that exceed 1MB so they pass the
+   * server's 300KB–1MB rule while staying sharp. */
+  function compressImage(file) {
+    return new Promise(function (resolve) {
+      var alreadyOk = file.size >= PHOTO_MIN_SIZE && file.size <= PHOTO_MAX_SIZE;
+      if (alreadyOk) { resolve(file); return; }
+
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var maxDim = 1600;
+        var w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          var ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        var canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        var chosen = null;
+        for (var quality = 1.0; quality >= 0.4; quality -= 0.04) {
+          var dataUrl = canvas.toDataURL("image/jpeg", quality);
+          var bytes = Math.round(dataUrl.length * 0.75);
+          if (bytes <= PHOTO_MAX_SIZE) {
+            chosen = dataUrl;
+            if (bytes >= PHOTO_MIN_SIZE) break;
+          }
+        }
+        if (!chosen) chosen = canvas.toDataURL("image/jpeg", 0.4);
+        var blob = dataURLtoBlob(chosen);
+        blob.name = (file.name || "photo").replace(/\.[^.]+$/, "") + ".jpg";
+        resolve(blob);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
+
+  function renderCategory(key) {
+    var grid = q('.ps-grid[data-cat="' + key + '"]');
+    var countEl = q('.ps-count[data-cat="' + key + '"]');
+    var list = catPhotos[key] || [];
+    var meta = catMeta(key);
+
+    if (countEl) {
+      var satisfied = list.length >= meta.min;
+      countEl.innerHTML = list.length + "/" + meta.max + (satisfied && list.length > 0 ? ' <i class="fas fa-check"></i>' : "");
+      countEl.classList.toggle("ok", satisfied && list.length > 0);
+      countEl.classList.toggle("warn", meta.req && !satisfied);
     }
-    req += "</optgroup>";
-    opt += "</optgroup>";
-    return req + opt;
-  }
 
-  function renderPhotoGrid() {
-    var grid = q("#photoGrid");
-    if (!grid) return;
-    if (selectedPhotos.length === 0) {
-      grid.innerHTML = "";
-      return;
-    }
-    var html = "";
-    for (var i = 0; i < selectedPhotos.length; i++) {
-      var p = selectedPhotos[i];
-      var badge = p.isCover ? ' <span class="photo-cover-badge"><i class="fas fa-crown"></i> Cover</span>' : "";
-      html +=
-        '<div class="photo-tile" data-idx="' + i + '">' +
-        '<div class="photo-prev"><img src="' + p.url + '" alt="Photo ' + (i + 1) + '">' + badge + "</div>" +
-        '<div class="photo-controls">' +
-        '<select class="photo-label" data-idx="' + i + '">' + buildLabelOptions(p.label) + "</select>" +
-        '<div class="photo-actions">' +
-        '<button type="button" class="photo-btn photo-btn-cover' + (p.isCover ? " active" : "") + '" data-act="cover" data-idx="' + i + '" title="Make cover photo"><i class="fas fa-crown"></i></button>' +
-        '<button type="button" class="photo-btn photo-btn-remove" data-act="remove" data-idx="' + i + '" title="Remove photo"><i class="fas fa-trash-alt"></i></button>' +
-        "</div>" +
-        "</div>" +
-        "</div>";
-    }
-    grid.innerHTML = html;
-  }
-
-  function setCover(idx) {
-    for (var i = 0; i < selectedPhotos.length; i++) selectedPhotos[i].isCover = (i === idx);
-    renderPhotoGrid();
-  }
-
-  function addPhotos(fileList) {
-    if (!fileList) return;
-    var errors = [];
-    var added = 0;
-    for (var i = 0; i < fileList.length; i++) {
-      var f = fileList[i];
-      if (selectedPhotos.length >= PHOTO_MAX) {
-        errors.push("Maximum " + PHOTO_MAX + " photos per property.");
-        break;
+    if (grid) {
+      if (list.length === 0) {
+        grid.innerHTML = "";
+      } else {
+        var html = "";
+        for (var i = 0; i < list.length; i++) {
+          var isCover = key === "building";
+          html +=
+            '<div class="ps-thumb" data-cat="' + key + '" data-idx="' + i + '">' +
+            '<img src="' + list[i].url + '" alt="' + meta.title + " " + (i + 1) + '">' +
+            (isCover ? '<span class="ps-cover"><i class="fas fa-crown"></i> Cover</span>' : "") +
+            '<div class="ps-thumb-actions">' +
+            '<button type="button" class="ps-tbtn" data-act="replace" data-cat="' + key + '" data-idx="' + i + '" title="Replace photo"><i class="fas fa-rotate-right"></i></button>' +
+            '<button type="button" class="ps-tbtn danger" data-act="remove" data-cat="' + key + '" data-idx="' + i + '" title="Remove photo"><i class="fas fa-trash-alt"></i></button>' +
+            "</div>" +
+            "</div>";
+        }
+        grid.innerHTML = html;
       }
+    }
+
+    updateSectionState(key);
+    updatePublishGate();
+  }
+
+  function renderAllCategories() {
+    for (var i = 0; i < PHOTO_CATEGORIES.length; i++) renderCategory(PHOTO_CATEGORIES[i].key);
+  }
+
+  function updateSectionState(key) {
+    var card = q('.ps-card[data-cat="' + key + '"]');
+    if (!card) return;
+    var list = catPhotos[key] || [];
+    var meta = catMeta(key);
+    if (!catVisible(meta)) { card.classList.add("hidden"); return; }
+    card.classList.remove("hidden");
+    card.classList.toggle("complete", list.length >= meta.min);
+    card.classList.toggle("incomplete", meta.req && list.length < meta.min);
+  }
+
+  function updatePublishGate() {
+    var el = q("#photoSummary");
+    if (!el) return;
+    var required = [];
+    var done = 0;
+    for (var i = 0; i < PHOTO_CATEGORIES.length; i++) {
+      var cat = PHOTO_CATEGORIES[i];
+      if (!cat.req || !catVisible(cat)) continue;
+      required.push(cat);
+      if (catPhotos[cat.key].length >= cat.min) done++;
+    }
+    var ready = required.length > 0 && done === required.length;
+    el.className = "ps-summary " + (ready ? "ready" : "pending");
+    el.innerHTML = ready
+      ? '<i class="fas fa-check-circle"></i> All required photo sections are complete — ready to publish'
+      : '<i class="fas fa-exclamation-circle"></i> ' + done + " of " + required.length + " required photo sections complete";
+  }
+
+  function buildSections() {
+    var host = q("#photoSections");
+    if (!host) return;
+    var html = "";
+    for (var i = 0; i < PHOTO_CATEGORIES.length; i++) {
+      var c = PHOTO_CATEGORIES[i];
+      var badge = c.req
+        ? '<span class="ps-badge req"><i class="fas fa-asterisk"></i> Required</span>'
+        : '<span class="ps-badge opt">Optional</span>';
+      var hidden = c.messOnly && !messEnabled() ? " hidden" : "";
+      html +=
+        '<section class="ps-card' + hidden + '" data-cat="' + c.key + '" style="--ps-a1:' + c.accent1 + ";--ps-a2:" + c.accent2 + '">' +
+        '<header class="ps-head">' +
+        '<div class="ps-icon"><i class="fas ' + c.icon + '"></i></div>' +
+        '<div class="ps-title"><h4>' + c.title + " " + badge + "</h4>" +
+        "<p>" + c.helper + "</p></div>" +
+        '<div class="ps-count" data-cat="' + c.key + '">0/' + c.max + "</div>" +
+        "</header>" +
+        '<div class="ps-drop" data-cat="' + c.key + '" tabindex="0">' +
+        '<input type="file" class="ps-input" data-cat="' + c.key + '" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple hidden>' +
+        '<div class="ps-drop-inner">' +
+        '<i class="fas fa-cloud-arrow-up"></i>' +
+        '<p>Drag &amp; drop or <span class="ps-browse">browse files</span></p>' +
+        "<small>JPG &middot; PNG &middot; WEBP &middot; 300KB&ndash;1MB &middot; large photos are auto-compressed</small>" +
+        "</div>" +
+        "</div>" +
+        '<div class="ps-progress" data-cat="' + c.key + '"><span></span></div>' +
+        '<div class="ps-grid" data-cat="' + c.key + '"></div>' +
+        '<div class="ps-err" data-cat="' + c.key + '"></div>' +
+        "</section>";
+    }
+    host.innerHTML = html;
+    renderAllCategories();
+  }
+
+  function addFiles(catKey, fileList, replaceIdx) {
+    if (!fileList || !fileList.length) return;
+    var files = Array.prototype.slice.call(fileList);
+    var meta = catMeta(catKey);
+    var errs = [];
+    var notes = [];
+    var valid = [];
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
       var err = photoErrorMessage(f);
-      if (err) {
-        errors.push(err);
+      if (f.size > PHOTO_MAX_SIZE) {
+        /* Oversized photos are accepted and auto-compressed. */
+        if (err) notes.push(err);
+      } else if (err) {
+        errs.push(err);
         continue;
       }
-      selectedPhotos.push({ file: f, url: URL.createObjectURL(f), label: "room", isCover: selectedPhotos.length === 0 });
-      added++;
+      if (replaceIdx == null && catPhotos[catKey].length >= meta.max) {
+        errs.push(meta.title + " accepts at most " + meta.max + " photo" + (meta.max === 1 ? "" : "s") + ". Use the replace button to swap an existing photo.");
+        break;
+      }
+      valid.push(f);
     }
-    if (errors.length) showPhotoError(errors.join(" "));
-    else showPhotoError("");
-    if (added) renderPhotoGrid();
+    if (errs.length) setCatError(catKey, errs.join(" "));
+    else if (notes.length) setCatError(catKey, notes.join(" "));
+    else setCatError(catKey, "");
+
+    if (!valid.length) return;
+    var drop = q('.ps-drop[data-cat="' + catKey + '"]');
+    if (drop) drop.classList.add("busy");
+
+    var jobs = valid.map(function (f) { return compressImage(f); });
+    Promise.all(jobs).then(function (compressed) {
+      for (var i = 0; i < compressed.length; i++) {
+        var item = { file: compressed[i], url: URL.createObjectURL(compressed[i]) };
+        if (replaceIdx != null && catPhotos[catKey][replaceIdx]) {
+          URL.revokeObjectURL(catPhotos[catKey][replaceIdx].url);
+          catPhotos[catKey][replaceIdx] = item;
+        } else {
+          catPhotos[catKey].push(item);
+        }
+      }
+      if (drop) drop.classList.remove("busy");
+      renderCategory(catKey);
+    });
   }
 
-  function removePhoto(idx) {
-    var p = selectedPhotos[idx];
-    if (p && p.url) URL.revokeObjectURL(p.url);
-    selectedPhotos.splice(idx, 1);
-    if (selectedPhotos.length > 0 && !selectedPhotos.some(function (x) { return x.isCover; })) {
-      selectedPhotos[0].isCover = true;
-    }
-    showPhotoError("");
-    renderPhotoGrid();
+  function removePhoto(catKey, idx) {
+    var item = catPhotos[catKey][idx];
+    if (item && item.url) URL.revokeObjectURL(item.url);
+    catPhotos[catKey].splice(idx, 1);
+    setCatError(catKey, "");
+    renderCategory(catKey);
   }
 
   function resetPhotos() {
-    for (var i = 0; i < selectedPhotos.length; i++) {
-      if (selectedPhotos[i].url) URL.revokeObjectURL(selectedPhotos[i].url);
+    var keys = Object.keys(catPhotos);
+    for (var i = 0; i < keys.length; i++) {
+      var list = catPhotos[keys[i]];
+      for (var j = 0; j < list.length; j++) {
+        if (list[j].url) URL.revokeObjectURL(list[j].url);
+      }
+      catPhotos[keys[i]] = [];
+      setCatProgress(keys[i], 0);
     }
-    selectedPhotos = [];
-    var grid = q("#photoGrid");
-    if (grid) grid.innerHTML = "";
-    showPhotoError("");
-    var input = q("#photoInput");
-    if (input) input.value = "";
+    pendingReplace = {};
+    renderAllCategories();
+    setCatError("building", "");
   }
 
-  /* Wire drop zone + file input */
-  var drop = q("#photoDrop");
-  var fileInput = q("#photoInput");
-  if (drop && fileInput) {
-    drop.addEventListener("click", function () { fileInput.click(); });
-    fileInput.addEventListener("change", function () { addPhotos(fileInput.files); });
+  /* Wire the per-category sections (build + delegation) */
+  var sectionsHost = q("#photoSections");
+  if (sectionsHost) {
+    buildSections();
+
+    sectionsHost.addEventListener("click", function (e) {
+      var drop = e.target.closest(".ps-drop");
+      if (drop) {
+        var inp = drop.querySelector(".ps-input");
+        if (inp) inp.click();
+        return;
+      }
+      var btn = e.target.closest(".ps-tbtn");
+      if (!btn) return;
+      var key = btn.getAttribute("data-cat");
+      var idx = parseInt(btn.getAttribute("data-idx"), 10);
+      if (btn.getAttribute("data-act") === "remove") { removePhoto(key, idx); return; }
+      if (btn.getAttribute("data-act") === "replace") {
+        pendingReplace[key] = idx;
+        var inp = sectionsHost.querySelector('.ps-input[data-cat="' + key + '"]');
+        if (inp) inp.click();
+      }
+    });
+
+    sectionsHost.addEventListener("change", function (e) {
+      var inp = e.target.closest(".ps-input");
+      if (!inp) return;
+      var key = inp.getAttribute("data-cat");
+      var repIdx = (pendingReplace[key] != null) ? pendingReplace[key] : null;
+      pendingReplace[key] = null;
+      addFiles(key, inp.files, repIdx);
+      inp.value = "";
+    });
+
     ["dragenter", "dragover"].forEach(function (ev) {
-      drop.addEventListener(ev, function (e) {
+      sectionsHost.addEventListener(ev, function (e) {
+        var drop = e.target.closest(".ps-drop");
+        if (!drop) return;
         e.preventDefault();
         e.stopPropagation();
         drop.classList.add("dragover");
       });
     });
+
     ["dragleave", "drop"].forEach(function (ev) {
-      drop.addEventListener(ev, function (e) {
+      sectionsHost.addEventListener(ev, function (e) {
+        var drop = e.target.closest(".ps-drop");
+        if (!drop) return;
         e.preventDefault();
         e.stopPropagation();
         drop.classList.remove("dragover");
       });
     });
-    drop.addEventListener("drop", function (e) {
-      if (e.dataTransfer && e.dataTransfer.files) addPhotos(e.dataTransfer.files);
+
+    sectionsHost.addEventListener("drop", function (e) {
+      var drop = e.target.closest(".ps-drop");
+      if (!drop || !e.dataTransfer) return;
+      e.preventDefault();
+      drop.classList.remove("dragover");
+      var key = drop.getAttribute("data-cat");
+      var repIdx = (pendingReplace[key] != null) ? pendingReplace[key] : null;
+      pendingReplace[key] = null;
+      addFiles(key, e.dataTransfer.files, repIdx);
     });
   }
 
-  var photoGridEl = q("#photoGrid");
-  if (photoGridEl) {
-    photoGridEl.addEventListener("click", function (e) {
-      var btn = e.target.closest(".photo-btn");
-      if (!btn) return;
-      var idx = parseInt(btn.getAttribute("data-idx"), 10);
-      if (btn.getAttribute("data-act") === "cover") setCover(idx);
-      else if (btn.getAttribute("data-act") === "remove") removePhoto(idx);
-    });
-    photoGridEl.addEventListener("change", function (e) {
-      var sel = e.target.closest(".photo-label");
-      if (!sel) return;
-      var idx = parseInt(sel.getAttribute("data-idx"), 10);
-      if (selectedPhotos[idx]) selectedPhotos[idx].label = sel.value;
-    });
-  }
-
-  /* Food/Mess label only when the Mess amenity is enabled */
+  /* Food/Mess section only when the Mess amenity is enabled */
   var messChk = q("#amenityMess");
   if (messChk) {
     messChk.addEventListener("change", function () {
-      var sels = qa(".photo-label");
-      for (var i = 0; i < sels.length; i++) {
-        var keep = sels[i].value;
-        if (keep === "food" && !messChk.checked) keep = "room";
-        sels[i].innerHTML = buildLabelOptions(keep);
+      if (!messChk.checked && catPhotos["food"] && catPhotos["food"].length) {
+        var food = catPhotos["food"];
+        for (var i = 0; i < food.length; i++) {
+          if (food[i].url) URL.revokeObjectURL(food[i].url);
+        }
+        catPhotos["food"] = [];
+        renderCategory("food");
+        showToast("Food / Mess photos cleared — the Mess amenity is off.", "info");
       }
+      updateSectionState("food");
+      updatePublishGate();
     });
   }
 
@@ -404,7 +596,7 @@
       e.preventDefault();
       if (createBtn.disabled) return;
       createError.textContent = "";
-      showPhotoError("");
+      setCatError("building", "");
 
       var title = (q("#pTitle").value || "").trim();
       var address = (q("#pAddress").value || "").trim();
@@ -419,15 +611,25 @@
         createError.textContent = "Rent must be a positive number.";
         return;
       }
-      if (selectedPhotos.length === 0) {
-        createError.textContent = "Please upload at least one photo before submitting.";
-        showPhotoError("Publishing is blocked until at least one photo is uploaded.");
-        return;
-      }
 
-      var coverIndex = 0;
-      for (var c = 0; c < selectedPhotos.length; c++) {
-        if (selectedPhotos[c].isCover) { coverIndex = c; break; }
+      /* Publish gate: every required photo section must be complete. */
+      var missing = [];
+      for (var c = 0; c < PHOTO_CATEGORIES.length; c++) {
+        var cat = PHOTO_CATEGORIES[c];
+        if (!catVisible(cat)) continue;
+        if (cat.req && catPhotos[cat.key].length < cat.min) missing.push(cat);
+      }
+      if (missing.length) {
+        var names = [];
+        for (var m = 0; m < missing.length; m++) names.push(missing[m].title);
+        createError.textContent = "Publishing is blocked until these required photo sections are complete: " + names.join(", ") + ".";
+        var first = q('.ps-card[data-cat="' + missing[0].key + '"]');
+        if (first) {
+          first.scrollIntoView({ behavior: "smooth", block: "center" });
+          first.classList.add("flash");
+          setTimeout(function () { first.classList.remove("flash"); }, 1600);
+        }
+        return;
       }
 
       var amenityIds = [];
@@ -451,9 +653,22 @@
       fd.append("total_floors", q("#pTotalFloors").value || "");
       fd.append("furnishing_status", q("#pFurnishing").value || "unfurnished");
       for (var a = 0; a < amenityIds.length; a++) fd.append("amenity_ids[]", amenityIds[a]);
-      for (var l = 0; l < selectedPhotos.length; l++) fd.append("labels[]", selectedPhotos[l].label);
-      fd.append("cover_index", coverIndex);
-      for (var f = 0; f < selectedPhotos.length; f++) fd.append("images[]", selectedPhotos[f].file);
+
+      /* Photos are appended grouped by category: categories[] + images[] are parallel.
+       * The server picks Building Front View as the cover automatically. */
+      var uploadOrder = [];  // per-category byte ranges for progress
+      var uploadTotal = 0;
+      for (var c2 = 0; c2 < PHOTO_CATEGORIES.length; c2++) {
+        var cat2 = PHOTO_CATEGORIES[c2];
+        if (!catVisible(cat2)) continue;
+        var list = catPhotos[cat2.key];
+        for (var k = 0; k < list.length; k++) {
+          fd.append("categories[]", cat2.key);
+          fd.append("images[]", list[k].file, list[k].file.name || ("photo-" + cat2.key + "-" + (k + 1) + ".jpg"));
+          uploadOrder.push({ cat: cat2.key, bytes: list[k].file.size || 0 });
+          uploadTotal += list[k].file.size || 0;
+        }
+      }
 
       createBtn._origText = createBtn.innerHTML;
       createBtn.disabled = true;
@@ -465,8 +680,22 @@
 
       xhr.upload.addEventListener("progress", function (ev) {
         if (!ev.lengthComputable) return;
-        var pct = Math.round((ev.loaded / ev.total) * 100);
-        createBtn.innerHTML = '<i class="fas fa-cloud-arrow-up"></i> Uploading photos ' + pct + "%";
+        var loaded = ev.loaded;
+        var pctAll = uploadTotal > 0 ? loaded / uploadTotal : 0;
+        var cum = 0;
+        for (var u = 0; u < uploadOrder.length; u++) {
+          cum += uploadOrder[u].bytes;
+          if (loaded >= cum) {
+            setCatProgress(uploadOrder[u].cat, 1);
+          } else {
+            var segStart = uploadTotal > 0 ? (cum - uploadOrder[u].bytes) / uploadTotal : 0;
+            var segEnd = uploadTotal > 0 ? cum / uploadTotal : 1;
+            var frac = (segEnd > segStart) ? (pctAll - segStart) / (segEnd - segStart) : 1;
+            setCatProgress(uploadOrder[u].cat, Math.max(0, Math.min(1, frac)));
+            break;
+          }
+        }
+        createBtn.innerHTML = '<i class="fas fa-cloud-arrow-up"></i> Uploading photos ' + Math.round(pctAll * 100) + "%";
       });
 
       xhr.addEventListener("load", function () {
@@ -492,7 +721,22 @@
         } else {
           var errs = res && res.errors;
           if (errs) {
-            createError.textContent = Object.keys(errs).map(function (k) { return errs[k]; }).join(" ");
+            var msgs = Object.keys(errs).map(function (key) { return errs[key]; });
+            createError.textContent = msgs.join(" ");
+            /* Highlight the category card responsible, if any */
+            var catKey = null;
+            var categories = PHOTO_CATEGORIES.map(function (x) { return x.key; });
+            for (var key in errs) {
+              if (categories.indexOf(key) !== -1) { catKey = key; break; }
+            }
+            if (catKey) {
+              var card = q('.ps-card[data-cat="' + catKey + '"]');
+              if (card) {
+                card.scrollIntoView({ behavior: "smooth", block: "center" });
+                card.classList.add("flash");
+                setTimeout(function () { card.classList.remove("flash"); }, 1600);
+              }
+            }
           } else {
             createError.textContent = (res && res.message) || "Failed to create property.";
           }

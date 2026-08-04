@@ -54,7 +54,7 @@ try {
         $ph = implode(',', array_fill(0, count($ids), '?'));
         $imgStmt = $db->prepare("
             SELECT property_id, image_path FROM property_images
-            WHERE property_id IN ($ph) AND is_primary = 1
+            WHERE property_id IN ($ph) AND is_cover = 1
         ");
         $imgStmt->execute($ids);
         while ($row = $imgStmt->fetch()) {
