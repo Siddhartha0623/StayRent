@@ -146,7 +146,7 @@ function viewAlert(id) {
     const modal = new bootstrap.Modal(document.getElementById('alertModal'));
     document.getElementById('alertModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-grow"></div></div>';
     modal.show();
-    fetch('/api/emergency_detail.php?id=' + id)
+    fetch('/admin/api/emergency_detail.php?id=' + id)
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -196,7 +196,7 @@ function submitAlertUpdate(e, id) {
     fd.append('action', 'update_emergency_alert');
     fd.append('alert_id', id);
     fd.append('status', document.getElementById('alertStatus').value);
-    fetch('/api/actions.php', { method: 'POST', body: fd })
+    fetch('/admin/api/actions.php', { method: 'POST', body: fd })
         .then(r => r.json())
         .then(data => {
             showToast(data.message, data.success ? 'success' : 'error');

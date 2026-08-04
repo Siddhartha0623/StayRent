@@ -11,7 +11,7 @@
  *   email      (required)
  *   phone      (required, with country code e.g. +91...)
  *   password   (required, 8+ chars, upper+lower+number)
- *   role       (student | owner | service_provider)
+ *   role       (student | citizen | owner | service_provider)
  *   otp        (required — the 6-digit code verified via /api/auth/verify-otp.php)
  *   profile_photo (file, optional)
  *
@@ -51,9 +51,9 @@ $role     = $input['role'] ?? 'student';
 $otp      = $input['otp'] ?? '';
 
 // ─── Validate ───────────────────────────────────────────────
-$validRoles = ['student', 'owner', 'service_provider'];
+$validRoles = ['student', 'citizen', 'owner', 'service_provider'];
 if (!in_array($role, $validRoles)) {
-    sendValidationErrors(['role' => 'Invalid role. Allowed: student, owner, service_provider']);
+    sendValidationErrors(['role' => 'Invalid role. Allowed: student, citizen, owner, service_provider']);
 }
 
 $errors = validateRegistration($input, $role);

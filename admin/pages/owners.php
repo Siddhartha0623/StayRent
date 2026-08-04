@@ -123,7 +123,7 @@ function viewOwner(id) {
     const modal = new bootstrap.Modal(document.getElementById('ownerModal'));
     document.getElementById('ownerModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-grow"></div></div>';
     modal.show();
-    fetch('/api/owner_detail.php?id=' + id)
+    fetch('/admin/api/owner_detail.php?id=' + id)
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -155,7 +155,7 @@ function viewOwnerProperties(id) {
     const modal = new bootstrap.Modal(document.getElementById('ownerPropsModal'));
     document.getElementById('ownerPropsModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-grow"></div></div>';
     modal.show();
-    fetch('/api/owner_properties.php?owner_id=' + id)
+    fetch('/admin/api/owner_properties.php?owner_id=' + id)
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -183,7 +183,7 @@ function verifyOwner(id) {
         fd.append('action', 'verify_owner');
         fd.append('user_id', id);
         fd.append('status', 'verified');
-        fetch('/api/actions.php', { method: 'POST', body: fd })
+        fetch('/admin/api/actions.php', { method: 'POST', body: fd })
             .then(r => r.json())
             .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
     });
@@ -195,7 +195,7 @@ function toggleOwnerStatus(id, status) {
         fd.append('action', 'update_user_status');
         fd.append('user_id', id);
         fd.append('status', status);
-        fetch('/api/actions.php', { method: 'POST', body: fd })
+        fetch('/admin/api/actions.php', { method: 'POST', body: fd })
             .then(r => r.json())
             .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
     });

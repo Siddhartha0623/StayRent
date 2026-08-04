@@ -121,7 +121,7 @@ include __DIR__ . '/includes/header.php';
         <div class="table-card">
             <div class="table-header">
                 <h6><i class="fas fa-user-plus me-2 text-primary"></i>Recent Users</h6>
-                <a href="/pages/users.php" class="btn btn-sm btn-outline-primary">View All</a>
+                <a href="/admin/pages/users.php" class="btn btn-sm btn-outline-primary">View All</a>
             </div>
             <div class="table-responsive">
                 <table class="table">
@@ -146,7 +146,7 @@ include __DIR__ . '/includes/header.php';
         <div class="table-card">
             <div class="table-header">
                 <h6><i class="fas fa-building me-2 text-success"></i>Recent Properties</h6>
-                <a href="/pages/properties.php" class="btn btn-sm btn-outline-success">View All</a>
+                <a href="/admin/pages/properties.php" class="btn btn-sm btn-outline-success">View All</a>
             </div>
             <div class="table-responsive">
                 <table class="table">
@@ -174,7 +174,7 @@ include __DIR__ . '/includes/header.php';
         <div class="table-card">
             <div class="table-header">
                 <h6><i class="fas fa-calendar me-2 text-info"></i>Recent Bookings</h6>
-                <a href="/pages/bookings.php" class="btn btn-sm btn-outline-info">View All</a>
+                <a href="/admin/pages/bookings.php" class="btn btn-sm btn-outline-info">View All</a>
             </div>
             <div class="table-responsive">
                 <table class="table">
@@ -199,7 +199,7 @@ include __DIR__ . '/includes/header.php';
         <div class="table-card">
             <div class="table-header">
                 <h6><i class="fas fa-wrench me-2 text-warning"></i>Recent Services</h6>
-                <a href="/pages/services.php" class="btn btn-sm btn-outline-warning">View All</a>
+                <a href="/admin/pages/services.php" class="btn btn-sm btn-outline-warning">View All</a>
             </div>
             <div class="table-responsive">
                 <table class="table">

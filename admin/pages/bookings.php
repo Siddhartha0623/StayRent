@@ -143,7 +143,7 @@ function viewBooking(id) {
     const modal = new bootstrap.Modal(document.getElementById('bookingModal'));
     document.getElementById('bookingModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-grow"></div></div>';
     modal.show();
-    fetch('/api/booking_detail.php?id=' + id)
+    fetch('/admin/api/booking_detail.php?id=' + id)
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -195,7 +195,7 @@ function updateBookingStatus(id, status) {
         fd.append('action', 'update_booking_status');
         fd.append('booking_id', id);
         fd.append('status', status);
-        fetch('/api/actions.php', { method: 'POST', body: fd })
+        fetch('/admin/api/actions.php', { method: 'POST', body: fd })
             .then(r => r.json())
             .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
     });

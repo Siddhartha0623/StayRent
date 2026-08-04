@@ -112,7 +112,7 @@ function viewVerification(id) {
     const modal = new bootstrap.Modal(document.getElementById('verifModal'));
     document.getElementById('verifModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-grow"></div></div>';
     modal.show();
-    fetch('/api/verification_detail.php?id=' + id)
+    fetch('/admin/api/verification_detail.php?id=' + id)
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -160,7 +160,7 @@ function updateVerification(id, status) {
         fd.append('action', 'verify_owner');
         fd.append('owner_id', id);
         fd.append('status', status);
-        fetch('/api/actions.php', { method: 'POST', body: fd })
+        fetch('/admin/api/actions.php', { method: 'POST', body: fd })
             .then(r => r.json())
             .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
     });

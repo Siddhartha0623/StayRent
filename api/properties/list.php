@@ -131,7 +131,7 @@ try {
     if (!empty($propertyIds)) {
         $placeholders = implode(',', array_fill(0, count($propertyIds), '?'));
         $imgStmt = $db->prepare("
-            SELECT property_id, id, image_path, is_primary, display_order
+            SELECT property_id, id, image_path, label, is_primary, display_order
             FROM property_images
             WHERE property_id IN ($placeholders)
             ORDER BY is_primary DESC, display_order ASC
@@ -139,10 +139,11 @@ try {
         $imgStmt->execute($propertyIds);
         while ($row = $imgStmt->fetch()) {
             $images[$row['property_id']][] = [
-                'id'           => (int) $row['id'],
-                'url'          => '/uploads/properties/' . $row['image_path'],
-                'is_primary'   => (bool) $row['is_primary'],
-                'display_order'=> (int) $row['display_order'],
+                'id'            => (int) $row['id'],
+                'url'           => propertyImageUrl($row['image_path']),
+                'label'         => $row['label'] ?? 'room',
+                'is_primary'    => (bool) $row['is_primary'],
+                'display_order' => (int) $row['display_order'],
             ];
         }
     }

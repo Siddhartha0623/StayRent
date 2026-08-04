@@ -252,6 +252,7 @@ CREATE TABLE IF NOT EXISTS property_images (
     id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     property_id     INT UNSIGNED NOT NULL,
     image_path      VARCHAR(500) NOT NULL,
+    label           VARCHAR(60) NOT NULL DEFAULT 'room',
     display_order   INT UNSIGNED NOT NULL DEFAULT 0,
     is_primary      TINYINT(1) NOT NULL DEFAULT 0,
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -358,6 +359,7 @@ CREATE TABLE IF NOT EXISTS service_providers (
     latitude                DECIMAL(10,7) DEFAULT NULL,
     longitude               DECIMAL(10,7) DEFAULT NULL,
     service_radius_km       DECIMAL(5,1) DEFAULT 10.0,
+    working_hours           JSON DEFAULT NULL,
     base_price              DECIMAL(10,2) DEFAULT NULL,
     price_unit              VARCHAR(50) DEFAULT 'per visit',
     is_verified             TINYINT(1) NOT NULL DEFAULT 0,
@@ -434,6 +436,56 @@ CREATE TABLE IF NOT EXISTS service_reviews (
     CONSTRAINT fk_srev_request FOREIGN KEY (service_request_id) REFERENCES service_requests(id) ON DELETE CASCADE,
     CONSTRAINT fk_srev_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_srev_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- 20b. SERVICE_REQUEST_DECLINES (provider declines on open requests)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS service_request_declines (
+    id                  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    service_request_id  INT UNSIGNED NOT NULL,
+    provider_id         INT UNSIGNED NOT NULL,
+    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uk_srd_pair (service_request_id, provider_id),
+    CONSTRAINT fk_srd_request  FOREIGN KEY (service_request_id) REFERENCES service_requests(id) ON DELETE CASCADE,
+    CONSTRAINT fk_srd_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- 20c. PROVIDER_WALLETS (per-provider earnings balance)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS provider_wallets (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    provider_id     INT UNSIGNED NOT NULL,
+    balance         DECIMAL(12,2) NOT NULL DEFAULT 0,
+    total_earned    DECIMAL(12,2) NOT NULL DEFAULT 0,
+    total_withdrawn DECIMAL(12,2) NOT NULL DEFAULT 0,
+    updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uk_pw_provider (provider_id),
+    CONSTRAINT fk_pw_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- 20d. PROVIDER_WITHDRAWALS (withdrawal requests history)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS provider_withdrawals (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    provider_id     INT UNSIGNED NOT NULL,
+    amount          DECIMAL(12,2) NOT NULL,
+    status          ENUM('pending','processed','rejected') NOT NULL DEFAULT 'pending',
+    bank_name       VARCHAR(150) DEFAULT NULL,
+    account_holder  VARCHAR(150) DEFAULT NULL,
+    account_number  VARCHAR(50) DEFAULT NULL,
+    ifsc_code       VARCHAR(20) DEFAULT NULL,
+    admin_remark    TEXT DEFAULT NULL,
+    requested_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    processed_at    TIMESTAMP NULL DEFAULT NULL,
+
+    INDEX idx_pwd_provider (provider_id),
+    INDEX idx_pwd_status (status),
+    CONSTRAINT fk_pwd_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ============================================================
@@ -759,7 +811,10 @@ INSERT INTO service_categories (name, slug, description, icon, commission_rate) 
 ('Pest Control', 'pest-control', 'Termite, cockroach, mosquito treatment', 'bug_report', 10.00),
 ('Painting', 'painting', 'Interior, exterior, wall painting', 'format_paint', 10.00),
 ('Moving Service', 'moving', 'Packers and movers, relocation services', 'local_shipping', 10.00),
-('Internet Installation', 'internet', 'Broadband, WiFi setup, network repair', 'wifi', 10.00)
+('Internet Installation', 'internet', 'Broadband, WiFi setup, network repair', 'wifi', 10.00),
+('Water Supplier', 'water-supplier', 'Home drinking water supply', 'fa-tint', 10.00),
+('Laundry', 'laundry', 'Washing and ironing services', 'fa-shirt', 10.00),
+('Gas Cylinder Delivery', 'gas-cylinder', 'LPG cylinder home delivery', 'fa-fire', 10.00)
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
 -- Subscription Plans
@@ -777,7 +832,7 @@ INSERT INTO platform_settings (setting_key, setting_value, setting_type, descrip
 ('platform_phone', '+91-9999999999', 'string', 'Support phone'),
 ('commission_rate', '10', 'int', 'Default service commission percentage'),
 ('min_booking_days', '1', 'int', 'Minimum booking duration in days'),
-('max_property_images', '10', 'int', 'Max images per property'),
+('max_property_images', '3', 'int', 'Max images per property'),
 ('emergency_police_number', '100', 'string', 'Police emergency number'),
 ('emergency_ambulance_number', '108', 'string', 'Ambulance emergency number'),
 ('emergency_fire_number', '101', 'string', 'Fire emergency number')

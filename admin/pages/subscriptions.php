@@ -161,7 +161,7 @@ function viewSubscription(id) {
     const modal = new bootstrap.Modal(document.getElementById('subscriptionModal'));
     document.getElementById('subscriptionModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-grow"></div></div>';
     modal.show();
-    fetch('/api/subscription_detail.php?id=' + id)
+    fetch('/admin/api/subscription_detail.php?id=' + id)
         .then(r => r.json())
         .then(data => {
             if (data.success) {

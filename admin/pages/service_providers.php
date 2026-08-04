@@ -46,6 +46,25 @@ $providers = $stmt->fetchAll();
 
 $categories = $pdo->query("SELECT id, name FROM service_categories ORDER BY name")->fetchAll(PDO::FETCH_KEY_PAIR);
 
+function provider_cat_icon(string $name): string {
+    $icons = [
+        'electrician' => '⚡',
+        'plumber' => '🔧',
+        'carpenter' => '🔨',
+        'ac repair' => '❄️',
+        'ro repair' => '💧',
+        'cleaning' => '🧹',
+        'pest control' => '🦟',
+        'painting' => '🎨',
+        'moving' => '🚚',
+        'internet' => '📶',
+        'water supplier' => '💧',
+        'laundry' => '🧺',
+        'gas cylinder delivery' => '🛢️',
+    ];
+    return $icons[strtolower(trim($name))] ?? '🛠️';
+}
+
 include __DIR__ . '/../includes/header.php';
 ?>
 
@@ -69,25 +88,53 @@ include __DIR__ . '/../includes/header.php';
         </form>
     </div>
     <div class="table-responsive">
-        <table class="table">
+        <table class="table sp-table">
+            <colgroup>
+                <col style="width:50px">
+                <col style="width:125px">
+                <col style="width:145px">
+                <col style="width:145px">
+                <col style="width:110px">
+                <col style="width:140px">
+                <col style="width:95px">
+                <col style="width:115px">
+                <col style="width:115px">
+                <col style="width:180px">
+            </colgroup>
             <thead>
-                <tr><th>ID</th><th>Name</th><th>Business</th><th>Category</th><th>Area</th><th>Rating</th><th>Completed</th><th>Verified</th><th>Available</th><th>Actions</th></tr>
+                <tr>
+                    <th class="col-center">ID</th>
+                    <th>Name</th>
+                    <th>Business</th>
+                    <th>Category</th>
+                    <th>Area</th>
+                    <th class="col-center">Rating</th>
+                    <th class="col-center">Completed</th>
+                    <th class="col-center">Verified</th>
+                    <th class="col-center">Available</th>
+                    <th class="col-center">Actions</th>
+                </tr>
             </thead>
             <tbody>
                 <?php if (empty($providers)): ?>
                     <tr><td colspan="10" class="text-center text-muted py-4">No service providers found</td></tr>
-                <?php else: foreach ($providers as $sp): ?>
+                <?php else: foreach ($providers as $sp): $rating = (float)($sp['rating'] ?? 0); $stars = (int)round($rating); ?>
                     <tr>
-                        <td>#<?= $sp['id'] ?></td>
+                        <td class="col-center">#<?= $sp['id'] ?></td>
                         <td><strong><?= htmlspecialchars($sp['full_name']) ?></strong></td>
                         <td><?= htmlspecialchars($sp['business_name'] ?? 'N/A') ?></td>
-                        <td><span class="badge-status badge-approved"><?= htmlspecialchars($sp['category_name'] ?? 'N/A') ?></span></td>
+                        <td><span class="badge-status badge-cat"><span class="badge-ico"><?= provider_cat_icon($sp['category_name'] ?? '') ?></span><?= htmlspecialchars($sp['category_name'] ?? 'N/A') ?></span></td>
                         <td><?= htmlspecialchars($sp['service_area'] ?? 'N/A') ?></td>
-                        <td><span class="star-rating"><?= str_repeat('<i class="fas fa-star"></i>', (int)($sp['rating'] ?? 0)) ?><?= str_repeat('<i class="fas fa-star empty"></i>', 5 - (int)($sp['rating'] ?? 0)) ?></span></td>
-                        <td><?= $sp['total_services_completed'] ?? 0 ?></td>
-                        <td><span class="badge-status badge-<?= $sp['is_verified'] ? 'verified' : 'unverified' ?>"><?= $sp['is_verified'] ? 'Yes' : 'No' ?></span></td>
-                        <td><span class="badge-status badge-<?= $sp['is_available'] ? 'active' : 'inactive' ?>"><?= $sp['is_available'] ? 'Yes' : 'No' ?></span></td>
-                        <td>
+                        <td class="rating-cell col-center">
+                            <span class="star-rating">
+                                <?= str_repeat('<i class="fas fa-star"></i>', $stars) ?><?= str_repeat('<i class="fas fa-star empty"></i>', max(0, 5 - $stars)) ?>
+                                <span class="rating-value"><?= number_format($rating, 1) ?></span>
+                            </span>
+                        </td>
+                        <td class="col-center"><?= $sp['total_services_completed'] ?? 0 ?></td>
+                        <td class="col-center"><span class="badge-status badge-<?= $sp['is_verified'] ? 'verified' : 'unverified' ?>"><?= $sp['is_verified'] ? '✔ Verified' : '✖ Not Verified' ?></span></td>
+                        <td class="col-center"><span class="badge-status badge-<?= $sp['is_available'] ? 'active' : 'inactive' ?>"><?= $sp['is_available'] ? '🟢 Available' : '⚫ Offline' ?></span></td>
+                        <td class="col-center actions-cell">
                             <button class="btn btn-sm btn-outline-info btn-action" onclick="viewProvider(<?= $sp['id'] ?>)" title="View"><i class="fas fa-eye"></i></button>
                             <?php if (!$sp['is_verified']): ?>
                                 <button class="btn btn-sm btn-outline-success btn-action" onclick="verifyProvider(<?= $sp['id'] ?>)" title="Verify"><i class="fas fa-check"></i></button>
@@ -127,7 +174,7 @@ function viewProvider(id) {
     const modal = new bootstrap.Modal(document.getElementById('providerModal'));
     document.getElementById('providerModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-grow"></div></div>';
     modal.show();
-    fetch('/api/provider_detail.php?id=' + id)
+    fetch('/admin/api/provider_detail.php?id=' + id)
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -158,7 +205,7 @@ function verifyProvider(id) {
         const fd = csrfAppend(new FormData());
         fd.append('action', 'verify_service_provider');
         fd.append('provider_id', id);
-        fetch('/api/actions.php', { method: 'POST', body: fd })
+        fetch('/admin/api/actions.php', { method: 'POST', body: fd })
             .then(r => r.json())
             .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
     });
@@ -170,7 +217,7 @@ function toggleProviderStatus(id, status) {
         fd.append('action', 'update_provider_status');
         fd.append('provider_id', id);
         fd.append('status', status);
-        fetch('/api/actions.php', { method: 'POST', body: fd })
+        fetch('/admin/api/actions.php', { method: 'POST', body: fd })
             .then(r => r.json())
             .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
     });

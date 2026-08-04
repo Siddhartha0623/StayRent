@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="/assets/css/premium.css?v=3">
   <link rel="stylesheet" href="/assets/css/page.css?v=1">
-  <link rel="stylesheet" href="/assets/css/dashboard.css?v=1">
+  <link rel="stylesheet" href="/assets/css/dashboard.css?v=2">
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -246,6 +246,19 @@
           <textarea class="form-input" id="pDescription" placeholder="Describe the property, nearby colleges, commute options..."></textarea>
         </div>
         <div class="form-group full">
+          <label>Property Photos * <span class="photo-hint">JPG / PNG / WEBP &middot; 300KB&ndash;1MB &middot; min 1, max 3</span></label>
+          <div class="photo-drop" id="photoDrop" tabindex="0">
+            <input type="file" id="photoInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple hidden>
+            <div class="photo-drop-inner">
+              <i class="fas fa-cloud-arrow-up"></i>
+              <p>Drag &amp; drop photos here or <span class="photo-browse">browse files</span></p>
+              <small>Pick a cover photo and photo type for each image.</small>
+            </div>
+          </div>
+          <div class="photo-grid" id="photoGrid"></div>
+          <div class="photo-error" id="photoError"></div>
+        </div>
+        <div class="form-group full">
           <label>Amenities</label>
           <div class="amenities-grid">
             <label class="amenity-check"><input type="checkbox" name="amenity_ids" value="1"> WiFi</label>
@@ -258,7 +271,7 @@
             <label class="amenity-check"><input type="checkbox" name="amenity_ids" value="12"> Lift</label>
             <label class="amenity-check"><input type="checkbox" name="amenity_ids" value="15"> Housekeeping</label>
             <label class="amenity-check"><input type="checkbox" name="amenity_ids" value="16"> Laundry</label>
-            <label class="amenity-check"><input type="checkbox" name="amenity_ids" value="17"> Mess</label>
+            <label class="amenity-check" id="amenityMessWrap"><input type="checkbox" name="amenity_ids" value="17" id="amenityMess"> Mess</label>
             <label class="amenity-check"><input type="checkbox" name="amenity_ids" value="18"> RO Water</label>
             <label class="amenity-check"><input type="checkbox" name="amenity_ids" value="19"> Fire Safety</label>
             <label class="amenity-check"><input type="checkbox" name="amenity_ids" value="20"> Lockers</label>
@@ -274,9 +287,9 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <script src="/assets/js/avatar.js?v=1"></script>
-<script src="/assets/js/premium.js?v=2"></script>
+<script src="/assets/js/premium.js?v=3"></script>
 <script src="/assets/js/page.js?v=1"></script>
 <script src="/assets/js/profile-card.js?v=1"></script>
-<script src="/assets/js/dashboard.js?v=1"></script>
+<script src="/assets/js/dashboard.js?v=2"></script>
 </body>
 </html>

@@ -57,8 +57,9 @@
     var dashboards = {
       admin: "/admin/",
       student: "/",
+      citizen: "/",
       owner: "/dashboard.php",
-      service_provider: "/",
+      service_provider: "/services/dashboard.php",
     };
     var url = dashboards[role] || "/";
     if (url !== "/") { window.location.href = url; return; }
@@ -197,7 +198,7 @@
 
     var media = "";
     if (p.primary_image) {
-      media = '<img src="' + p.primary_image + '" alt="' + (p.title || "Property") + '" loading="lazy">';
+      media = '<img src="' + p.primary_image + '" alt="' + (p.title || "Property") + '" loading="lazy" onerror="this.style.display=\'none\'">';
     } else {
       media = '<i class="fas ' + (propertyTypeIcon[key] || "fa-bed") + '"></i>';
     }
@@ -995,7 +996,8 @@
       });
     }
 
-    q("#srchRadius").addEventListener("click", function (e) {
+    var srchRadiusEl = q("#srchRadius");
+    if (srchRadiusEl) srchRadiusEl.addEventListener("click", function (e) {
       var opt = e.target.closest(".srch-radius-opt");
       if (!opt) return;
       qa("#srchRadius .srch-radius-opt").forEach(function (o) { o.classList.remove("selected"); });
@@ -1004,15 +1006,18 @@
     });
 
     // Chips (multi + single)
-    q("#srchTypes").addEventListener("click", function (e) {
+    var srchTypesEl = q("#srchTypes");
+    if (srchTypesEl) srchTypesEl.addEventListener("click", function (e) {
       var chip = e.target.closest(".srch-chip");
       if (chip) chip.classList.toggle("selected");
     });
-    q("#srchAmenities").addEventListener("click", function (e) {
+    var srchAmenitiesEl = q("#srchAmenities");
+    if (srchAmenitiesEl) srchAmenitiesEl.addEventListener("click", function (e) {
       var chip = e.target.closest(".srch-chip");
       if (chip) chip.classList.toggle("selected");
     });
-    q("#srchAvail").addEventListener("click", function (e) {
+    var srchAvailEl = q("#srchAvail");
+    if (srchAvailEl) srchAvailEl.addEventListener("click", function (e) {
       var chip = e.target.closest(".srch-chip");
       if (!chip) return;
       var was = chip.classList.contains("selected");

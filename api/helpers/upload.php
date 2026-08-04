@@ -15,6 +15,100 @@
  */
 
 /**
+ * ─── Property image rules ─────────────────────────────────────
+ * Product spec: JPG/JPEG/PNG/WEBP, 300KB–1MB, max 3 per property,
+ * each photo tagged with a mandatory or optional label.
+ */
+define('PROPERTY_IMAGE_MIN_SIZE',  300 * 1024);          // 300KB
+define('PROPERTY_IMAGE_MAX_SIZE',  1 * 1024 * 1024);     // 1MB
+define('PROPERTY_IMAGE_MAX_COUNT', 3);
+
+const PROPERTY_IMAGE_ALLOWED_TYPES = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+];
+
+const PROPERTY_IMAGE_ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
+
+/**
+ * Mandatory photo types (must cover these for a complete listing)
+ * and optional photo types. 'food' is only relevant when the
+ * property includes a Mess/Food amenity.
+ */
+const PROPERTY_IMAGE_LABELS = [
+    'building'    => ['label' => 'Building Front View', 'required' => true],
+    'room'        => ['label' => 'Room / Bedroom',      'required' => true],
+    'bathroom'    => ['label' => 'Bathroom',            'required' => true],
+    'kitchen'     => ['label' => 'Kitchen',             'required' => true],
+    'food'        => ['label' => 'Food / Mess',         'required' => true],
+    'common_area' => ['label' => 'Common Area',         'required' => false],
+    'parking'     => ['label' => 'Parking',             'required' => false],
+    'balcony'     => ['label' => 'Balcony / Garden',    'required' => false],
+];
+
+/**
+ * Validate a property image against the product rules.
+ *
+ * @param array $file  Single file from $_FILES (['name','type','tmp_name','error','size'])
+ * @return array       ['valid' => bool, 'error' => string]
+ */
+function validatePropertyImage(array $file): array
+{
+    if (isset($file['error'])) {
+        if ($file['error'] === UPLOAD_ERR_INI_SIZE || $file['error'] === UPLOAD_ERR_FORM_SIZE) {
+            return ['valid' => false, 'error' => 'Photo must not exceed 1MB'];
+        }
+        if ($file['error'] !== UPLOAD_ERR_OK) {
+            return ['valid' => false, 'error' => 'File failed to upload'];
+        }
+    }
+
+    if (!isset($file['size']) || $file['size'] < PROPERTY_IMAGE_MIN_SIZE) {
+        return ['valid' => false, 'error' => 'Photo must be at least 300KB'];
+    }
+    if ($file['size'] > PROPERTY_IMAGE_MAX_SIZE) {
+        return ['valid' => false, 'error' => 'Photo must not exceed 1MB'];
+    }
+
+    $mimeType = '';
+    if (class_exists('finfo')) {
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mimeType = $finfo->file($file['tmp_name']);
+    } elseif (function_exists('getimagesize')) {
+        $info = @getimagesize($file['tmp_name']);
+        $mimeType = is_array($info) ? ($info['mime'] ?? '') : '';
+    }
+    if (!in_array($mimeType, PROPERTY_IMAGE_ALLOWED_TYPES, true)) {
+        return ['valid' => false, 'error' => 'Photo must be JPG, PNG or WEBP'];
+    }
+
+    $ext = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
+    if (!in_array($ext, PROPERTY_IMAGE_ALLOWED_EXTENSIONS, true)) {
+        return ['valid' => false, 'error' => 'Photo must be JPG, PNG or WEBP'];
+    }
+
+    return ['valid' => true, 'error' => ''];
+}
+
+/**
+ * Build the public URL for a stored property image.
+ */
+function propertyImageUrl(string $filename): string
+{
+    return '/api/uploads/properties/' . $filename;
+}
+
+/**
+ * Normalize a photo label, falling back to 'room' when unknown.
+ */
+function normalizePropertyImageLabel(?string $label): string
+{
+    $label = strtolower(trim((string) $label));
+    return isset(PROPERTY_IMAGE_LABELS[$label]) ? $label : 'room';
+}
+
+/**
  * Handle a file upload securely.
  *
  * @param array  $file      Single file from $_FILES (e.g., $_FILES['photo'])
@@ -117,6 +211,9 @@ function deleteFile(string $relativePath): bool
     if (str_contains($relativePath, '..')) {
         return false;
     }
+
+    // Accept both '/api/uploads/...' (URL form) and '/uploads/...' (filesystem form)
+    $relativePath = preg_replace('#^/api#', '', $relativePath, 1);
 
     $fullPath = dirname(__DIR__) . $relativePath;
     if (file_exists($fullPath)) {

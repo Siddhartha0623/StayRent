@@ -155,7 +155,7 @@ include __DIR__ . '/../includes/header.php';
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    fetch('/api/dashboard.php?action=monthly_commissions')
+    fetch('/admin/api/dashboard.php?action=monthly_commissions')
         .then(r => r.json())
         .then(data => {
             if (data.success) {

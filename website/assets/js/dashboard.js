@@ -205,6 +205,195 @@
     if (params.get("create") === "1") openCreateModal();
   } catch (e) { /* ignore */ }
 
+  /* ─── Property photo uploader ─── */
+  var PHOTO_LABELS = [
+    { value: "building",    text: "Building Front View", req: true },
+    { value: "room",        text: "Room / Bedroom",      req: true },
+    { value: "bathroom",    text: "Bathroom",            req: true },
+    { value: "kitchen",     text: "Kitchen",             req: true },
+    { value: "food",        text: "Food / Mess",         req: true, messOnly: true },
+    { value: "common_area", text: "Common Area",         req: false },
+    { value: "parking",     text: "Parking",             req: false },
+    { value: "balcony",     text: "Balcony / Garden",    req: false }
+  ];
+  var PHOTO_MAX = 3;
+  var PHOTO_MIN_SIZE = 300 * 1024;
+  var PHOTO_MAX_SIZE = 1024 * 1024;
+  var PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+  var selectedPhotos = []; // {file, url, label, isCover}
+
+  function fmtSize(bytes) {
+    return (bytes / 1024).toFixed(0) + "KB";
+  }
+
+  function photoErrorMessage(file) {
+    var ext = (file.name || "").split(".").pop().toLowerCase();
+    if (PHOTO_TYPES.indexOf(file.type) === -1 && ["jpg", "jpeg", "png", "webp"].indexOf(ext) === -1) {
+      return "Photo must be JPG, PNG or WEBP";
+    }
+    if (file.size < PHOTO_MIN_SIZE) {
+      return "Photo must be at least 300KB (" + file.name + " is " + fmtSize(file.size) + ")";
+    }
+    if (file.size > PHOTO_MAX_SIZE) {
+      return "Photo must not exceed 1MB (" + file.name + " is " + fmtSize(file.size) + ")";
+    }
+    return "";
+  }
+
+  function showPhotoError(msg) {
+    var el = q("#photoError");
+    if (!el) return;
+    el.textContent = msg || "";
+  }
+
+  function buildLabelOptions(selected) {
+    var messOn = q("#amenityMess") ? q("#amenityMess").checked : false;
+    var req = '<optgroup label="Required photo">';
+    var opt = '<optgroup label="Optional photo">';
+    for (var i = 0; i < PHOTO_LABELS.length; i++) {
+      var L = PHOTO_LABELS[i];
+      if (L.messOnly && !messOn) continue;
+      var html = '<option value="' + L.value + '"' + (selected === L.value ? " selected" : "") + ">" + L.text + "</option>";
+      if (L.req) req += html; else opt += html;
+    }
+    req += "</optgroup>";
+    opt += "</optgroup>";
+    return req + opt;
+  }
+
+  function renderPhotoGrid() {
+    var grid = q("#photoGrid");
+    if (!grid) return;
+    if (selectedPhotos.length === 0) {
+      grid.innerHTML = "";
+      return;
+    }
+    var html = "";
+    for (var i = 0; i < selectedPhotos.length; i++) {
+      var p = selectedPhotos[i];
+      var badge = p.isCover ? ' <span class="photo-cover-badge"><i class="fas fa-crown"></i> Cover</span>' : "";
+      html +=
+        '<div class="photo-tile" data-idx="' + i + '">' +
+        '<div class="photo-prev"><img src="' + p.url + '" alt="Photo ' + (i + 1) + '">' + badge + "</div>" +
+        '<div class="photo-controls">' +
+        '<select class="photo-label" data-idx="' + i + '">' + buildLabelOptions(p.label) + "</select>" +
+        '<div class="photo-actions">' +
+        '<button type="button" class="photo-btn photo-btn-cover' + (p.isCover ? " active" : "") + '" data-act="cover" data-idx="' + i + '" title="Make cover photo"><i class="fas fa-crown"></i></button>' +
+        '<button type="button" class="photo-btn photo-btn-remove" data-act="remove" data-idx="' + i + '" title="Remove photo"><i class="fas fa-trash-alt"></i></button>' +
+        "</div>" +
+        "</div>" +
+        "</div>";
+    }
+    grid.innerHTML = html;
+  }
+
+  function setCover(idx) {
+    for (var i = 0; i < selectedPhotos.length; i++) selectedPhotos[i].isCover = (i === idx);
+    renderPhotoGrid();
+  }
+
+  function addPhotos(fileList) {
+    if (!fileList) return;
+    var errors = [];
+    var added = 0;
+    for (var i = 0; i < fileList.length; i++) {
+      var f = fileList[i];
+      if (selectedPhotos.length >= PHOTO_MAX) {
+        errors.push("Maximum " + PHOTO_MAX + " photos per property.");
+        break;
+      }
+      var err = photoErrorMessage(f);
+      if (err) {
+        errors.push(err);
+        continue;
+      }
+      selectedPhotos.push({ file: f, url: URL.createObjectURL(f), label: "room", isCover: selectedPhotos.length === 0 });
+      added++;
+    }
+    if (errors.length) showPhotoError(errors.join(" "));
+    else showPhotoError("");
+    if (added) renderPhotoGrid();
+  }
+
+  function removePhoto(idx) {
+    var p = selectedPhotos[idx];
+    if (p && p.url) URL.revokeObjectURL(p.url);
+    selectedPhotos.splice(idx, 1);
+    if (selectedPhotos.length > 0 && !selectedPhotos.some(function (x) { return x.isCover; })) {
+      selectedPhotos[0].isCover = true;
+    }
+    showPhotoError("");
+    renderPhotoGrid();
+  }
+
+  function resetPhotos() {
+    for (var i = 0; i < selectedPhotos.length; i++) {
+      if (selectedPhotos[i].url) URL.revokeObjectURL(selectedPhotos[i].url);
+    }
+    selectedPhotos = [];
+    var grid = q("#photoGrid");
+    if (grid) grid.innerHTML = "";
+    showPhotoError("");
+    var input = q("#photoInput");
+    if (input) input.value = "";
+  }
+
+  /* Wire drop zone + file input */
+  var drop = q("#photoDrop");
+  var fileInput = q("#photoInput");
+  if (drop && fileInput) {
+    drop.addEventListener("click", function () { fileInput.click(); });
+    fileInput.addEventListener("change", function () { addPhotos(fileInput.files); });
+    ["dragenter", "dragover"].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        drop.classList.add("dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        drop.classList.remove("dragover");
+      });
+    });
+    drop.addEventListener("drop", function (e) {
+      if (e.dataTransfer && e.dataTransfer.files) addPhotos(e.dataTransfer.files);
+    });
+  }
+
+  var photoGridEl = q("#photoGrid");
+  if (photoGridEl) {
+    photoGridEl.addEventListener("click", function (e) {
+      var btn = e.target.closest(".photo-btn");
+      if (!btn) return;
+      var idx = parseInt(btn.getAttribute("data-idx"), 10);
+      if (btn.getAttribute("data-act") === "cover") setCover(idx);
+      else if (btn.getAttribute("data-act") === "remove") removePhoto(idx);
+    });
+    photoGridEl.addEventListener("change", function (e) {
+      var sel = e.target.closest(".photo-label");
+      if (!sel) return;
+      var idx = parseInt(sel.getAttribute("data-idx"), 10);
+      if (selectedPhotos[idx]) selectedPhotos[idx].label = sel.value;
+    });
+  }
+
+  /* Food/Mess label only when the Mess amenity is enabled */
+  var messChk = q("#amenityMess");
+  if (messChk) {
+    messChk.addEventListener("change", function () {
+      var sels = qa(".photo-label");
+      for (var i = 0; i < sels.length; i++) {
+        var keep = sels[i].value;
+        if (keep === "food" && !messChk.checked) keep = "room";
+        sels[i].innerHTML = buildLabelOptions(keep);
+      }
+    });
+  }
+
   /* ─── Create property form ─── */
   var createForm = q("#formCreateProperty");
   if (createForm) {
@@ -215,6 +404,7 @@
       e.preventDefault();
       if (createBtn.disabled) return;
       createError.textContent = "";
+      showPhotoError("");
 
       var title = (q("#pTitle").value || "").trim();
       var address = (q("#pAddress").value || "").trim();
@@ -229,72 +419,94 @@
         createError.textContent = "Rent must be a positive number.";
         return;
       }
+      if (selectedPhotos.length === 0) {
+        createError.textContent = "Please upload at least one photo before submitting.";
+        showPhotoError("Publishing is blocked until at least one photo is uploaded.");
+        return;
+      }
+
+      var coverIndex = 0;
+      for (var c = 0; c < selectedPhotos.length; c++) {
+        if (selectedPhotos[c].isCover) { coverIndex = c; break; }
+      }
 
       var amenityIds = [];
       var checks = qa('input[name="amenity_ids"]:checked');
       for (var i = 0; i < checks.length; i++) amenityIds.push(parseInt(checks[i].value, 10));
 
-      var payload = {
-        title: title,
-        description: (q("#pDescription").value || "").trim() || null,
-        property_type_id: parseInt(q("#pType").value, 10) || null,
-        room_type_id: parseInt(q("#pRoomType").value, 10) || null,
-        address: address,
-        city: city,
-        state: (q("#pState").value || "").trim() || null,
-        rent_amount: parseFloat(rent),
-        deposit_amount: parseFloat(q("#pDeposit").value) || 0,
-        available_from: q("#pAvailable").value || null,
-        total_rooms: parseInt(q("#pRooms").value, 10) || 1,
-        total_bathrooms: parseInt(q("#pBathrooms").value, 10) || 1,
-        floor_number: parseInt(q("#pFloor").value, 10) || null,
-        total_floors: parseInt(q("#pTotalFloors").value, 10) || null,
-        furnishing_status: q("#pFurnishing").value || "unfurnished",
-        amenity_ids: amenityIds,
-      };
+      var fd = new FormData();
+      fd.append("title", title);
+      fd.append("description", (q("#pDescription").value || "").trim() || "");
+      fd.append("property_type_id", q("#pType").value || "");
+      fd.append("room_type_id", q("#pRoomType").value || "");
+      fd.append("address", address);
+      fd.append("city", city);
+      fd.append("state", (q("#pState").value || "").trim() || "");
+      fd.append("rent_amount", parseFloat(rent));
+      fd.append("deposit_amount", parseFloat(q("#pDeposit").value) || 0);
+      fd.append("available_from", q("#pAvailable").value || "");
+      fd.append("total_rooms", parseInt(q("#pRooms").value, 10) || 1);
+      fd.append("total_bathrooms", parseInt(q("#pBathrooms").value, 10) || 1);
+      fd.append("floor_number", q("#pFloor").value || "");
+      fd.append("total_floors", q("#pTotalFloors").value || "");
+      fd.append("furnishing_status", q("#pFurnishing").value || "unfurnished");
+      for (var a = 0; a < amenityIds.length; a++) fd.append("amenity_ids[]", amenityIds[a]);
+      for (var l = 0; l < selectedPhotos.length; l++) fd.append("labels[]", selectedPhotos[l].label);
+      fd.append("cover_index", coverIndex);
+      for (var f = 0; f < selectedPhotos.length; f++) fd.append("images[]", selectedPhotos[f].file);
 
       createBtn._origText = createBtn.innerHTML;
       createBtn.disabled = true;
       createBtn.classList.add("btn-loading");
 
-      fetch("/api/properties/create.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify(payload),
-      })
-        .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); })
-        .then(function (res) {
-          createBtn.disabled = false;
-          createBtn.classList.remove("btn-loading");
-          if (createBtn._origText) createBtn.innerHTML = createBtn._origText;
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/properties/create.php");
+      xhr.setRequestHeader("Authorization", "Bearer " + token);
 
-          if (res.body.success) {
-            showToast(res.body.message || "Property listed for review.", "success");
-            createForm.reset();
-            closeCreateModal();
-            loadDashboard();
-          } else if (res.status === 403) {
-            createError.textContent = res.body.message || "You need an active subscription to list properties.";
-          } else if (res.status === 401) {
-            localStorage.removeItem("stayrent_token");
-            localStorage.removeItem("stayrent_user");
-            window.location.href = "/?login=1";
+      xhr.upload.addEventListener("progress", function (ev) {
+        if (!ev.lengthComputable) return;
+        var pct = Math.round((ev.loaded / ev.total) * 100);
+        createBtn.innerHTML = '<i class="fas fa-cloud-arrow-up"></i> Uploading photos ' + pct + "%";
+      });
+
+      xhr.addEventListener("load", function () {
+        createBtn.disabled = false;
+        createBtn.classList.remove("btn-loading");
+        if (createBtn._origText) createBtn.innerHTML = createBtn._origText;
+
+        var res;
+        try { res = JSON.parse(xhr.responseText); } catch (err) { res = null; }
+
+        if (xhr.status >= 200 && xhr.status < 300 && res && res.success) {
+          showToast(res.message || "Property listed for review.", "success");
+          createForm.reset();
+          resetPhotos();
+          closeCreateModal();
+          loadDashboard();
+        } else if (xhr.status === 403) {
+          createError.textContent = (res && res.message) || "You need an active subscription to list properties.";
+        } else if (xhr.status === 401) {
+          localStorage.removeItem("stayrent_token");
+          localStorage.removeItem("stayrent_user");
+          window.location.href = "/?login=1";
+        } else {
+          var errs = res && res.errors;
+          if (errs) {
+            createError.textContent = Object.keys(errs).map(function (k) { return errs[k]; }).join(" ");
           } else {
-            var errs = res.body.errors;
-            if (errs) {
-              createError.textContent = Object.keys(errs).map(function (k) { return errs[k]; }).join(" ");
-            } else {
-              createError.textContent = res.body.message || "Failed to create property.";
-            }
+            createError.textContent = (res && res.message) || "Failed to create property.";
           }
-        })
-        .catch(function (err) {
-          createBtn.disabled = false;
-          createBtn.classList.remove("btn-loading");
-          if (createBtn._origText) createBtn.innerHTML = createBtn._origText;
-          createError.textContent = "Connection error. Please check your network.";
-          console.error("[StayRent] Create property error:", err);
-        });
+        }
+      });
+
+      xhr.addEventListener("error", function () {
+        createBtn.disabled = false;
+        createBtn.classList.remove("btn-loading");
+        if (createBtn._origText) createBtn.innerHTML = createBtn._origText;
+        createError.textContent = "Connection error. Please check your network.";
+      });
+
+      xhr.send(fd);
     });
   }
 

@@ -129,10 +129,10 @@
             <div class="role-fields" id="roleFields">
               <div class="rf rf-student">
                 <div class="field full" id="collegeWrap">
-                  <label>College / University</label>
-                  <input type="text" class="reg-input" id="regCollege" placeholder="Search your college..." autocomplete="off">
+                  <label>College / University Name</label>
+                  <input type="text" class="reg-input" id="regCollege" placeholder="Enter your college/university (Optional)" autocomplete="off">
                   <div class="college-suggest" id="collegeSuggest"></div>
-                  <span class="field-note">Helps owners match properties near your campus.</span>
+                  <span class="field-note">Optional — helps owners match properties near your campus.</span>
                 </div>
               </div>
 

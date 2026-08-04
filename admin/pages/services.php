@@ -148,7 +148,7 @@ function viewService(id) {
     const modal = new bootstrap.Modal(document.getElementById('serviceModal'));
     document.getElementById('serviceModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-grow"></div></div>';
     modal.show();
-    fetch('/api/service_detail.php?id=' + id)
+    fetch('/admin/api/service_detail.php?id=' + id)
         .then(r => r.json())
         .then(data => {
             if (data.success) {

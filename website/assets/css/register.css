@@ -434,6 +434,19 @@ ul { list-style: none; }
 @media (max-width: 520px) { .role-fields.show { grid-template-columns: 1fr; } }
 .role-fields .field.full { grid-column: 1 / -1; }
 
+/* Role-specific blocks: hidden by default, animated in/out */
+.role-fields .rf { grid-column: 1 / -1; }
+.role-fields .rf.show {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  animation: regIn 0.22s ease both;
+}
+.role-fields .rf.hide { animation: regOut 0.2s ease both; }
+@media (max-width: 520px) { .role-fields .rf.show { grid-template-columns: 1fr; } }
+@keyframes regOut {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(-6px); }
+}
+
 .check-line {
   display: flex; align-items: flex-start; gap: 10px;
   font-size: 0.82rem; color: var(--reg-muted); line-height: 1.5;

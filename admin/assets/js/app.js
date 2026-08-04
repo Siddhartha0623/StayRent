@@ -84,7 +84,7 @@ function initDashboardCharts() {
 }
 
 function fetchMonthlySignups() {
-    fetch('/api/dashboard.php?action=monthly_signups')
+    fetch('/admin/api/dashboard.php?action=monthly_signups')
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -122,7 +122,7 @@ function fetchMonthlySignups() {
 }
 
 function fetchPropertiesByCity() {
-    fetch('/api/dashboard.php?action=properties_by_city')
+    fetch('/admin/api/dashboard.php?action=properties_by_city')
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -157,7 +157,7 @@ function fetchPropertiesByCity() {
 }
 
 function fetchUsersByRole() {
-    fetch('/api/dashboard.php?action=users_by_role')
+    fetch('/admin/api/dashboard.php?action=users_by_role')
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -190,7 +190,7 @@ function fetchUsersByRole() {
 }
 
 function fetchMonthlyBookings() {
-    fetch('/api/dashboard.php?action=monthly_bookings')
+    fetch('/admin/api/dashboard.php?action=monthly_bookings')
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -228,7 +228,7 @@ function fetchMonthlyBookings() {
 }
 
 function loadNotifications() {
-    fetch('/api/notifications.php')
+    fetch('/admin/api/notifications.php')
         .then(r => r.json())
         .then(data => {
             if (data.success && data.count > 0) {

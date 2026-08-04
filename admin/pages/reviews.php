@@ -131,7 +131,7 @@ function viewReview(id) {
     const modal = new bootstrap.Modal(document.getElementById('reviewModal'));
     document.getElementById('reviewModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-grow"></div></div>';
     modal.show();
-    fetch('/api/review_detail.php?id=' + id)
+    fetch('/admin/api/review_detail.php?id=' + id)
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -170,7 +170,7 @@ function deleteReview(id) {
         const fd = csrfAppend(new FormData());
         fd.append('action', 'delete_review');
         fd.append('review_id', id);
-        fetch('/api/actions.php', { method: 'POST', body: fd })
+        fetch('/admin/api/actions.php', { method: 'POST', body: fd })
             .then(r => r.json())
             .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
     });

@@ -54,6 +54,7 @@ include __DIR__ . '/../includes/header.php';
                 <select class="form-select" style="max-width:160px" name="role">
                     <option value="">All Roles</option>
                     <option value="student" <?= $roleFilter === 'student' ? 'selected' : '' ?>>Student</option>
+                    <option value="citizen" <?= $roleFilter === 'citizen' ? 'selected' : '' ?>>Citizen</option>
                     <option value="owner" <?= $roleFilter === 'owner' ? 'selected' : '' ?>>Owner</option>
                     <option value="service_provider" <?= $roleFilter === 'service_provider' ? 'selected' : '' ?>>Service Provider</option>
                 </select>
@@ -83,7 +84,7 @@ include __DIR__ . '/../includes/header.php';
                         <td><strong><?= htmlspecialchars($u['full_name']) ?></strong></td>
                         <td><?= htmlspecialchars($u['email']) ?></td>
                         <td><?= htmlspecialchars($u['phone'] ?? 'N/A') ?></td>
-                        <td><span class="badge-status badge-<?= $u['role'] === 'student' ? 'approved' : ($u['role'] === 'owner' ? 'active' : 'pending') ?>"><?= ucfirst(str_replace('_', ' ', $u['role'])) ?></span></td>
+                        <td><span class="badge-status badge-<?= $u['role'] === 'student' || $u['role'] === 'citizen' ? 'approved' : ($u['role'] === 'owner' ? 'active' : 'pending') ?>"><?= ucfirst(str_replace('_', ' ', $u['role'])) ?></span></td>
                         <td><span class="badge-status badge-<?= $u['is_active'] ? 'active' : 'inactive' ?>"><?= $u['is_active'] ? 'Active' : 'Inactive' ?></span></td>
                         <td><span class="badge-status badge-<?= $u['is_verified'] ? 'verified' : 'unverified' ?>"><?= $u['is_verified'] ? 'Yes' : 'No' ?></span></td>
                         <td><?= date('d M Y', strtotime($u['created_at'])) ?></td>
@@ -138,7 +139,7 @@ function viewUser(id) {
     const modal = new bootstrap.Modal(document.getElementById('userModal'));
     document.getElementById('userModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-grow"></div></div>';
     modal.show();
-    fetch('/api/user_detail.php?id=' + id)
+    fetch('/admin/api/user_detail.php?id=' + id)
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -169,7 +170,7 @@ function toggleUserStatus(id, status) {
         fd.append('action', 'update_user_status');
         fd.append('user_id', id);
         fd.append('status', status);
-        fetch('/api/actions.php', { method: 'POST', body: fd })
+        fetch('/admin/api/actions.php', { method: 'POST', body: fd })
             .then(r => r.json())
             .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
     });
@@ -180,7 +181,7 @@ function deleteUser(id) {
         const fd = csrfAppend(new FormData());
         fd.append('action', 'delete_user');
         fd.append('user_id', id);
-        fetch('/api/actions.php', { method: 'POST', body: fd })
+        fetch('/admin/api/actions.php', { method: 'POST', body: fd })
             .then(r => r.json())
             .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
     });

@@ -86,7 +86,7 @@ try {
         ");
         $imgStmt->execute($ids);
         while ($row = $imgStmt->fetch()) {
-            $images[$row['property_id']] = '/uploads/properties/' . $row['image_path'];
+            $images[$row['property_id']] = propertyImageUrl($row['image_path']);
         }
     }
 

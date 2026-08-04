@@ -27,7 +27,7 @@ try {
     $where = [];
     $params = [];
 
-    if ($role && in_array($role, ['student', 'owner', 'service_provider', 'admin'])) {
+    if ($role && in_array($role, ['student', 'citizen', 'owner', 'service_provider', 'admin'])) {
         $where[] = 'u.role = :role';
         $params[':role'] = $role;
     }

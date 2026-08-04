@@ -135,7 +135,7 @@ function viewComplaint(id) {
     const modal = new bootstrap.Modal(document.getElementById('complaintModal'));
     document.getElementById('complaintModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-grow"></div></div>';
     modal.show();
-    fetch('/api/complaint_detail.php?id=' + id)
+    fetch('/admin/api/complaint_detail.php?id=' + id)
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -192,7 +192,7 @@ function submitComplaintUpdate(e, id) {
     fd.append('complaint_id', id);
     fd.append('status', document.getElementById('compStatus').value);
     fd.append('admin_remarks', document.getElementById('compRemarks').value);
-    fetch('/api/actions.php', { method: 'POST', body: fd })
+    fetch('/admin/api/actions.php', { method: 'POST', body: fd })
         .then(r => r.json())
         .then(data => {
             showToast(data.message, data.success ? 'success' : 'error');

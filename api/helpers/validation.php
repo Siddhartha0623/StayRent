@@ -149,7 +149,7 @@ function getJsonInput(): array
  * Validate a comprehensive registration form.
  *
  * @param array  $data   Input data
- * @param string $role   User role: student, owner, service_provider
+ * @param string $role   User role: student, citizen, owner, service_provider
  * @return array         Errors array (empty if valid)
  */
 function validateRegistration(array $data, string $role = 'student'): array
@@ -186,7 +186,7 @@ function validateRegistration(array $data, string $role = 'student'): array
     }
 
     // Role validation
-    $validRoles = ['student', 'owner', 'service_provider'];
+    $validRoles = ['student', 'citizen', 'owner', 'service_provider'];
     if (!in_array($role, $validRoles)) {
         $errors['role'] = 'Invalid role';
     }

@@ -1,0 +1,931 @@
+/* ============================================================
+   StayRent Service Provider Portal - Application Script
+   Vanilla JS only. Conventions: var + function(), no frameworks.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  var SVC = window.SVC = window.SVC || {};
+  SVC.user = window.SVC_USER || null;
+  SVC.provider = window.SVC_PROVIDER || null;
+  SVC.mapKey = window.SVC_MAP_KEY || '';
+
+  /* ─────────────── tiny utils ─────────────── */
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function money(n) {
+    return '\u20B9' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  function fmtDate(dt) {
+    if (!dt) return '—';
+    var d = new Date(dt.replace(' ', 'T'));
+    if (isNaN(d.getTime())) return dt;
+    return d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getFullYear();
+  }
+
+  function fmtTime(dt) {
+    if (!dt) return '—';
+    var d = new Date(dt.replace(' ', 'T'));
+    if (isNaN(d.getTime())) return dt;
+    var h = d.getHours(); return pad(h % 12 || 12) + ':' + pad(d.getMinutes()) + ' ' + (h < 12 ? 'AM' : 'PM');
+  }
+
+  function timeAgo(dt) {
+    if (!dt) return '';
+    var d = new Date(dt.replace(' ', 'T'));
+    var s = Math.floor((Date.now() - d.getTime()) / 1000);
+    if (isNaN(s) || s < 0) s = 0;
+    if (s < 60) return 'just now';
+    var m = Math.floor(s / 60); if (m < 60) return m + 'm ago';
+    var h = Math.floor(m / 60); if (h < 24) return h + 'h ago';
+    var days = Math.floor(h / 24); if (days < 7) return days + 'd ago';
+    return fmtDate(dt);
+  }
+
+  function starsHtml(rating) {
+    var r = Math.round(Number(rating) || 0);
+    var out = '';
+    for (var i = 1; i <= 5; i++) {
+      out += '<i class="fa-solid fa-star' + (i <= r ? '' : ' off') + '"></i>';
+    }
+    return out;
+  }
+
+  function statusBadge(status) {
+    var labels = { pending: 'Pending', accepted: 'Accepted', in_progress: 'In Progress', completed: 'Completed', cancelled: 'Cancelled' };
+    return '<span class="badge badge-' + esc(status) + '">' + (labels[status] || esc(status)) + '</span>';
+  }
+
+  function emptyState(icon, title, sub) {
+    return '<div class="empty-state"><i class="fa-solid ' + icon + '"></i><h4>' + esc(title) + '</h4><p>' + esc(sub || '') + '</p></div>';
+  }
+
+  function skeletonRows(n) {
+    var out = '<div class="loading-row">';
+    for (var i = 0; i < n; i++) out += '<div class="skeleton"></div>';
+    return out + '</div>';
+  }
+
+  /* ─────────────── toasts ─────────────── */
+  function toast(msg, type) {
+    type = type || 'info';
+    var icons = { success: 'fa-circle-check', error: 'fa-circle-exclamation', info: 'fa-circle-info' };
+    var box = $('#toasts');
+    if (!box) return;
+    var el = document.createElement('div');
+    el.className = 'toast toast-' + type;
+    var span = document.createElement('span');
+    span.textContent = msg;
+    var ic = document.createElement('i');
+    ic.className = 'fa-solid ' + (icons[type] || icons.info);
+    el.appendChild(ic);
+    el.appendChild(span);
+    box.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('show'); });
+    setTimeout(function () {
+      el.classList.remove('show');
+      setTimeout(function () { el.remove(); }, 350);
+    }, 3600);
+  }
+  SVC.toast = toast;
+
+  /* ─────────────── API helper ─────────────── */
+  function api(path, opts) {
+    opts = opts || {};
+    opts.method = opts.method || 'GET';
+    opts.headers = opts.headers || {};
+    opts.headers['Accept'] = 'application/json';
+    if (opts.body && !(opts.body instanceof FormData)) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(opts.body);
+    }
+    opts.credentials = 'same-origin';
+    return fetch(path, opts).then(function (resp) {
+      if (resp.status === 401) {
+        window.location.href = '/services/auth/login.php?timeout=1';
+        throw new Error('Unauthorized');
+      }
+      return resp.json();
+    }).then(function (data) {
+      if (!data.success) {
+        var err = new Error(data.message || 'Something went wrong');
+        err.errors = data.errors || null;
+        throw err;
+      }
+      return data;
+    });
+  }
+  SVC.api = api;
+
+  /* ─────────────── ripple buttons ─────────────── */
+  function bindRipple() {
+    $$('.btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        var rect = btn.getBoundingClientRect();
+        var ripple = document.createElement('span');
+        ripple.className = 'ripple';
+        ripple.style.width = ripple.style.height = Math.max(rect.width, rect.height) + 'px';
+        ripple.style.left = (e.clientX - rect.left - ripple.offsetWidth / 2) + 'px';
+        ripple.style.top = (e.clientY - rect.top - ripple.offsetHeight / 2) + 'px';
+        btn.appendChild(ripple);
+        setTimeout(function () { ripple.remove(); }, 650);
+      });
+    });
+  }
+
+  /* ─────────────── shell: sidebar + menus ─────────────── */
+  function initShell() {
+    var sidebar = $('#sidebar');
+    var scrim = $('#sidebarScrim');
+    var hamburger = $('#hamburger');
+    var menuBtn = $('#tbMenuBtn');
+    var menu = $('#tbMenu');
+
+    if (hamburger && sidebar && scrim) {
+      hamburger.addEventListener('click', function () {
+        sidebar.classList.toggle('open');
+        scrim.classList.toggle('show');
+      });
+      scrim.addEventListener('click', function () {
+        sidebar.classList.remove('open');
+        scrim.classList.remove('show');
+      });
+    }
+
+    if (menuBtn && menu) {
+      menuBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        menu.classList.toggle('open');
+      });
+      document.addEventListener('click', function () {
+        if (menu.classList.contains('open')) menu.classList.remove('open');
+      });
+    }
+
+    // Logout
+    var logoutLink = $('[data-logout]');
+    if (logoutLink) {
+      logoutLink.addEventListener('click', function (e) {
+        e.preventDefault();
+        api('/services/api/logout.php', { method: 'POST', body: {} })
+          .then(function () { window.location.href = '/services/auth/login.php?logged_out=1'; })
+          .catch(function () { window.location.href = '/services/auth/login.php?logged_out=1'; });
+      });
+    }
+
+    // Availability toggle
+    var avToggle = $('#availabilityToggle');
+    if (avToggle) {
+      avToggle.addEventListener('change', function () {
+        var target = avToggle.checked;
+        api('/services/api/profile/toggle.php', { method: 'POST', body: { available: target } })
+          .then(function () {
+            toast(target ? 'You are now online.' : 'You are now offline.', target ? 'success' : 'info');
+            var badge = $('.provider-mini .pm-status');
+            if (badge) {
+              badge.className = 'pm-status badge ' + (target ? 'badge-verified' : 'badge-pending');
+              badge.textContent = target ? 'Online' : 'Offline';
+            }
+            SVC.provider.is_available = target;
+          })
+          .catch(function () { avToggle.checked = !target; });
+      });
+    }
+  }
+
+  /* ═══════════════ LOGIN ═══════════════ */
+  function initLogin() {
+    var form = $('#loginForm');
+    if (!form) return;
+    var btn = $('#loginBtn');
+    var label = $('.btn-label', btn);
+    var spinner = $('.spinner', btn);
+    var errorBox = $('#errorBox');
+    var errorText = $('#errorText');
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = $('#email').value.trim();
+      var password = $('#password').value;
+      if (!email || !password) {
+        showError('Please enter email and password.');
+        return;
+      }
+      setLoading(true);
+      api('/services/api/login.php', {
+        method: 'POST',
+        body: { email: email, password: password }
+      }).then(function (data) {
+        toast(data.message || 'Welcome!', 'success');
+        window.location.href = data.data.redirect || '/services/dashboard.php';
+      }).catch(function (err) {
+        setLoading(false);
+        showError(err.message || 'Login failed.');
+      });
+    });
+
+    function showError(msg) {
+      errorText.textContent = msg;
+      errorBox.classList.add('show');
+    }
+
+    function setLoading(on) {
+      btn.disabled = on;
+      label.style.display = on ? 'none' : '';
+      spinner.style.display = on ? '' : 'none';
+    }
+  }
+
+  /* ═══════════════ JOB RENDERING ═══════════════ */
+  function jobRow(job, mode) {
+    var actions = '';
+    var distance = '';
+    if (job.distance_km !== null && job.distance_km !== undefined) {
+      distance = '<span><i class="fa-solid fa-location-crosshairs"></i> ' + esc(job.distance_km) + ' km away</span>';
+    }
+    var meta =
+      '<span><i class="fa-solid fa-user"></i> ' + esc(job.student || 'Customer') + '</span>' +
+      (job.student_phone ? '<span><i class="fa-solid fa-phone"></i> ' + esc(job.student_phone) + '</span>' : '') +
+      (job.address ? '<span><i class="fa-solid fa-location-dot"></i> ' + esc(job.address) + '</span>' : '') +
+      (job.scheduled_date ? '<span><i class="fa-solid fa-calendar-day"></i> ' + esc(fmtDate(job.scheduled_date)) + (job.scheduled_time ? ' at ' + esc(job.scheduled_time) : '') + '</span>' : '') +
+      distance;
+
+    if (mode === 'nearby') {
+      actions =
+        '<button class="btn btn-success btn-sm" data-accept="' + job.id + '"><i class="fa-solid fa-check"></i> Accept</button>' +
+        '<button class="btn btn-danger btn-sm" data-reject="' + job.id + '"><i class="fa-solid fa-xmark"></i> Reject</button>';
+    } else {
+      var status = job.status;
+      if (status === 'accepted') {
+        actions =
+          '<button class="btn btn-primary btn-sm" data-status="in_progress" data-id="' + job.id + '"><i class="fa-solid fa-play"></i> Start</button>' +
+          '<button class="btn btn-success btn-sm" data-status="completed" data-id="' + job.id + '"><i class="fa-solid fa-check"></i> Complete</button>' +
+          '<button class="btn btn-danger btn-sm" data-status="cancelled" data-id="' + job.id + '"><i class="fa-solid fa-ban"></i> Cancel</button>';
+      } else if (status === 'in_progress') {
+        actions =
+          '<button class="btn btn-success btn-sm" data-status="completed" data-id="' + job.id + '"><i class="fa-solid fa-check"></i> Mark Complete</button>' +
+          '<button class="btn btn-danger btn-sm" data-status="cancelled" data-id="' + job.id + '"><i class="fa-solid fa-ban"></i> Cancel</button>';
+      }
+    }
+
+    return (
+      '<div class="row-card fade-up" data-job="' + job.id + '">' +
+        '<div class="row-ic"><i class="fa-solid ' + esc(job.category_icon || 'fa-wrench') + '"></i></div>' +
+        '<div class="row-body">' +
+          '<div class="job-title-row"><div class="row-title">' + esc(job.title) + '</div>' +
+            (mode !== 'nearby' ? statusBadge(job.status) : '') +
+          '</div>' +
+          '<div class="row-meta">' + meta + '</div>' +
+          (job.cancellation_reason ? '<div class="row-meta" style="color:#FFB4B4; margin-top:6px;"><i class="fa-solid fa-circle-info"></i> ' + esc(job.cancellation_reason) + '</div>' : '') +
+        '</div>' +
+        '<div class="row-price">' + money(job.amount) + '<small>' + (mode === 'nearby' ? 'est. charge' : esc(job.category)) + '</small></div>' +
+        '<div class="row-actions">' + actions + '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderJobs(container, jobs, mode) {
+    if (!container) return;
+    if (!jobs.length) {
+      container.innerHTML = emptyState(
+        mode === 'nearby' ? 'fa-inbox' : 'fa-briefcase',
+        mode === 'nearby' ? 'No open requests' : 'No jobs found',
+        mode === 'nearby' ? 'New requests in your category will appear here when customers raise them.' : 'Jobs you accept will show up here.'
+      );
+      return;
+    }
+    container.innerHTML = jobs.map(function (j) { return jobRow(j, mode); }).join('');
+  }
+
+  function bindJobActions(scope) {
+    $$('[data-accept]', scope).forEach(function (btn) {
+      btn.addEventListener('click', function () { jobAction('accept', btn.getAttribute('data-accept'), null); });
+    });
+    $$('[data-reject]', scope).forEach(function (btn) {
+      btn.addEventListener('click', function () { jobAction('reject', btn.getAttribute('data-reject'), null); });
+    });
+    $$('[data-status]', scope).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var status = btn.getAttribute('data-status');
+        var id = btn.getAttribute('data-id');
+        if (status === 'cancelled') {
+          var reason = window.prompt('Reason for cancellation:');
+          if (reason === null) return;
+          if (!reason.trim()) { toast('Cancellation reason is required.', 'error'); return; }
+          jobAction('status', id, { status: status, reason: reason.trim() });
+        } else {
+          jobAction('status', id, { status: status });
+        }
+      });
+    });
+  }
+
+  function jobAction(type, id, extra) {
+    var url = type === 'accept' ? '/services/api/jobs/accept.php'
+            : type === 'reject' ? '/services/api/jobs/reject.php'
+            : '/services/api/jobs/status.php';
+    var body = { request_id: id };
+    if (extra) { for (var k in extra) { body[k] = extra[k]; } }
+    api(url, { method: 'POST', body: body })
+      .then(function () {
+        toast(type === 'accept' ? 'Request accepted.' : type === 'reject' ? 'Request declined.' : 'Job updated.', 'success');
+        // Refresh current page data
+        var page = getPage();
+        if (page === 'dashboard') { loadDashboard(); }
+        else if (page === 'jobs') { loadCurrentJobsTab(); }
+        else if (page === 'map') { loadMap(); }
+      })
+      .catch(function (err) { toast(err.message || 'Action failed.', 'error'); });
+  }
+
+  function getPage() {
+    var content = $('.content');
+    return content ? content.getAttribute('data-page') : '';
+  }
+
+  /* ═══════════════ DASHBOARD ═══════════════ */
+  function initDashboard() {
+    loadDashboard();
+  }
+
+  function loadDashboard() {
+    api('/services/api/dashboard.php').then(function (res) {
+      var d = res.data;
+      var s = d.stats;
+
+      setText('#statToday', money(s.today_earnings));
+      setText('#statMonth', 'This month: ' + money(s.month_earnings));
+      setText('#statActive', s.active_jobs);
+      setText('#statCompleted', s.completed_jobs + ' completed');
+      setText('#statPending', s.pending_requests);
+      setText('#statCancelled', s.cancelled_jobs + ' cancelled');
+      setText('#statRating', Number(d.profile.rating || 0).toFixed(1));
+      setText('#statReviews', d.profile.total_reviews + ' reviews');
+
+      var recent = $('#recentList');
+      if (recent) {
+        if (!d.recent.length) {
+          recent.innerHTML = emptyState('fa-briefcase', 'No jobs yet', 'Accept a nearby request to get started.');
+        } else {
+          recent.innerHTML = d.recent.map(function (j) { return jobRow(j, 'mine'); }).join('');
+          bindJobActions(recent);
+        }
+      }
+
+      var nearby = $('#nearbyList');
+      if (nearby) {
+        if (!d.nearby.length) {
+          nearby.innerHTML = emptyState('fa-inbox', 'No new requests', 'We will notify you when a request in your area comes in.');
+        } else {
+          nearby.innerHTML = d.nearby.map(function (j) { return jobRow(j, 'nearby'); }).join('');
+          bindJobActions(nearby);
+        }
+      }
+
+      updateNotifBadge(s.unread);
+    }).catch(function (err) {
+      $('#statsGrid').insertAdjacentHTML('afterend', '<div class="card"><p class="empty-state">' + esc(err.message) + '</p></div>');
+    });
+  }
+
+  function setText(sel, txt) {
+    var el = $(sel);
+    if (el) el.textContent = txt;
+  }
+
+  function updateNotifBadge(n) {
+    var dot = $('#tbNotifDot');
+    if (!dot) return;
+    dot.textContent = n;
+    dot.classList.toggle('has', n > 0);
+    var navBadge = $('.sidebar-nav a[href="/services/notifications.php"] .nav-badge');
+    if (navBadge) {
+      if (n > 0) { navBadge.textContent = n; navBadge.style.display = ''; }
+      else { navBadge.style.display = 'none'; }
+    }
+  }
+
+  /* ═══════════════ JOBS PAGE ═══════════════ */
+  function initJobs() {
+    var nearbyPanel = $('#jobsNearbyPanel');
+    var minePanel = $('#jobsMinePanel');
+
+    // Tab switching
+    $$('[data-jobs-tab]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        $$('[data-jobs-tab]').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        var tab = btn.getAttribute('data-jobs-tab');
+        if (nearbyPanel) nearbyPanel.hidden = tab !== 'nearby';
+        if (minePanel) minePanel.hidden = tab !== 'mine';
+        if (tab === 'nearby' && nearbyPanel && !nearbyPanel.getAttribute('data-loaded')) loadNearby();
+        if (tab === 'mine' && minePanel && !minePanel.getAttribute('data-loaded')) loadMyJobs('all');
+      });
+    });
+
+    // Status filter tabs
+    var mineTabs = $('#mineStatusTabs');
+    if (mineTabs) {
+      $$('[data-status]', mineTabs).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          $$('[data-status]', mineTabs).forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          loadMyJobs(btn.getAttribute('data-status'));
+        });
+      });
+    }
+
+    if (nearbyPanel && !nearbyPanel.hidden) loadNearby();
+    if (minePanel && !minePanel.hidden) loadMyJobs('all');
+  }
+
+  function loadCurrentJobsTab() {
+    var tab = $('[data-jobs-tab].active');
+    var name = tab ? tab.getAttribute('data-jobs-tab') : 'nearby';
+    if (name === 'nearby') { loadNearby(); }
+    else {
+      var active = $('#mineStatusTabs [data-status].active');
+      loadMyJobs(active ? active.getAttribute('data-status') : 'all');
+    }
+  }
+
+  function loadNearby() {
+    var list = $('#nearbyJobsList');
+    var count = $('#nearbyCount');
+    if (!list) return;
+    list.innerHTML = skeletonRows(3);
+    api('/services/api/jobs/nearby.php').then(function (res) {
+      var jobs = res.data.requests;
+      var panel = $('#jobsNearbyPanel');
+      if (panel) panel.setAttribute('data-loaded', '1');
+      if (count) count.textContent = jobs.length + ' open';
+      renderJobs(list, jobs, 'nearby');
+      bindJobActions(list);
+    }).catch(function (err) { list.innerHTML = emptyState('fa-circle-exclamation', 'Could not load requests', err.message); });
+  }
+
+  function loadMyJobs(status) {
+    var list = $('#myJobsList');
+    if (!list) return;
+    list.innerHTML = skeletonRows(3);
+    api('/services/api/jobs/mine.php?status=' + encodeURIComponent(status)).then(function (res) {
+      var panel = $('#jobsMinePanel');
+      if (panel) panel.setAttribute('data-loaded', '1');
+      renderJobs(list, res.data.requests, 'mine');
+      bindJobActions(list);
+    }).catch(function (err) { list.innerHTML = emptyState('fa-circle-exclamation', 'Could not load jobs', err.message); });
+  }
+
+  /* ═══════════════ MAP PAGE ═══════════════ */
+  function initMap() {
+    loadMap();
+  }
+
+  function loadMap() {
+    var list = $('#mapJobsList');
+    var count = $('#mapCount');
+    if (list) list.innerHTML = skeletonRows(2);
+
+    api('/services/api/jobs/nearby.php').then(function (res) {
+      var jobs = res.data.requests;
+      if (count) count.textContent = jobs.length + ' request' + (jobs.length === 1 ? '' : 's');
+
+      if (list) {
+        renderJobs(list, jobs, 'nearby');
+        bindJobActions(list);
+        // Add "view on map" buttons
+        $$('[data-job]', list).forEach(function (row) {
+          var id = row.getAttribute('data-job');
+          var viewBtn = document.createElement('button');
+          viewBtn.className = 'btn btn-sm btn-ghost';
+          viewBtn.innerHTML = '<i class="fa-solid fa-map-location-dot"></i> View on map';
+          viewBtn.addEventListener('click', function () {
+            var job = null;
+            for (var i = 0; i < jobs.length; i++) { if (jobs[i].id === parseInt(id, 10)) { job = jobs[i]; break; } }
+            if (job && job.latitude && job.longitude) renderMap(job.latitude, job.longitude, job.title);
+            else toast('No location for this request.', 'error');
+            $('.map-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+          var actions = $('.row-actions', row);
+          actions.appendChild(viewBtn);
+        });
+      }
+
+      renderMapForProvider(jobs);
+    }).catch(function (err) {
+      if (list) list.innerHTML = emptyState('fa-circle-exclamation', 'Could not load requests', err.message);
+    });
+  }
+
+  function renderMapForProvider(jobs) {
+    var p = SVC.provider;
+    if (p && p.latitude && p.longitude) {
+      renderMap(p.latitude, p.longitude, 'My location');
+    } else {
+      var fb = $('#mapFallback');
+      var text = $('#mapFallbackText');
+      if (fb) fb.style.display = 'flex';
+      if (text) text.textContent = 'Set your service location (lat, lng) on the profile page to enable the map.';
+      var iframe = $('#svcMap');
+      if (iframe) iframe.style.display = 'none';
+      if (jobs.length) {
+        // Still render map centered on first job if we have no provider location
+        var first = null;
+        for (var i = 0; i < jobs.length; i++) { if (jobs[i].latitude && jobs[i].longitude) { first = jobs[i]; break; } }
+        if (first) renderMap(first.latitude, first.longitude, 'Requests near you');
+      }
+    }
+  }
+
+  function renderMap(lat, lng, label) {
+    var iframe = $('#svcMap');
+    var fb = $('#mapFallback');
+    if (!iframe) return;
+    var src;
+    if (SVC.mapKey) {
+      src = 'https://www.google.com/maps/embed/v1/view?key=' + encodeURIComponent(SVC.mapKey) +
+            '&center=' + lat + ',' + lng + '&zoom=13&maptype=roadmap' +
+            '&markers=color:red|label:P|' + lat + ',' + lng;
+    } else {
+      var q = lat + ',' + lng;
+      if (label) q = encodeURIComponent(label) + '&location=' + lat + ',' + lng;
+      src = 'https://maps.google.com/maps?q=' + q + '&z=13&output=embed';
+    }
+    iframe.src = src;
+    iframe.style.display = '';
+    if (fb) fb.style.display = 'none';
+  }
+
+  /* ═══════════════ WALLET PAGE ═══════════════ */
+  function initWallet() {
+    var scrollBtn = $('#scrollToWithdraw');
+    if (scrollBtn) {
+      scrollBtn.addEventListener('click', function () {
+        var amountEl = $('#wdAmount');
+        var f = amountEl ? amountEl.closest('.card') : null;
+        if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+    var submit = $('#wdSubmit');
+    if (submit) submit.addEventListener('click', submitWithdraw);
+    loadWallet();
+  }
+
+  function loadWallet() {
+    api('/services/api/wallet/overview.php').then(function (res) {
+      var w = res.data;
+      setText('#walletBalance', money(w.balance));
+      setText('#wTotalEarned', money(w.total_earned));
+      setText('#wTotalWithdrawn', money(w.total_withdrawn));
+      setText('#wPending', money(w.pending));
+
+      var tl = $('#walletTimeline');
+      if (!tl) return;
+      if (!w.transactions.length) {
+        tl.innerHTML = emptyState('fa-clock-rotate-left', 'No transactions yet', 'Completed jobs will add earnings here.');
+        return;
+      }
+      var out = '';
+      w.transactions.forEach(function (t) {
+        var isIn = t.kind === 'earning';
+        var cls = isIn ? 'done' : (t.status === 'rejected' ? 'fail' : '');
+        var badge = '';
+        if (!isIn) {
+          var statusCls = t.status === 'processed' ? 'badge-verified' : (t.status === 'rejected' ? 'badge-cancelled' : 'badge-pending');
+          badge = ' <span class="badge ' + statusCls + '">' + esc(t.status) + '</span>';
+        }
+        out +=
+          '<div class="tl-item ' + cls + '">' +
+            '<div class="tl-title">' + esc(t.title) + badge + '</div>' +
+            '<div class="tl-meta">' + timeAgo(t.at) + ' · ' + fmtDate(t.at) + '</div>' +
+            '<div class="tl-amt ' + (isIn ? 'in' : 'out') + '">' + (isIn ? '+' : '−') + money(t.amount) + '</div>' +
+          '</div>';
+      });
+      tl.innerHTML = out;
+    }).catch(function (err) {
+      var tl = $('#walletTimeline');
+      if (tl) tl.innerHTML = emptyState('fa-circle-exclamation', 'Could not load wallet', err.message);
+    });
+  }
+
+  function submitWithdraw() {
+    var amount = parseFloat($('#wdAmount').value);
+    var body = {
+      amount: amount,
+      bank_name: $('#wdBank').value.trim(),
+      account_holder: $('#wdHolder').value.trim(),
+      account_number: $('#wdAccount').value.trim(),
+      ifsc_code: $('#wdIfsc').value.trim()
+    };
+    if (isNaN(amount) || amount < 100) { toast('Enter an amount of at least ₹100.', 'error'); return; }
+
+    var btn = $('#wdSubmit');
+    btn.disabled = true;
+    api('/services/api/wallet/withdraw.php', { method: 'POST', body: body })
+      .then(function (res) {
+        toast(res.message || 'Withdrawal requested.', 'success');
+        $('#wdAmount').value = '';
+        loadWallet();
+      })
+      .catch(function (err) {
+        toast(err.message || 'Withdrawal failed.', 'error');
+        if (err.errors) {
+          for (var k in err.errors) {
+            var el = $('#wd' + (k === 'amount' ? 'Amount' : k === 'bank_name' ? 'Bank' : k === 'account_holder' ? 'Holder' : k === 'account_number' ? 'Account' : 'Ifsc'));
+            if (el) { el.style.borderColor = 'rgba(255,107,107,0.6)'; }
+          }
+        }
+      })
+      .finally(function () { btn.disabled = false; });
+  }
+
+  /* ═══════════════ REVIEWS PAGE ═══════════════ */
+  function initReviews() {
+    api('/services/api/reviews/list.php').then(function (res) {
+      var d = res.data;
+      setText('#revAvg', Number(d.rating || 0).toFixed(1));
+      $('#revStars').innerHTML = starsHtml(d.rating);
+      setText('#revTotal', d.total + ' review' + (d.total === 1 ? '' : 's'));
+
+      var max = Math.max(d.breakdown['5'], d.breakdown['4'], d.breakdown['3'], d.breakdown['2'], d.breakdown['1'], 1);
+      for (var s = 5; s >= 1; s--) {
+        var pct = (d.breakdown[s] / max) * 100;
+        $('#bar' + s).style.width = pct + '%';
+        $('#cnt' + s).textContent = d.breakdown[s];
+      }
+
+      var list = $('#reviewsList');
+      if (!list) return;
+      if (!d.reviews.length) {
+        list.innerHTML = emptyState('fa-star', 'No reviews yet', 'Reviews from customers who completed your services will appear here.');
+        return;
+      }
+      var out = d.reviews.map(function (r) {
+        return (
+          '<div class="row-card">' +
+            '<div class="row-ic teal"><i class="fa-solid fa-user"></i></div>' +
+            '<div class="row-body">' +
+              '<div class="row-title">' + esc(r.student) + ' · <span class="stars" style="font-size:0.7rem;">' + starsHtml(r.rating) + '</span></div>' +
+              '<div class="row-meta"><span>' + esc(r.request_title || 'Service') + '</span><span>' + timeAgo(r.created_at) + '</span></div>' +
+              (r.comment ? '<div class="row-meta" style="margin-top:6px; color:#E2E8F0;">"' + esc(r.comment) + '"</div>' : '') +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+      list.innerHTML = out;
+    }).catch(function (err) {
+      var list = $('#reviewsList');
+      if (list) list.innerHTML = emptyState('fa-circle-exclamation', 'Could not load reviews', err.message);
+    });
+  }
+
+  /* ═══════════════ PROFILE PAGE ═══════════════ */
+  var HOUR_DAYS = [
+    { key: 'mon', name: 'Monday', icon: 'fa-calendar-day' },
+    { key: 'tue', name: 'Tuesday', icon: 'fa-calendar-day' },
+    { key: 'wed', name: 'Wednesday', icon: 'fa-calendar-day' },
+    { key: 'thu', name: 'Thursday', icon: 'fa-calendar-day' },
+    { key: 'fri', name: 'Friday', icon: 'fa-calendar-day' },
+    { key: 'sat', name: 'Saturday', icon: 'fa-calendar-day' },
+    { key: 'sun', name: 'Sunday', icon: 'fa-calendar-day' }
+  ];
+
+  function initProfile() {
+    var p = SVC.provider || {};
+    if (p.business_name) $('#fBusiness').value = p.business_name;
+    $('#fCategory').value = p.category || '';
+    $('#fDescription').value = p.description || '';
+    $('#fExperience').value = p.experience_years || '';
+    $('#fArea').value = p.service_area || '';
+    $('#fPrice').value = p.base_price || '';
+    $('#fPriceUnit').value = p.price_unit || 'per visit';
+    $('#fRadius').value = p.service_radius_km || 10;
+    if (p.latitude && p.longitude) $('#fLocation').value = p.latitude + ', ' + p.longitude;
+    $('#fIdType').value = p.government_id_type || '';
+    $('#fIdNumber').value = p.government_id_number || '';
+
+    // Verification chip
+    var chip = $('#verifyChip');
+    if (chip) {
+      if (p.is_verified) { chip.className = 'badge badge-verified'; chip.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Verified'; }
+      else { chip.className = 'badge badge-pending'; chip.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Pending verification'; }
+    }
+
+    // Police status
+    var pol = $('#policeStatus');
+    if (pol) {
+      var st = p.police_verification_status || 'pending';
+      var cls = st === 'verified' ? 'badge-verified' : (st === 'rejected' ? 'badge-cancelled' : 'badge-pending');
+      pol.innerHTML = '<span class="badge ' + cls + '">' + esc(st.charAt(0).toUpperCase() + st.slice(1)) + '</span>';
+    }
+
+    buildHoursEditor(p.working_hours || {});
+
+    var photo = $('#photoPreview');
+    if (p.profile_photo && photo) {
+      photo.innerHTML = '<img src="' + esc(p.profile_photo) + '" alt="">';
+    }
+
+    // Photo upload
+    var drop = $('#photoDrop');
+    var input = $('#photoInput');
+    if (drop && input) {
+      drop.addEventListener('click', function () { input.click(); });
+      drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('dragover'); });
+      drop.addEventListener('dragleave', function () { drop.classList.remove('dragover'); });
+      drop.addEventListener('drop', function (e) {
+        e.preventDefault();
+        drop.classList.remove('dragover');
+        if (e.dataTransfer.files.length) uploadPhoto(e.dataTransfer.files[0]);
+      });
+      input.addEventListener('change', function () {
+        if (input.files.length) uploadPhoto(input.files[0]);
+      });
+    }
+
+    var save = $('#saveProfile');
+    if (save) save.addEventListener('click', saveProfile);
+  }
+
+  function uploadPhoto(file) {
+    if (file.size > 5 * 1024 * 1024) { toast('Image must be under 5MB.', 'error'); return; }
+    var fd = new FormData();
+    fd.append('photo', file);
+    api('/services/api/profile/upload.php', { method: 'POST', body: fd })
+      .then(function (res) {
+        var preview = $('#photoPreview');
+        if (preview) preview.innerHTML = '<img src="' + esc(res.data.url) + '" alt="">';
+        SVC.provider.profile_photo = res.data.url;
+        toast('Profile photo updated.', 'success');
+      })
+      .catch(function (err) { toast(err.message || 'Upload failed.', 'error'); });
+  }
+
+  function buildHoursEditor(existing) {
+    var box = $('#hoursEditor');
+    if (!box) return;
+    var out = '';
+    HOUR_DAYS.forEach(function (day) {
+      var data = existing[day.key] || null;
+      var off = !data;
+      var open = (data && data.open) || '09:00';
+      var close = (data && data.close) || '18:00';
+      out +=
+        '<div class="hours-row" data-day="' + day.key + '">' +
+          '<div class="hours-day-ic"><i class="fa-solid ' + day.icon + '"></i></div>' +
+          '<div class="hr-day">' + day.name + '</div>' +
+          '<input type="time" class="input hr-input" data-field="open" value="' + esc(open) + '" ' + (off ? 'disabled' : '') + '>' +
+          '<span style="color:var(--text-3); font-size:0.78rem;">to</span>' +
+          '<input type="time" class="input hr-input" data-field="close" value="' + esc(close) + '" ' + (off ? 'disabled' : '') + '>' +
+          '<label class="switch hours-toggle"><input type="checkbox" ' + (off ? '' : 'checked') + '><span class="trk"></span></label>' +
+        '</div>';
+    });
+    box.innerHTML = out;
+
+    $$('.hours-row', box).forEach(function (row) {
+      var toggle = $('input[type="checkbox"]', row);
+      toggle.addEventListener('change', function () {
+        $$('input[data-field]', row).forEach(function (inp) { inp.disabled = !toggle.checked; });
+      });
+    });
+  }
+
+  function collectHours() {
+    var hours = {};
+    $$('.hours-row').forEach(function (row) {
+      var key = row.getAttribute('data-day');
+      var toggle = $('input[type="checkbox"]', row);
+      if (!toggle.checked) { hours[key] = null; return; }
+      hours[key] = {
+        open: $('input[data-field="open"]', row).value || '09:00',
+        close: $('input[data-field="close"]', row).value || '18:00'
+      };
+    });
+    return hours;
+  }
+
+  function saveProfile() {
+    var loc = $('#fLocation').value.trim();
+    var lat = null, lng = null;
+    if (loc) {
+      var parts = loc.split(',').map(function (s) { return parseFloat(s.trim()); });
+      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) { lat = parts[0]; lng = parts[1]; }
+    }
+
+    var body = {
+      business_name: $('#fBusiness').value.trim(),
+      description: $('#fDescription').value.trim(),
+      experience_years: parseInt($('#fExperience').value, 10) || 0,
+      base_price: parseFloat($('#fPrice').value) || 0,
+      price_unit: $('#fPriceUnit').value,
+      service_area: $('#fArea').value.trim(),
+      service_radius_km: parseFloat($('#fRadius').value) || 10,
+      working_hours: JSON.stringify(collectHours()),
+      government_id_type: $('#fIdType').value,
+      government_id_number: $('#fIdNumber').value.trim()
+    };
+    if (lat !== null && lng !== null) { body.latitude = lat; body.longitude = lng; }
+
+    var btn = $('#saveProfile');
+    btn.disabled = true;
+    api('/services/api/profile/update.php', { method: 'POST', body: body })
+      .then(function (res) {
+        toast('Profile saved.', 'success');
+        SVC.provider = res.data.profile;
+        if (lat !== null && lng !== null) {
+          SVC.provider.latitude = lat;
+          SVC.provider.longitude = lng;
+        }
+      })
+      .catch(function (err) { toast(err.message || 'Failed to save.', 'error'); })
+      .finally(function () { btn.disabled = false; });
+  }
+
+  /* ═══════════════ NOTIFICATIONS PAGE ═══════════════ */
+  var NOTIF_ICONS = { booking: 'fa-bookmark', payment: 'fa-indian-rupee-sign', cancel: 'fa-xmark', job: 'fa-briefcase', general: 'fa-circle-info' };
+
+  function initNotifications() {
+    var markAll = $('#markAllRead');
+    if (markAll) {
+      markAll.addEventListener('click', function () {
+        api('/services/api/notifications/read.php', { method: 'POST', body: {} })
+          .then(function () { toast('All notifications marked as read.', 'success'); updateNotifBadge(0); loadNotifications(); })
+          .catch(function (err) { toast(err.message, 'error'); });
+      });
+    }
+    loadNotifications();
+  }
+
+  function loadNotifications() {
+    var list = $('#notifList');
+    if (!list) return;
+    list.innerHTML = skeletonRows(3);
+    api('/services/api/notifications/list.php').then(function (res) {
+      updateNotifBadge(res.data.unread);
+      if (!res.data.notifications.length) {
+        list.innerHTML = emptyState('fa-bell', 'No notifications', 'Booking updates and alerts will appear here.');
+        return;
+      }
+      var out = res.data.notifications.map(function (n) {
+        var icon = NOTIF_ICONS[n.type] || NOTIF_ICONS.general;
+        return (
+          '<div class="notif-item ' + (n.is_read ? '' : 'unread') + '" data-id="' + n.id + '" data-read="' + (n.is_read ? 1 : 0) + '">' +
+            '<div class="notif-ic ' + esc(n.type) + '"><i class="fa-solid ' + icon + '"></i></div>' +
+            '<div style="flex:1;">' +
+              '<div class="notif-title">' + esc(n.title) + '</div>' +
+              '<div class="notif-msg">' + esc(n.message) + '</div>' +
+              '<div class="notif-time">' + timeAgo(n.created_at) + '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+      list.innerHTML = out;
+
+      $$('.notif-item', list).forEach(function (item) {
+        item.addEventListener('click', function () {
+          var id = item.getAttribute('data-id');
+          if (item.getAttribute('data-read') === '1') return;
+          api('/services/api/notifications/read.php', { method: 'POST', body: { id: id } })
+            .then(function (res2) {
+              item.classList.remove('unread');
+              item.setAttribute('data-read', '1');
+              updateNotifBadge(res2.data.unread);
+            })
+            .catch(function () {});
+        });
+      });
+    }).catch(function (err) {
+      list.innerHTML = emptyState('fa-circle-exclamation', 'Could not load notifications', err.message);
+    });
+  }
+
+  /* ═══════════════ PAGE ROUTER ═══════════════ */
+  function init() {
+    bindRipple();
+    initShell();
+    initLogin();
+
+    if (!SVC.user) return; // login page only
+
+    var page = getPage();
+    if (page === 'dashboard') initDashboard();
+    else if (page === 'jobs') initJobs();
+    else if (page === 'map') initMap();
+    else if (page === 'wallet') initWallet();
+    else if (page === 'reviews') initReviews();
+    else if (page === 'profile') initProfile();
+    else if (page === 'notifications') initNotifications();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

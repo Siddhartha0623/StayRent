@@ -47,6 +47,15 @@ if (str_contains($contentType, 'application/json')) {
     $input = sanitizeArray($_POST);
 }
 
+// Empty form strings for optional DB fields become NULL (MariaDB rejects '').
+foreach (['available_from', 'deposit_amount', 'latitude', 'longitude',
+          'property_type_id', 'room_type_id', 'floor_number', 'total_floors',
+          'total_rooms', 'total_bathrooms'] as $f) {
+    if (isset($input[$f]) && trim((string) $input[$f]) === '') {
+        $input[$f] = null;
+    }
+}
+
 // ─── Validate ──────────────────────────────────────────────
 $errors = [];
 $required = ['title', 'address', 'city', 'rent_amount'];
@@ -62,6 +71,51 @@ if (!empty($errors)) {
 if (!isset($input['rent_amount']) || !is_numeric($input['rent_amount']) || $input['rent_amount'] <= 0) {
     sendValidationErrors(['rent_amount' => 'Rent must be a positive number']);
 }
+
+// ─── Collect property photos ────────────────────────────────
+// Product rule: publishing is blocked until at least one photo
+// (JPG/JPEG/PNG/WEBP, 300KB–1MB) has been uploaded, max 3 per property.
+$imageFiles = [];
+if (isset($_FILES['images']) && is_array($_FILES['images']) && is_array($_FILES['images']['name'])) {
+    $count = count($_FILES['images']['name']);
+    for ($i = 0; $i < $count; $i++) {
+        $imageFiles[] = [
+            'name'     => $_FILES['images']['name'][$i],
+            'type'     => $_FILES['images']['type'][$i],
+            'tmp_name' => $_FILES['images']['tmp_name'][$i],
+            'error'    => $_FILES['images']['error'][$i],
+            'size'     => $_FILES['images']['size'][$i],
+        ];
+    }
+}
+
+if (count($imageFiles) === 0) {
+    sendValidationErrors(['images' => 'At least one photo is required before publishing']);
+}
+if (count($imageFiles) > PROPERTY_IMAGE_MAX_COUNT) {
+    sendValidationErrors(['images' => 'Maximum ' . PROPERTY_IMAGE_MAX_COUNT . ' photos per property']);
+}
+
+$imageErrors = [];
+foreach ($imageFiles as $i => $file) {
+    $check = validatePropertyImage($file);
+    if (!$check['valid']) {
+        $imageErrors['images_' . $i] = $check['error'];
+    }
+}
+if (!empty($imageErrors)) {
+    sendValidationErrors($imageErrors);
+}
+
+// Photo labels (parallel to images[]) and cover selection
+$labelInput = $_POST['labels'] ?? [];
+if (is_string($labelInput)) {
+    $labelInput = json_decode($labelInput, true) ?: [];
+}
+if (!is_array($labelInput)) {
+    $labelInput = [];
+}
+$coverIndex = isset($_POST['cover_index']) ? (int) $_POST['cover_index'] : 0;
 
 try {
     $db = db();
@@ -136,34 +190,41 @@ try {
 
     // ─── Handle image uploads ───────────────────────────────
     $uploadedImages = [];
-    if (isset($_FILES['images']) && is_array($_FILES['images']['name'])) {
-        $count = count($_FILES['images']['name']);
-        for ($i = 0; $i < $count; $i++) {
-            $file = [
-                'name'     => $_FILES['images']['name'][$i],
-                'type'     => $_FILES['images']['type'][$i],
-                'tmp_name' => $_FILES['images']['tmp_name'][$i],
-                'error'    => $_FILES['images']['error'][$i],
-                'size'     => $_FILES['images']['size'][$i],
-            ];
-            if ($file['error'] === UPLOAD_ERR_OK) {
-                $result = handleFileUpload($file, 'properties');
-                if ($result) {
-                    $isPrimary = ($i === 0) ? 1 : 0;
-                    $imgStmt = $db->prepare("
-                        INSERT INTO property_images (property_id, image_path, is_primary, display_order)
-                        VALUES (:pid, :path, :primary, :order)
-                    ");
-                    $imgStmt->execute([
-                        ':pid'     => $propertyId,
-                        ':path'    => $result['filename'],
-                        ':primary' => $isPrimary,
-                        ':order'   => $i,
-                    ]);
-                    $uploadedImages[] = $result;
-                }
-            }
+    foreach ($imageFiles as $i => $file) {
+        $result = handleFileUpload($file, 'properties');
+        if (!$result['success']) {
+            continue;
         }
+
+        $isPrimary = ($i === $coverIndex) ? 1 : 0;
+        $label     = normalizePropertyImageLabel($labelInput[$i] ?? null);
+
+        $imgStmt = $db->prepare("
+            INSERT INTO property_images (property_id, image_path, label, is_primary, display_order)
+            VALUES (:pid, :path, :label, :primary, :order)
+        ");
+        $imgStmt->execute([
+            ':pid'     => $propertyId,
+            ':path'    => $result['filename'],
+            ':label'   => $label,
+            ':primary' => $isPrimary,
+            ':order'   => $i,
+        ]);
+
+        $uploadedImages[] = [
+            'id'            => (int) $db->lastInsertId(),
+            'url'           => propertyImageUrl($result['filename']),
+            'label'         => $label,
+            'is_primary'    => (bool) $isPrimary,
+            'display_order' => $i,
+        ];
+    }
+
+    // Guarantee exactly one cover photo
+    if (count($uploadedImages) > 0 && !in_array(true, array_column($uploadedImages, 'is_primary'), true)) {
+        $db->prepare("UPDATE property_images SET is_primary = 1 WHERE id = :id")
+           ->execute([':id' => $uploadedImages[0]['id']]);
+        $uploadedImages[0]['is_primary'] = true;
     }
 
     sendCreated([

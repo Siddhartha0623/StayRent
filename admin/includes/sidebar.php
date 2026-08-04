@@ -1,10 +1,10 @@
 <?php
-$currentPage = basename($_SERVER['SCRIPT_NAME'], '.php');
-$basePath = '';
+$sidebarCurrent = basename($_SERVER['SCRIPT_NAME'], '.php');
+$basePath = '/admin';
 if (str_contains($_SERVER['SCRIPT_NAME'], '/pages/')) {
-    $currentPage = basename($_SERVER['SCRIPT_NAME'], '.php');
+    $sidebarCurrent = basename($_SERVER['SCRIPT_NAME'], '.php');
 } elseif (basename($_SERVER['SCRIPT_NAME'], '.php') === 'index') {
-    $currentPage = 'index';
+    $sidebarCurrent = 'index';
 }
 
 $navItems = [
@@ -52,7 +52,7 @@ $adminEmail = $_SESSION['admin_email'] ?? 'admin@stayrent.com';
             <?php foreach ($navItems as $item): ?>
                 <li class="nav-item">
                     <a href="<?= $item['page'] === 'index' ? $basePath . '/index.php' : $basePath . '/pages/' . $item['page'] . '.php' ?>"
-                       class="nav-link <?= $currentPage === $item['page'] ? 'active' : '' ?>">
+                       class="nav-link <?= $sidebarCurrent === $item['page'] ? 'active' : '' ?>">
                         <i class="fas <?= $item['icon'] ?> nav-icon"></i>
                         <span><?= $item['label'] ?></span>
                     </a>

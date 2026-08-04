@@ -154,7 +154,7 @@ function viewProperty(id) {
     const modal = new bootstrap.Modal(document.getElementById('propertyModal'));
     document.getElementById('propertyModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-grow"></div></div>';
     modal.show();
-    fetch('/api/property_detail.php?id=' + id)
+    fetch('/admin/api/property_detail.php?id=' + id)
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -197,7 +197,7 @@ function updatePropertyStatus(id, status) {
         fd.append('action', 'update_property_status');
         fd.append('property_id', id);
         fd.append('status', status);
-        fetch('/api/actions.php', { method: 'POST', body: fd })
+        fetch('/admin/api/actions.php', { method: 'POST', body: fd })
             .then(r => r.json())
             .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
     });
@@ -208,7 +208,7 @@ function deleteProperty(id) {
         const fd = csrfAppend(new FormData());
         fd.append('action', 'delete_property');
         fd.append('property_id', id);
-        fetch('/api/actions.php', { method: 'POST', body: fd })
+        fetch('/admin/api/actions.php', { method: 'POST', body: fd })
             .then(r => r.json())
             .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
     });

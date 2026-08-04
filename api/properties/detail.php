@@ -51,7 +51,7 @@ try {
 
     // ─── Fetch images ───────────────────────────────────────
     $imgStmt = $db->prepare("
-        SELECT id, image_path, is_primary, display_order
+        SELECT id, image_path, label, is_primary, display_order
         FROM property_images
         WHERE property_id = :pid
         ORDER BY is_primary DESC, display_order ASC
@@ -61,7 +61,8 @@ try {
     while ($row = $imgStmt->fetch()) {
         $images[] = [
             'id'            => (int) $row['id'],
-            'url'           => '/uploads/properties/' . $row['image_path'],
+            'url'           => propertyImageUrl($row['image_path']),
+            'label'         => $row['label'] ?? 'room',
             'is_primary'    => (bool) $row['is_primary'],
             'display_order' => (int) $row['display_order'],
         ];

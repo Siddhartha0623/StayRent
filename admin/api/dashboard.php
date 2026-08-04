@@ -40,6 +40,7 @@ switch ($action) {
             SELECT
                 CASE role
                     WHEN 'student' THEN 'Students'
+                    WHEN 'citizen' THEN 'Citizens'
                     WHEN 'owner' THEN 'Owners'
                     WHEN 'service_provider' THEN 'Service Providers'
                     WHEN 'admin' THEN 'Admins'

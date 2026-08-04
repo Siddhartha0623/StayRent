@@ -179,6 +179,14 @@
     dd.select = select;
     dd.close = close;
     dd.open = open;
+    dd.setItems = function (newItems) {
+      dd.items = newItems;
+      dd.value = "";
+      dd.label = "";
+      dd.index = -1;
+      setLabel(cfg.placeholder || "Select", true);
+      renderItems();
+    };
 
     return dd;
   }
@@ -194,6 +202,40 @@
   var roleTrigger = q("#roleTrigger");
   var roleMenu = q("#roleMenu");
   var roleDD = null;
+
+  /* Smoothly reveal one role-specific field block (or hide all).
+   * Uses .show/.hide classes so CSS drives the animation. */
+  function showRoleField(cls) {
+    var fields = q("#roleFields");
+    var blocks = fields ? fields.querySelectorAll(".rf") : [];
+    for (var i = 0; i < blocks.length; i++) {
+      var el = blocks[i];
+      if (el.classList.contains("show")) {
+        el.classList.remove("show");
+        el.classList.add("hide");
+        (function (e) {
+          setTimeout(function () {
+            if (!e.classList.contains("show")) {
+              e.style.display = "none";
+              e.classList.remove("hide");
+            }
+          }, 200);
+        })(el);
+      } else {
+        el.style.display = "none";
+      }
+    }
+    if (fields) fields.classList.add("show");
+    if (cls) {
+      var target = q(cls);
+      if (target) {
+        target.style.display = "grid";
+        void target.offsetWidth; /* force reflow so the entrance animation plays */
+        target.classList.add("show");
+      }
+    }
+  }
+
   if (roleTrigger && roleMenu) {
     roleDD = initDropdown({
       trigger: roleTrigger,
@@ -201,19 +243,17 @@
       placeholder: "I am a...",
       items: [
         { value: "student", label: "Student", icon: "fa-graduation-cap" },
+        { value: "citizen", label: "Citizen", icon: "fa-user-tie" },
         { value: "owner", label: "Property Owner", icon: "fa-building" },
         { value: "service_provider", label: "Service Provider", icon: "fa-tools" },
       ],
       onChange: function (value) {
         state.role = value;
         q("#regRoleHidden").value = value;
-        var fields = q("#roleFields");
-        var l = fields ? fields.querySelectorAll(".rf") : [];
-        for (var i = 0; i < l.length; i++) l[i].style.display = "none";
-        if (fields) fields.classList.add("show");
-        if (value === "student") { var s = q(".rf-student"); if (s) s.style.display = "grid"; if (s) s.classList.add("full"); }
-        else if (value === "owner") { var o = q(".rf-owner"); if (o) o.style.display = "grid"; }
-        else if (value === "service_provider") { var p = q(".rf-provider"); if (p) p.style.display = "grid"; }
+        if (value === "student") showRoleField(".rf-student");
+        else if (value === "owner") showRoleField(".rf-owner");
+        else if (value === "service_provider") showRoleField(".rf-provider");
+        else showRoleField(null);
         checkCreateEligibility();
       },
     });
@@ -243,31 +283,48 @@
   }
 
   /* ═══════════════ Service category dropdown ═══════════════ */
+  /* Categories load from the API so the form always matches the
+   * database (Water Supplier, Laundry, Gas Delivery, ...). */
   var catTrigger = q("#catTrigger");
   var catMenu = q("#catMenu");
+  var FA_CAT_ICONS = {
+    electrician: "fa-bolt", plumber: "fa-faucet-drip", carpenter: "fa-hammer",
+    "ac-repair": "fa-snowflake", "ro-repair": "fa-glass-water", cleaning: "fa-broom",
+    "pest-control": "fa-bug", painting: "fa-paint-roller", moving: "fa-truck",
+    internet: "fa-wifi", "water-supplier": "fa-tint", laundry: "fa-shirt",
+    "gas-cylinder": "fa-fire", appliance: "fa-plug",
+  };
   if (catTrigger && catMenu) {
-    initDropdown({
+    var catDD = initDropdown({
       trigger: catTrigger,
       menu: catMenu,
       placeholder: "Select service type",
-      items: [
-        { value: "1", label: "Electrician", icon: "fa-bolt" },
-        { value: "2", label: "Plumber", icon: "fa-faucet-drip" },
-        { value: "3", label: "Carpenter", icon: "fa-hammer" },
-        { value: "4", label: "AC Repair", icon: "fa-snowflake" },
-        { value: "5", label: "RO Repair", icon: "fa-glass-water" },
-        { value: "6", label: "Cleaning", icon: "fa-broom" },
-        { value: "7", label: "Pest Control", icon: "fa-bug" },
-        { value: "8", label: "Painting", icon: "fa-paint-roller" },
-        { value: "9", label: "Moving Service", icon: "fa-truck" },
-        { value: "10", label: "Internet Installation", icon: "fa-wifi" },
-      ],
+      items: [{ value: "", label: "Loading categories...", icon: "fa-circle-notch fa-spin" }],
       onChange: function (value) {
         state.serviceCategory = value;
         q("#regServiceCategory").value = value;
         checkCreateEligibility();
       },
     });
+
+    fetch(apiUrl("/services/categories.php"))
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (res && res.success && res.data && res.data.length) {
+          catDD.setItems(res.data.map(function (c) {
+            return {
+              value: String(c.id),
+              label: c.name,
+              icon: FA_CAT_ICONS[c.slug] || "fa-tools",
+            };
+          }));
+        } else {
+          catDD.setItems([]);
+        }
+      })
+      .catch(function () {
+        catDD.setItems([]);
+      });
   }
 
   /* ═══════════════ Password strength ═══════════════ */
@@ -683,7 +740,7 @@
   var registerForm = q("#registerForm");
 
   function redirectByRole(role) {
-    var urls = { admin: "/admin/", student: "/", owner: "/dashboard.php", service_provider: "/" };
+    var urls = { admin: "/admin/", student: "/", citizen: "/", owner: "/dashboard.php", service_provider: "/services/dashboard.php" };
     window.location.href = urls[role] || "/";
   }
 
