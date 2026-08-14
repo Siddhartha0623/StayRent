@@ -11,18 +11,20 @@ $pages = [
     'pages/emergency.php',
     'pages/verifications.php',
     'pages/service_providers.php',
+    'pages/service_categories.php',
     'pages/settings.php',
 ];
 
 $cookieFile = __DIR__ . '/cookie.txt';
 
-// First login
+// First login (CUSTOMREQUEST + POSTFIELDS; plain CURLOPT_POST can
+// silently skip cookie-jar persistence on some PHP/curl builds)
 $ch = curl_init('http://localhost:8000/admin/auth/login.php');
 curl_setopt_array($ch, array(
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_COOKIEFILE => $cookieFile,
     CURLOPT_COOKIEJAR => $cookieFile,
-    CURLOPT_POST => true,
+    CURLOPT_CUSTOMREQUEST => 'POST',
     CURLOPT_POSTFIELDS => http_build_query(array('email' => 'admin@stayrent.com', 'password' => 'Admin@123')),
     CURLOPT_FOLLOWLOCATION => true,
 ));
@@ -49,9 +51,11 @@ foreach ($pages as $page) {
     // Check for fatal errors
     $hasFatal = (stripos($response, 'Fatal error') !== false) || (stripos($response, 'Unknown column') !== false) || (stripos($response, 'Parse error') !== false);
     $hasDbError = (stripos($response, 'SQLSTATE') !== false);
+    $isLoginPage = (stripos($response, 'StayRent Admin - Login') !== false);
 
-    if ($hasFatal || $hasDbError || $httpCode >= 500) {
-        echo "FAIL: {$page} (HTTP {$httpCode})\n";
+    if ($hasFatal || $hasDbError || $httpCode >= 500 || $isLoginPage) {
+        $why = $isLoginPage ? ' (session lost — redirected to login)' : '';
+        echo "FAIL: {$page} (HTTP {$httpCode}){$why}\n";
         // Extract error message
         if (preg_match('/(Fatal error|Unknown column|SQLSTATE[^<]*)/i', $response, $m)) {
             echo "  Error: " . substr($m[0], 0, 200) . "\n";
@@ -61,6 +65,23 @@ foreach ($pages as $page) {
         echo "OK: {$page} (HTTP {$httpCode})\n";
         $passed++;
     }
+}
+
+// Targeted content check: the active catalog must include Home Kitchen
+$ch = curl_init('http://localhost:8000/admin/pages/service_categories.php');
+curl_setopt_array($ch, array(
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_COOKIEFILE => $cookieFile,
+    CURLOPT_FOLLOWLOCATION => true,
+));
+$catsBody = curl_exec($ch);
+curl_close($ch);
+if (stripos($catsBody, 'Home Kitchen') !== false && stripos($catsBody, 'home-kitchen') !== false) {
+    echo "OK: service_categories lists Home Kitchen (slug home-kitchen)\n";
+    $passed++;
+} else {
+    echo "FAIL: service_categories missing Home Kitchen category\n";
+    $failed++;
 }
 
 // Test API detail endpoints

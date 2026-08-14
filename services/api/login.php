@@ -68,7 +68,7 @@ try {
 
     sendSuccess([
         'user'          => $_SESSION['svc_user'],
-        'redirect'      => '/services/dashboard.php',
+        'redirect'      => '/service/dashboard',
     ], 'Login successful');
 
 } catch (PDOException $e) {

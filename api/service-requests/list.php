@@ -26,7 +26,7 @@ try {
     $where = [];
     $params = [];
 
-    if ($user['role'] === 'student') {
+    if (in_array($user['role'], ['student', 'citizen', 'owner'], true)) {
         $where[] = 'sr.student_id = :uid';
         $params[':uid'] = $user['id'];
     } elseif ($user['role'] === 'service_provider') {
@@ -59,8 +59,10 @@ try {
     $stmt = $db->prepare("
         SELECT sr.*,
                sc.name AS category_name, sc.icon AS category_icon,
-               u.full_name AS student_name,
-               COALESCE(pu.full_name, 'Not assigned') AS provider_name
+               u.full_name AS student_name, u.phone AS student_phone,
+               COALESCE(pu.full_name, 'Not assigned') AS provider_name,
+               COALESCE(pu.phone, '') AS provider_phone,
+               sp.business_name AS provider_business
         FROM service_requests sr
         JOIN service_categories sc ON sc.id = sr.category_id
         JOIN users u ON u.id = sr.student_id
@@ -82,13 +84,17 @@ try {
         return [
             'id'              => (int) $r['id'],
             'title'           => $r['title'],
+            'description'     => $r['description'],
             'category'        => ['id' => (int) $r['category_id'], 'name' => $r['category_name'], 'icon' => $r['category_icon']],
             'status'          => $r['status'],
             'scheduled_date'  => $r['scheduled_date'],
             'scheduled_time'  => $r['scheduled_time'],
             'service_amount'  => (float) $r['service_amount'],
             'student_name'    => $r['student_name'],
+            'student_phone'   => $r['student_phone'],
             'provider_name'   => $r['provider_name'],
+            'provider_phone'  => $r['provider_phone'],
+            'provider_business' => $r['provider_business'],
             'address'         => $r['address'],
             'created_at'      => $r['created_at'],
         ];

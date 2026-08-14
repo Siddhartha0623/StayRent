@@ -8,6 +8,7 @@
  */
 
 require_once __DIR__ . '/../bootstrap.php';
+require_once __DIR__ . '/../helpers/food.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     sendError('Method not allowed', 405);
@@ -22,8 +23,10 @@ try {
     $db = db();
 
     $stmt = $db->prepare("
-        SELECT sp.*, sc.name AS category_name, sc.slug AS category_slug,
-               u.full_name, u.email, u.phone, u.profile_photo,
+        SELECT sp.*, sc.name AS category_name, sc.slug AS category_slug, sc.icon AS category_icon,
+               u.full_name, u.phone, u.profile_photo,
+               u.location AS user_location, u.city AS user_city, u.area AS user_area,
+               u.pincode AS user_pincode, u.state AS user_state,
                u.created_at AS member_since
         FROM service_providers sp
         JOIN users u ON u.id = sp.user_id
@@ -34,6 +37,10 @@ try {
     $p = $stmt->fetch();
 
     if (!$p) {
+        sendNotFound('Provider not found');
+    }
+
+    if ((int) $p['is_suspended'] === 1) {
         sendNotFound('Provider not found');
     }
 
@@ -50,12 +57,22 @@ try {
     $revStmt->execute([':pid' => $providerId]);
     $reviews = $revStmt->fetchAll();
 
+    $addressParts = array_filter([
+        $p['user_location'] ?: null,
+        $p['user_area'] ?: null,
+        $p['user_city'] ?: null,
+        $p['user_state'] ?: null,
+    ]);
+
+    $food = foodProviderBundle($db, $providerId, $p['category_slug']);
+
     sendSuccess([
         'id'                       => (int) $p['id'],
         'name'                     => $p['full_name'],
         'business_name'            => $p['business_name'],
         'description'              => $p['description'],
-        'category'                 => ['id' => (int) $p['category_id'], 'name' => $p['category_name'], 'slug' => $p['category_slug']],
+        'category'                 => ['id' => (int) $p['category_id'], 'name' => $p['category_name'], 'slug' => $p['category_slug'], 'icon' => $p['category_icon']],
+        'food'                     => $food,
         'experience_years'         => (int) $p['experience_years'],
         'skills'                   => $p['skills'] ? json_decode($p['skills'], true) : [],
         'service_area'             => $p['service_area'],
@@ -66,9 +83,13 @@ try {
         'rating'                   => (float) $p['rating'],
         'total_reviews'            => (int) $p['total_reviews'],
         'total_completed'          => (int) $p['total_services_completed'],
-        'total_earnings'           => (float) $p['total_earnings'],
-        'email'                    => $p['email'],
+        'working_hours'            => $p['working_hours'] ? json_decode($p['working_hours'], true) : [],
+        'service_radius_km'        => (float) ($p['service_radius_km'] ?? 10),
+        'latitude'                 => $p['latitude'] ? (float) $p['latitude'] : null,
+        'longitude'                => $p['longitude'] ? (float) $p['longitude'] : null,
         'phone'                    => $p['phone'],
+        'address'                  => implode(', ', $addressParts),
+        'city'                     => $p['user_city'],
         'profile_photo'            => $p['profile_photo'],
         'member_since'             => $p['member_since'],
         'reviews'                  => array_map(function ($r) {

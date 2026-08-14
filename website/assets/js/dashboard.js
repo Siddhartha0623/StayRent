@@ -30,12 +30,9 @@
   }
 
   /* ─── Auth guard ─── */
-  var token = localStorage.getItem("stayrent_token");
-  var user = null;
-  try {
-    var storedUser = localStorage.getItem("stayrent_user");
-    if (storedUser) user = JSON.parse(storedUser);
-  } catch (e) { /* ignore */ }
+  var auth = (window.StayRentRoute && StayRentRoute.getAuth()) || { token: null, user: null };
+  var token = auth.token;
+  var user = auth.user;
 
   var alertEl = q("#dashAlert");
 
@@ -51,9 +48,14 @@
     alertEl.innerHTML = "";
   }
 
-  if (!token || !user || user.role !== "owner") {
-    window.location.href = "/?login=1";
-    return;
+  /* Guard: any signed-in user may view this dashboard. Owner data loads
+   * only for owners; other roles see a friendly notice instead. */
+  if (!window.StayRentRoute || !StayRentRoute.guard(null)) return;
+
+  /* Owner-only actions (List Property) — hide for other roles. */
+  if (user && user.role !== "owner") {
+    var createBtns = qa("[data-open-create]");
+    for (var ci = 0; ci < createBtns.length; ci++) createBtns[ci].style.display = "none";
   }
 
   /* ─── Fill user info ─── */
@@ -150,10 +152,13 @@
           renderStats(data);
           renderSubscription(data.subscription);
           renderBookings(data.recent_bookings);
-        } else if (res.status === 401 || res.status === 403) {
+        } else if (res.status === 401) {
           localStorage.removeItem("stayrent_token");
           localStorage.removeItem("stayrent_user");
           window.location.href = "/?login=1";
+        } else if (res.status === 403) {
+          showAlert("Owner data is only available to verified owner accounts.", "error");
+          if (content) content.style.display = "none";
         } else {
           showAlert(res.body.message || "Failed to load dashboard.", "error");
           if (content) content.style.display = "none";

@@ -885,6 +885,7 @@ select.form-input { cursor: pointer; appearance: auto; }
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 .tone-student { background: linear-gradient(135deg, #6366f1, #8b5cf6); }
+.tone-citizen { background: linear-gradient(135deg, #22c55e, #14b8a6); }
 .tone-owner   { background: linear-gradient(135deg, #f59e0b, #f97316); }
 .tone-provider { background: linear-gradient(135deg, #14b8a6, #06b6d4); }
 .tone-admin   { background: linear-gradient(135deg, #f43f5e, #e11d48); }

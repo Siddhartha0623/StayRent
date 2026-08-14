@@ -6,6 +6,51 @@
 
 $uri = urldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
 
+/**
+ * Send a redirect response (legacy URL forwarders use 301).
+ */
+function sr_redirect(string $url, int $code = 301): void
+{
+    http_response_code($code);
+    header('Location: ' . $url);
+    exit;
+}
+
+// ─── Canonical role dashboard routes (single source of truth) ───
+if ($uri === '/student/dashboard') {
+    $_SERVER['SCRIPT_NAME'] = '/student/dashboard.php';
+    chdir(__DIR__ . '/website');
+    return require __DIR__ . '/website/student/dashboard.php';
+}
+if ($uri === '/owner/dashboard') {
+    $_SERVER['SCRIPT_NAME'] = '/dashboard.php';
+    chdir(__DIR__ . '/website');
+    return require __DIR__ . '/website/dashboard.php';
+}
+if ($uri === '/service/dashboard') {
+    $_SERVER['SCRIPT_NAME'] = '/services/dashboard.php';
+    chdir(__DIR__ . '/services');
+    return require __DIR__ . '/services/dashboard.php';
+}
+if ($uri === '/admin/dashboard') {
+    $_SERVER['SCRIPT_NAME'] = '/admin/index.php';
+    return require __DIR__ . '/admin/index.php';
+}
+
+// ─── Legacy URL redirects (old bookmarks/links keep working) ───
+if ($uri === '/dashboard.php') {
+    sr_redirect('/owner/dashboard');
+}
+if ($uri === '/services/dashboard.php') {
+    sr_redirect('/service/dashboard');
+}
+if ($uri === '/services' || $uri === '/services/') {
+    sr_redirect('/service/dashboard');
+}
+if ($uri === '/admin' || $uri === '/admin/') {
+    sr_redirect('/admin/dashboard');
+}
+
 // Path-style property image routes:
 //   /api/properties/{id}/images           -> api/properties/images.php?id={id}
 //   /api/properties/{id}/images/{imageId} -> api/properties/images.php?id={id}&imageId={imageId}
@@ -51,6 +96,19 @@ if (preg_match('#^/api(/.*)$#', $uri, $matches)) {
 // Admin routes — serve from admin/ folder
 if (preg_match('#^/admin(/.*)$#', $uri, $matches)) {
     $sub = $matches[1];
+    // Extension-less rewrites that the old /admin/.htaccess handled:
+    //   /admin/pages/{page}  -> pages/{page}.php
+    //   /admin/api/{file}    -> api/{file}.php
+    //   /admin/auth/{file}   -> auth/{file}.php
+    if (preg_match('#^/pages/([a-z_]+)$#', $sub, $pm)) {
+        $sub = '/pages/' . $pm[1] . '.php';
+    } elseif (preg_match('#^/api/([a-z_]+)$#', $sub, $am)) {
+        $sub = '/api/' . $am[1] . '.php';
+    } elseif ($sub === '/auth/check') {
+        $sub = '/auth/check_auth.php';
+    } elseif (preg_match('#^/auth/([a-z_]+)$#', $sub, $tm)) {
+        $sub = '/auth/' . $tm[1] . '.php';
+    }
     $file = __DIR__ . '/admin' . $sub;
     if ($sub === '' || $sub === '/') {
         $file = __DIR__ . '/admin/index.php';
@@ -58,7 +116,12 @@ if (preg_match('#^/admin(/.*)$#', $uri, $matches)) {
     if (is_file($file)) {
         $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
         if ($ext === 'php') {
-            return false;
+            // Run the page directly (the built-in server's static fallback
+            // would only handle the *original* URI, which breaks rewrites).
+            $_SERVER['SCRIPT_NAME'] = $sub;
+            chdir(__DIR__ . '/admin');
+            require $file;
+            return;
         }
         $mimeTypes = [
             'css'  => 'text/css',
@@ -123,6 +186,29 @@ if (preg_match('#^/services(/.*)$#', $uri, $matches)) {
 // Website routes — serve from website/ folder
 $websiteFile = __DIR__ . '/website' . $uri;
 if ($uri === '/' || $uri === '') {
+    // Role-aware root: portal sessions (provider/admin) are redirected to
+    // their dashboard server-side; web customers (student/citizen/owner) are
+    // handled client-side by route.js landingGuard via their JWT in localStorage.
+    // Guests always get the public landing. Only KNOWN portal roles redirect —
+    // a missing/invalid session role is never assumed to be a provider.
+    if (isset($_COOKIE[session_name()])) {
+        require_once __DIR__ . '/api/helpers/env.php';
+        ini_set('session.cookie_httponly', 1);
+        ini_set('session.cookie_samesite', 'Lax');
+        if (env('APP_ENV', 'development') === 'production') {
+            ini_set('session.cookie_secure', 1);
+        }
+        ini_set('session.use_strict_mode', 1);
+        session_start();
+        $srSvcRole = $_SESSION['svc_user']['role'] ?? '';
+        $srAdmin   = $_SESSION['admin_id'] ?? null;
+        if (($srSvcRole === 'service_provider' || $srSvcRole === 'service') && isset($_SESSION['svc_user'])) {
+            sr_redirect('/service/dashboard');
+        }
+        if ($srAdmin !== null && ($_SESSION['admin_role'] ?? '') === 'admin') {
+            sr_redirect('/admin/dashboard');
+        }
+    }
     $websiteFile = __DIR__ . '/website/index.php';
 }
 

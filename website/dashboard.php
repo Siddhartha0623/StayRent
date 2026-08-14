@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Owner Dashboard — StayRent</title>
   <meta name="description" content="Manage your StayRent property listings, bookings and revenue in one place.">
+  <meta name="robots" content="noindex, nofollow">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -27,14 +28,14 @@
 
 <nav class="navbar" id="navbar">
   <div class="nav-inner">
-    <a href="/" class="nav-brand">
+    <a href="/owner/dashboard" class="nav-brand">
       <span class="nav-icon"><i class="fas fa-house-chimney"></i></span>
       <span>Stay<span class="brand-accent">Rent</span></span>
     </a>
     <ul class="nav-links">
-      <li><a href="/">Home</a></li>
-      <li><a href="/#properties">Properties</a></li>
-      <li><a href="/#how-it-works">How It Works</a></li>
+      <li><a href="/owner/dashboard">Home</a></li>
+      <li><a href="#" data-modal="search">Search Properties</a></li>
+      <li><a href="/services.php">Services</a></li>
     </ul>
     <div class="nav-actions">
       <span class="user-chip"><span class="chip-avatar" id="userChipAvatar"></span><span id="userChipName"></span></span>
@@ -44,9 +45,9 @@
   </div>
   <button class="nav-toggle" id="navToggle" aria-label="Toggle menu"><i class="fas fa-bars"></i></button>
   <div class="nav-menu-mobile" id="navMenuMobile">
-    <a href="/">Home</a>
-    <a href="/#properties">Properties</a>
-    <a href="/#how-it-works">How It Works</a>
+    <a href="/owner/dashboard">Home</a>
+    <a href="#" data-modal="search">Search Properties</a>
+    <a href="/services.php">Services</a>
     <div class="nav-actions-mobile">
       <a href="#" class="btn-glass btn-sm" data-open-create>List Property</a>
       <a href="#" class="btn-primary btn-sm" data-logout>Logout</a>
@@ -63,7 +64,7 @@
       </div>
       <div class="dash-actions">
         <a href="#" class="btn-primary" data-open-create><i class="fas fa-plus"></i> List New Property</a>
-        <a href="/" class="btn-glass">Back to Site</a>
+        <a href="#" class="btn-glass" data-modal="search"><i class="fas fa-search"></i> Search Properties</a>
       </div>
     </div>
 
@@ -148,6 +149,8 @@
     </div>
   </div>
 </main>
+
+<div class="modal-overlay" id="modalSearch"></div>
 
 <div class="modal-overlay" id="modalCreateProperty">
   <div class="modal-box modal-box-wide">
@@ -280,6 +283,7 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <script src="/assets/js/avatar.js?v=1"></script>
+<script src="/assets/js/route.js?v=1"></script>
 <script src="/assets/js/premium.js?v=3"></script>
 <script src="/assets/js/page.js?v=1"></script>
 <script src="/assets/js/profile-card.js?v=1"></script>

@@ -68,6 +68,7 @@
     <ul class="nav-links">
       <li><a href="#features">Features</a></li>
       <li><a href="#properties">Properties</a></li>
+      <li><a href="/services.php">Services</a></li>
       <li><a href="#how-it-works">How It Works</a></li>
       <li><a href="#reviews">Reviews</a></li>
     </ul>
@@ -399,6 +400,7 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <script src="/assets/js/avatar.js?v=1"></script>
+<script src="/assets/js/route.js?v=1"></script>
 <script src="/assets/js/premium.js"></script>
 <script src="/assets/js/profile-card.js?v=1"></script>
 <script src="/assets/js/bg-animation.js"></script>

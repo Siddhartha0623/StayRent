@@ -21,7 +21,7 @@ ini_set('session.use_strict_mode', 1);
 session_start();
 
 if (isset($_SESSION['admin_id']) && $_SESSION['admin_role'] === 'admin') {
-    header('Location: /admin/');
+    header('Location: /admin/dashboard');
     exit;
 }
 
@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $logStmt = $pdo->prepare("INSERT INTO admin_logs (admin_id, action, target_type, target_id, details, ip_address, created_at) VALUES (:admin_id, 'login', 'auth', 0, :details, :ip, NOW())");
                         $logStmt->execute([':admin_id' => $admin['id'], ':details' => json_encode(['message' => 'Admin logged in']), ':ip' => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1']);
 
-                        header('Location: /admin/');
+                        header('Location: /admin/dashboard');
                         exit;
                     }
                 } else {

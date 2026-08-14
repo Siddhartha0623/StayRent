@@ -29,7 +29,7 @@ $total = $countStmt->fetchColumn();
 $totalPages = max(1, ceil($total / $perPage));
 
 $stmt = $pdo->prepare("
-    SELECT sp.id, sp.user_id, sp.business_name, sc.name AS category_name, sp.service_area, sp.rating, sp.total_services_completed, sp.is_verified, sp.is_available,
+    SELECT sp.id, sp.user_id, sp.business_name, sc.name AS category_name, sp.service_area, sp.rating, sp.total_services_completed, sp.is_verified, sp.is_available, sp.is_suspended,
            u.full_name, u.email, u.phone
     FROM service_providers sp
     JOIN users u ON sp.user_id = u.id
@@ -53,6 +53,7 @@ function provider_cat_icon(string $name): string {
         'carpenter' => '🔨',
         'ac repair' => '❄️',
         'ro repair' => '💧',
+        'house cleaning' => '🧹',
         'cleaning' => '🧹',
         'pest control' => '🦟',
         'painting' => '🎨',
@@ -61,6 +62,8 @@ function provider_cat_icon(string $name): string {
         'water supplier' => '💧',
         'laundry' => '🧺',
         'gas cylinder delivery' => '🛢️',
+        'tv repair' => '📺',
+        'home cook' => '🍳',
     ];
     return $icons[strtolower(trim($name))] ?? '🛠️';
 }
@@ -98,8 +101,8 @@ include __DIR__ . '/../includes/header.php';
                 <col style="width:140px">
                 <col style="width:95px">
                 <col style="width:115px">
-                <col style="width:115px">
-                <col style="width:180px">
+                <col style="width:110px">
+                <col style="width:220px">
             </colgroup>
             <thead>
                 <tr>
@@ -112,12 +115,13 @@ include __DIR__ . '/../includes/header.php';
                     <th class="col-center">Completed</th>
                     <th class="col-center">Verified</th>
                     <th class="col-center">Available</th>
+                    <th class="col-center">Suspended</th>
                     <th class="col-center">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($providers)): ?>
-                    <tr><td colspan="10" class="text-center text-muted py-4">No service providers found</td></tr>
+                    <tr><td colspan="11" class="text-center text-muted py-4">No service providers found</td></tr>
                 <?php else: foreach ($providers as $sp): $rating = (float)($sp['rating'] ?? 0); $stars = (int)round($rating); ?>
                     <tr>
                         <td class="col-center">#<?= $sp['id'] ?></td>
@@ -134,12 +138,14 @@ include __DIR__ . '/../includes/header.php';
                         <td class="col-center"><?= $sp['total_services_completed'] ?? 0 ?></td>
                         <td class="col-center"><span class="badge-status badge-<?= $sp['is_verified'] ? 'verified' : 'unverified' ?>"><?= $sp['is_verified'] ? '✔ Verified' : '✖ Not Verified' ?></span></td>
                         <td class="col-center"><span class="badge-status badge-<?= $sp['is_available'] ? 'active' : 'inactive' ?>"><?= $sp['is_available'] ? '🟢 Available' : '⚫ Offline' ?></span></td>
+                        <td class="col-center"><span class="badge-status badge-<?= $sp['is_suspended'] ? 'suspended' : 'active' ?>"><?= $sp['is_suspended'] ? '⛔ Suspended' : '✔ Active' ?></span></td>
                         <td class="col-center actions-cell">
                             <button class="btn btn-sm btn-outline-info btn-action" onclick="viewProvider(<?= $sp['id'] ?>)" title="View"><i class="fas fa-eye"></i></button>
                             <?php if (!$sp['is_verified']): ?>
                                 <button class="btn btn-sm btn-outline-success btn-action" onclick="verifyProvider(<?= $sp['id'] ?>)" title="Verify"><i class="fas fa-check"></i></button>
                             <?php endif; ?>
                             <button class="btn btn-sm btn-outline-<?= $sp['is_available'] ? 'warning' : 'success' ?> btn-action" onclick="toggleProviderStatus(<?= $sp['id'] ?>, '<?= $sp['is_available'] ? 'inactive' : 'active' ?>')" title="<?= $sp['is_available'] ? 'Deactivate' : 'Activate' ?>"><i class="fas fa-<?= $sp['is_available'] ? 'ban' : 'check' ?>"></i></button>
+                            <button class="btn btn-sm btn-outline-<?= $sp['is_suspended'] ? 'success' : 'danger' ?> btn-action" onclick="suspendProvider(<?= $sp['id'] ?>, <?= $sp['is_suspended'] ? 'false' : 'true' ?>)" title="<?= $sp['is_suspended'] ? 'Reactivate' : 'Suspend' ?>"><i class="fas fa-<?= $sp['is_suspended'] ? 'play-circle' : 'user-slash' ?>"></i></button>
                         </td>
                     </tr>
                 <?php endforeach; endif; ?>
@@ -192,6 +198,7 @@ function viewProvider(id) {
                         <div class="detail-item"><span class="detail-label">Services Completed</span><span class="detail-value">${sp.total_services_completed || 0}</span></div>
                         <div class="detail-item"><span class="detail-label">Verified</span><span class="detail-value">${sp.is_verified ? 'Yes' : 'No'}</span></div>
                         <div class="detail-item"><span class="detail-label">Available</span><span class="detail-value">${sp.is_available ? 'Yes' : 'No'}</span></div>
+                        <div class="detail-item"><span class="detail-label">Suspended</span><span class="detail-value">${sp.is_suspended ? 'Yes' : 'No'}</span></div>
                     </div>`;
             } else {
                 document.getElementById('providerModalBody').innerHTML = '<div class="alert alert-danger">Failed to load provider details</div>';
@@ -217,6 +224,17 @@ function toggleProviderStatus(id, status) {
         fd.append('action', 'update_provider_status');
         fd.append('provider_id', id);
         fd.append('status', status);
+        fetch('/admin/api/actions.php', { method: 'POST', body: fd })
+            .then(r => r.json())
+            .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
+    });
+}
+
+function suspendProvider(id, suspending) {
+    confirmAction((suspending ? 'Suspend this provider? They will be hidden from the marketplace and logged out.' : 'Reactivate this provider?'), () => {
+        const fd = csrfAppend(new FormData());
+        fd.append('action', suspending ? 'suspend_service_provider' : 'unsuspend_service_provider');
+        fd.append('provider_id', id);
         fetch('/admin/api/actions.php', { method: 'POST', body: fd })
             .then(r => r.json())
             .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });

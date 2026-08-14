@@ -169,7 +169,7 @@ class Auth
             $db = db();
             $stmt = $db->prepare("
                 SELECT id, uuid, full_name, email, phone, role, profile_photo,
-                       location, city, state, latitude, longitude,
+                       location, city, area, pincode, state, latitude, longitude,
                        is_verified, is_active, last_login_at, created_at
                 FROM users
                 WHERE id = :id

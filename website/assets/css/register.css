@@ -402,32 +402,6 @@ ul { list-style: none; }
 .photo-actions button:hover { color: #f87171; border-color: rgba(248,113,113,0.4); }
 .photo-hint { font-size: 0.72rem; color: var(--reg-faint); }
 
-/* ─── College autocomplete ─── */
-.college-wrap { position: relative; }
-.college-suggest {
-  position: absolute; top: calc(100% + 8px); left: 0; right: 0;
-  background: var(--reg-dropdown-bg);
-  border: 1px solid var(--reg-dropdown-border);
-  border-radius: 14px;
-  box-shadow: 0 24px 50px rgba(0,0,0,0.45);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  padding: 6px;
-  max-height: 240px; overflow-y: auto;
-  opacity: 0; pointer-events: none;
-  transform: translateY(-6px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  z-index: 30;
-}
-.college-suggest.open { opacity: 1; pointer-events: auto; transform: translateY(0); }
-.college-suggest .cg-item {
-  padding: 10px 12px; border-radius: 10px;
-  font-size: 0.86rem; color: #e2e8f0; cursor: pointer;
-  transition: background 0.15s ease;
-}
-.college-suggest .cg-item:hover, .college-suggest .cg-item.hover { background: var(--reg-accent); color: #fff; }
-.college-suggest .cg-empty { padding: 12px; font-size: 0.84rem; color: var(--reg-faint); text-align: center; }
-
 /* ─── Role fields ─── */
 .role-fields { display: none; animation: regIn 0.22s ease both; }
 .role-fields.show { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -540,5 +514,5 @@ ul { list-style: none; }
 }
 
 /* Scrollbar */
-.cdd-menu::-webkit-scrollbar, .college-suggest::-webkit-scrollbar { width: 6px; }
-.cdd-menu::-webkit-scrollbar-thumb, .college-suggest::-webkit-scrollbar-thumb { background: #2A3550; border-radius: 3px; }
+.cdd-menu::-webkit-scrollbar { width: 6px; }
+.cdd-menu::-webkit-scrollbar-thumb { background: #2A3550; border-radius: 3px; }

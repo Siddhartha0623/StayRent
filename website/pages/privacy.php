@@ -28,8 +28,10 @@
       <span>Stay<span class="brand-accent">Rent</span></span>
     </a>
     <ul class="nav-links">
-      <li><a href="/">Home</a></li>
+      <li><a href="/" data-home>Home</a></li>
+      <li><a href="/" data-rentals>Rentals</a></li>
       <li><a href="/#features">Features</a></li>
+      <li><a href="/services.php">Services</a></li>
       <li><a href="about.php">About</a></li>
       <li><a href="contact.php">Contact</a></li>
     </ul>
@@ -40,7 +42,8 @@
     <button class="nav-toggle" id="navToggle" aria-label="Toggle menu"><i class="fas fa-bars"></i></button>
   </div>
   <div class="nav-menu-mobile" id="navMenuMobile">
-    <a href="/">Home</a>
+    <a href="/" data-home>Home</a>
+    <a href="/" data-rentals>Rentals</a>
     <a href="/#features">Features</a>
     <a href="about.php">About</a>
     <a href="contact.php">Contact</a>
@@ -50,6 +53,22 @@
     </div>
   </div>
 </nav>
+
+<script>
+  (function () {
+    var home = window.StayRentRoute ? StayRentRoute.homeHref() : "/";
+    var rentals = window.StayRentRoute ? StayRentRoute.rentalsHref() : "/";
+    var brand = document.querySelector(".nav-brand");
+    var links = document.querySelectorAll("[data-home]");
+    var rentalsLinks = document.querySelectorAll("[data-rentals]");
+    if (brand) brand.setAttribute("href", home);
+    for (var i = 0; i < links.length; i++) links[i].setAttribute("href", home);
+    for (var j = 0; j < rentalsLinks.length; j++) {
+      if (rentals === null) { rentalsLinks[j].style.display = "none"; }
+      else { rentalsLinks[j].setAttribute("href", rentals); }
+    }
+  })();
+</script>
 
 <!-- PAGE HEADER -->
 <div class="page-header">
@@ -271,7 +290,8 @@
 
 <div class="toast-container" id="toastContainer"></div>
 
-<script src="/assets/js/premium.js"></script>
-<script src="/assets/js/page.js"></script>
+  <script src="/assets/js/route.js?v=1"></script>
+  <script src="/assets/js/premium.js"></script>
+  <script src="/assets/js/page.js"></script>
 </body>
 </html>

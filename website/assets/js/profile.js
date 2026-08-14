@@ -26,10 +26,7 @@
   var token = localStorage.getItem("stayrent_token");
   var authUser = null;
   try { authUser = JSON.parse(localStorage.getItem("stayrent_user") || "null"); } catch (e) { /* ignore */ }
-  if (!token || !authUser) {
-    window.location.href = "/?login=1";
-    return;
-  }
+  if (!window.StayRentRoute || !StayRentRoute.guard(null)) return;
 
   var profile = null;
   var cropper = null;
@@ -63,6 +60,28 @@
   var cancelCropBtn = q("#cancelCropBtn");
   var browseBtn = q("#browseBtn");
   var cameraBtn = q("#cameraBtn");
+
+  /* College autocomplete (shared module in college-autocomplete.js) */
+  var collegeCtrl = null;
+  var pfCollegeInput = q("#pfCollege");
+  var pfCollegeWrap = q("#pfCollegeWrap");
+  if (pfCollegeInput && pfCollegeWrap && window.StayRentCollege) {
+    collegeCtrl = StayRentCollege.init({
+      input: pfCollegeInput,
+      wrap: pfCollegeWrap,
+      suggest: q("#pfCollegeSuggest"),
+      mapsLink: q("#pfCollegeMapLink"),
+      hidden: {
+        placeId: q("#pfCollegePlaceId"),
+        lat: q("#pfCollegeLat"),
+        lng: q("#pfCollegeLng"),
+        address: q("#pfCollegeAddress"),
+        city: q("#pfCollegeCity"),
+        state: q("#pfCollegeState"),
+        country: q("#pfCollegeCountry"),
+      },
+    });
+  }
 
   function refreshAvatar() {
     if (avatarEl && window.renderAvatar) renderAvatar(authUser, avatarEl, 96);
@@ -103,6 +122,17 @@
         pfCity.value = u.city || "";
         pfState.value = u.state || "";
         pfCollege.value = profile.college_name || "";
+        if (collegeCtrl) {
+          var setH = function (id, val) { var el = q(id); if (el) el.value = val == null ? "" : val; };
+          setH("#pfCollegePlaceId", profile.college_place_id);
+          setH("#pfCollegeLat", profile.college_latitude);
+          setH("#pfCollegeLng", profile.college_longitude);
+          setH("#pfCollegeAddress", profile.college_address);
+          setH("#pfCollegeCity", profile.college_city);
+          setH("#pfCollegeState", profile.college_state);
+          setH("#pfCollegeCountry", profile.college_country);
+          collegeCtrl.refresh();
+        }
         pfBusiness.value = extra.business_name || "";
 
         if (pfAadhaarNote) {
@@ -124,7 +154,7 @@
 
   function applyRoleVisibility(role) {
     qa(".pf-role").forEach(function (el) { el.classList.remove("pf-show"); });
-    if (role === "student") { var s = q(".pf-student"); if (s) s.classList.add("pf-show"); }
+    if (role === "student" || role === "citizen") { var s = q(".pf-student"); if (s) s.classList.add("pf-show"); }
     else if (role === "owner") { var o = q(".pf-owner"); if (o) o.classList.add("pf-show"); }
     else if (role === "service_provider") { var p = q(".pf-provider"); if (p) p.classList.add("pf-show"); }
   }
@@ -141,7 +171,31 @@
       if (pfGender.value) body.gender = pfGender.value;
       if (pfCity.value.trim()) body.city = pfCity.value.trim();
       if (pfState.value.trim()) body.state = pfState.value.trim();
-      if (authUser.role === "student" && pfCollege.value.trim()) body.college_name = pfCollege.value.trim();
+      if (authUser.role === "student" || authUser.role === "citizen") {
+        body.college_name = pfCollegeInput.value.trim() || null;
+        if (pfCollegeInput.value.trim()) {
+          if (collegeCtrl) {
+            var sel = collegeCtrl.selection();
+            if (sel && sel.placeId) {
+              body.college_place_id = sel.placeId;
+              if (sel.latitude != null) body.college_latitude = sel.latitude;
+              if (sel.longitude != null) body.college_longitude = sel.longitude;
+              if (sel.address) body.college_address = sel.address;
+              if (sel.city) body.college_city = sel.city;
+              if (sel.state) body.college_state = sel.state;
+              if (sel.country) body.college_country = sel.country;
+            }
+          }
+        } else {
+          body.college_place_id = null;
+          body.college_latitude = null;
+          body.college_longitude = null;
+          body.college_address = null;
+          body.college_city = null;
+          body.college_state = null;
+          body.college_country = null;
+        }
+      }
       if (authUser.role === "service_provider" && pfBusiness.value.trim()) body.business_name = pfBusiness.value.trim();
 
       saveBtn.disabled = true;

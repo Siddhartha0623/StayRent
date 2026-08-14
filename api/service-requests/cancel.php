@@ -6,7 +6,7 @@
  *
  * Body: { "id": 1, "reason": "No longer needed" }
  *
- * Auth: student (own request)
+ * Auth: student, citizen or owner (own request)
  * Status: pending|accepted -> cancelled
  */
 
@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendError('Method not allowed', 405);
 }
 
-$user = Auth::requireRole('student');
+$user = Auth::requireRole(['student', 'citizen', 'owner']);
 
 $input = getJsonInput();
 if ($input === null || empty($input['id'])) {
@@ -62,7 +62,7 @@ try {
             $notifStmt->execute([
                 ':uid'     => $provUser['user_id'],
                 ':title'   => 'Service Request Cancelled',
-                ':message' => "Service request '{$req['title']}' has been cancelled by the student.",
+                ':message' => "Service request '{$req['title']}' has been cancelled by the customer.",
                 ':data'    => json_encode(['service_request_id' => (int) $input['id']]),
                 ':now'     => $now,
             ]);

@@ -8,6 +8,7 @@
 
   var ROLE_META = {
     student: { cls: "tone-student", icon: "fa-graduation-cap" },
+    citizen: { cls: "tone-citizen", icon: "fa-user" },
     owner: { cls: "tone-owner", icon: "fa-building" },
     service_provider: { cls: "tone-provider", icon: "fa-tools" },
     admin: { cls: "tone-admin", icon: "fa-user-shield" },

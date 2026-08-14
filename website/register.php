@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . '/../api/helpers/env.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,6 +12,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="/assets/css/premium.css?v=3">
   <link rel="stylesheet" href="/assets/css/register.css?v=1">
+  <link rel="stylesheet" href="/assets/css/college.css?v=1">
+  <script>window.STAYRENT_KEYS = { googleMaps: <?php echo json_encode(env('GOOGLE_MAPS_API_KEY', '')); ?> };</script>
 </head>
 <body>
 
@@ -26,6 +29,7 @@
       <span class="nav-icon"><i class="fas fa-house-chimney"></i></span>
       <span>Stay<span class="brand-accent">Rent</span></span>
     </a>
+    <a href="/services.php" class="btn-glass btn-sm">Services</a>
     <a href="/?login=1" class="btn-glass btn-sm">Sign In</a>
   </header>
 
@@ -128,10 +132,18 @@
 
             <div class="role-fields" id="roleFields">
               <div class="rf rf-student">
-                <div class="field full" id="collegeWrap">
+                <div class="field full college-wrap" id="collegeWrap">
                   <label>College / University Name</label>
                   <input type="text" class="reg-input" id="regCollege" placeholder="Enter your college/university (Optional)" autocomplete="off">
                   <div class="college-suggest" id="collegeSuggest"></div>
+                  <input type="hidden" id="regCollegePlaceId">
+                  <input type="hidden" id="regCollegeLat">
+                  <input type="hidden" id="regCollegeLng">
+                  <input type="hidden" id="regCollegeAddress">
+                  <input type="hidden" id="regCollegeCity">
+                  <input type="hidden" id="regCollegeState">
+                  <input type="hidden" id="regCollegeCountry">
+                  <a class="college-map-link" id="regCollegeMapLink" href="#" target="_blank" rel="noopener" style="display:none;"><i class="fas fa-map-marker-alt"></i> View on Google Maps</a>
                   <span class="field-note">Optional — helps owners match properties near your campus.</span>
                 </div>
               </div>
@@ -238,6 +250,8 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="/assets/js/avatar.js?v=1"></script>
-  <script src="/assets/js/register.js?v=3"></script>
+  <script src="/assets/js/route.js?v=1"></script>
+  <script src="/assets/js/college-autocomplete.js?v=1"></script>
+<script src="/assets/js/register.js?v=3"></script>
 </body>
 </html>

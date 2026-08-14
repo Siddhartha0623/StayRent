@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS users (
     profile_photo   VARCHAR(500) DEFAULT NULL,
     location        VARCHAR(255) DEFAULT NULL,
     city            VARCHAR(100) DEFAULT NULL,
+    area            VARCHAR(100) DEFAULT NULL,
+    pincode         VARCHAR(20) DEFAULT NULL,
     state           VARCHAR(100) DEFAULT NULL,
     latitude        DECIMAL(10,7) DEFAULT NULL,
     longitude       DECIMAL(10,7) DEFAULT NULL,
@@ -364,6 +366,7 @@ CREATE TABLE IF NOT EXISTS service_providers (
     price_unit              VARCHAR(50) DEFAULT 'per visit',
     is_verified             TINYINT(1) NOT NULL DEFAULT 0,
     is_available            TINYINT(1) NOT NULL DEFAULT 1,
+    is_suspended            TINYINT(1) NOT NULL DEFAULT 0,
     police_verification_status ENUM('pending','verified','rejected') NOT NULL DEFAULT 'pending',
     police_verification_doc VARCHAR(500) DEFAULT NULL,
     government_id_type      VARCHAR(50) DEFAULT NULL,
@@ -800,21 +803,17 @@ INSERT INTO amenities (name, icon, category) VALUES
 ('Lockers', 'lock', 'facilities')
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
--- Service Categories (all 10 required types)
+-- Service Categories (premium 8-service catalog)
 INSERT INTO service_categories (name, slug, description, icon, commission_rate) VALUES
+('Water Supplier', 'water-supplier', 'Home drinking water supply', 'fa-tint', 10.00),
 ('Electrician', 'electrician', 'Electrical repairs, wiring, installations', 'bolt', 10.00),
 ('Plumber', 'plumber', 'Pipe repair, leakage fixing, installations', 'plumbing', 10.00),
+('House Cleaning', 'house-cleaning', 'Home cleaning, deep cleaning, sofa cleaning', 'cleaning_services', 10.00),
 ('Carpenter', 'carpenter', 'Furniture repair, woodwork, installations', 'carpenter', 10.00),
 ('AC Repair', 'ac-repair', 'AC installation, servicing, gas refilling', 'ac_unit', 10.00),
-('RO Repair', 'ro-repair', 'RO installation, servicing, filter replacement', 'water_drop', 10.00),
-('Cleaning', 'cleaning', 'Home cleaning, deep cleaning, sofa cleaning', 'cleaning_services', 10.00),
-('Pest Control', 'pest-control', 'Termite, cockroach, mosquito treatment', 'bug_report', 10.00),
-('Painting', 'painting', 'Interior, exterior, wall painting', 'format_paint', 10.00),
-('Moving Service', 'moving', 'Packers and movers, relocation services', 'local_shipping', 10.00),
-('Internet Installation', 'internet', 'Broadband, WiFi setup, network repair', 'wifi', 10.00),
-('Water Supplier', 'water-supplier', 'Home drinking water supply', 'fa-tint', 10.00),
-('Laundry', 'laundry', 'Washing and ironing services', 'fa-shirt', 10.00),
-('Gas Cylinder Delivery', 'gas-cylinder', 'LPG cylinder home delivery', 'fa-fire', 10.00)
+('TV Repair', 'tv-repair', 'TV, display, set-top box and audio repairs', 'live_tv', 10.00),
+('Home Cook', 'home-cook', 'Daily tiffin, home-cooked meals and meal plans', 'restaurant', 10.00),
+('Home Kitchen', 'home-kitchen', 'Home kitchens cooking fresh, daily meals and meal plans', 'fa-kitchen-set', 10.00)
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
 -- Subscription Plans
@@ -896,3 +895,122 @@ CREATE TABLE IF NOT EXISTS phone_verifications (
     INDEX idx_pv_phone (phone),
     INDEX idx_pv_expires (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 38. FOOD SERVICE MODULE
+-- ============================================================
+
+-- 38.1 PROVIDER_FOOD_SETTINGS (food config per provider)
+CREATE TABLE IF NOT EXISTS provider_food_settings (
+    id                  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    provider_id         INT UNSIGNED NOT NULL,
+    food_type           ENUM('home_cook','home_kitchen','restaurant','hotel','mess') NOT NULL DEFAULT 'home_cook',
+    meal_preference     ENUM('veg','non_veg','both') NOT NULL DEFAULT 'both',
+    package_types       SET('weekly','monthly') NOT NULL DEFAULT 'weekly,monthly',
+    delivery_radius_km  DECIMAL(5,1) NOT NULL DEFAULT 10.0,
+    cover_photo         VARCHAR(500) DEFAULT NULL,
+    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uk_pfs_provider (provider_id),
+    INDEX idx_pfs_type (food_type),
+    INDEX idx_pfs_pref (meal_preference),
+    CONSTRAINT fk_pfs_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 38.2 MEAL_PLANS (multiple meal plans per provider)
+CREATE TABLE IF NOT EXISTS meal_plans (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    provider_id     INT UNSIGNED NOT NULL,
+    plan_name       VARCHAR(100) NOT NULL,
+    description     TEXT DEFAULT NULL,
+    price           DECIMAL(10,2) NOT NULL DEFAULT 0,
+    duration        ENUM('weekly','monthly') NOT NULL DEFAULT 'monthly',
+    included_meals  SET('breakfast','lunch','dinner','four_meals') DEFAULT NULL,
+    delivery_time   TIME DEFAULT NULL,
+    available_days  SET('mon','tue','wed','thu','fri','sat','sun') DEFAULT NULL,
+    is_active       TINYINT(1) NOT NULL DEFAULT 1,
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    INDEX idx_mp_provider (provider_id),
+    INDEX idx_mp_duration (duration),
+    CONSTRAINT fk_mp_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 38.3 WEEKLY_MENU (Mon-Sun x Breakfast/Lunch/Dinner/Four Meals)
+CREATE TABLE IF NOT EXISTS weekly_menu (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    provider_id INT UNSIGNED NOT NULL,
+    day         ENUM('mon','tue','wed','thu','fri','sat','sun') NOT NULL,
+    meal        ENUM('breakfast','lunch','dinner','four_meals') NOT NULL,
+    item_name   VARCHAR(200) NOT NULL,
+    description VARCHAR(500) DEFAULT NULL,
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uk_wm_cell (provider_id, day, meal),
+    INDEX idx_wm_provider (provider_id),
+    CONSTRAINT fk_wm_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 38.4 FOOD_MEDIA (menu PDFs, menu images, food photos)
+CREATE TABLE IF NOT EXISTS food_media (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    provider_id INT UNSIGNED NOT NULL,
+    media_type  ENUM('menu_pdf','menu_image','food_photo') NOT NULL,
+    file_path   VARCHAR(500) NOT NULL,
+    caption     VARCHAR(200) DEFAULT NULL,
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    INDEX idx_fm_provider (provider_id),
+    INDEX idx_fm_type (media_type),
+    CONSTRAINT fk_fm_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 38.5 FOOD_SUBSCRIPTIONS (customer subscribes to a meal plan)
+CREATE TABLE IF NOT EXISTS food_subscriptions (
+    id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    student_id   INT UNSIGNED NOT NULL,
+    provider_id  INT UNSIGNED NOT NULL,
+    plan_id      INT UNSIGNED NOT NULL,
+    status       ENUM('active','paused','cancelled','expired') NOT NULL DEFAULT 'active',
+    start_date   DATE NOT NULL,
+    end_date     DATE NOT NULL,
+    total_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+    address      TEXT DEFAULT NULL,
+    created_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    INDEX idx_fsub_student (student_id),
+    INDEX idx_fsub_provider (provider_id),
+    INDEX idx_fsub_status (status),
+    CONSTRAINT fk_fsub_student  FOREIGN KEY (student_id)  REFERENCES users(id)             ON DELETE CASCADE,
+    CONSTRAINT fk_fsub_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE,
+    CONSTRAINT fk_fsub_plan     FOREIGN KEY (plan_id)     REFERENCES meal_plans(id)        ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- 38.6 FOOD_ORDERS (customer one-time direct meal orders)
+CREATE TABLE IF NOT EXISTS food_orders (
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    student_id     INT UNSIGNED NOT NULL,
+    provider_id    INT UNSIGNED NOT NULL,
+    plan_id        INT UNSIGNED DEFAULT NULL,
+    meal           ENUM('breakfast','lunch','dinner','four_meals') NOT NULL,
+    item_name      VARCHAR(200) DEFAULT NULL,
+    quantity       TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    scheduled_date DATE NOT NULL,
+    scheduled_time TIME DEFAULT NULL,
+    amount         DECIMAL(10,2) NOT NULL DEFAULT 0,
+    status         ENUM('pending','accepted','completed','cancelled') NOT NULL DEFAULT 'pending',
+    address        TEXT DEFAULT NULL,
+    created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    INDEX idx_ford_student (student_id),
+    INDEX idx_ford_provider (provider_id),
+    INDEX idx_ford_status (status),
+    CONSTRAINT fk_ford_student  FOREIGN KEY (student_id)  REFERENCES users(id)             ON DELETE CASCADE,
+    CONSTRAINT fk_ford_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE,
+    CONSTRAINT fk_ford_plan     FOREIGN KEY (plan_id)     REFERENCES meal_plans(id)        ON DELETE SET NULL
+) ENGINE=InnoDB;

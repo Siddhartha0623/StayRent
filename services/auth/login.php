@@ -6,7 +6,7 @@ require_once __DIR__ . '/../includes/init.php';
 
 // Already logged in as a provider? Go to dashboard.
 if (svc_user() && svc_provider()) {
-    header('Location: /services/dashboard.php');
+    header('Location: /service/dashboard');
     exit;
 }
 

@@ -1,0 +1,71 @@
+/* ─── StayRent College Autocomplete (shared: register + profile) ─── */
+
+.college-wrap { position: relative; }
+
+.college-suggest {
+  position: absolute; top: calc(100% + 8px); left: 0; right: 0;
+  background: #151B2E;
+  border: 1px solid #2A3550;
+  border-radius: 14px;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 6px;
+  max-height: 240px; overflow-y: auto;
+  opacity: 0; pointer-events: none;
+  transform: translateY(-6px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 30;
+}
+.college-suggest.open { opacity: 1; pointer-events: auto; transform: translateY(0); }
+
+.college-suggest .cg-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.college-suggest .cg-item:hover, .college-suggest .cg-item.hover { background: #4F46E5; }
+.college-suggest .cg-item .cg-ic {
+  flex: none; width: 30px; height: 30px; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(79, 70, 229, 0.16); color: #a5b4fc; font-size: 0.8rem;
+}
+.college-suggest .cg-item:hover .cg-ic, .college-suggest .cg-item.hover .cg-ic {
+  background: rgba(255, 255, 255, 0.18); color: #fff;
+}
+.college-suggest .cg-item .cg-txt {
+  display: flex; flex-direction: column; min-width: 0;
+  font-size: 0.86rem; color: #e2e8f0; line-height: 1.35;
+}
+.college-suggest .cg-item .cg-txt b { color: #fff; font-weight: 700; }
+.college-suggest .cg-item .cg-sub {
+  font-size: 0.74rem; color: #94a3b8; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.college-suggest .cg-item:hover .cg-sub, .college-suggest .cg-item.hover .cg-sub { color: #cbd5e1; }
+
+.college-suggest .cg-empty {
+  padding: 12px; font-size: 0.84rem; color: #64748b;
+  text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.college-suggest .cg-empty .cg-spin { color: #a5b4fc; }
+
+.college-suggest .cg-powered {
+  padding: 8px 12px 6px; font-size: 0.68rem; color: #64748b;
+  text-align: right; letter-spacing: 0.02em;
+}
+
+.college-suggest::-webkit-scrollbar { width: 6px; }
+.college-suggest::-webkit-scrollbar-thumb { background: #2A3550; border-radius: 3px; }
+
+/* "View on Google Maps" link shown after a college is selected */
+.college-map-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: 8px; padding: 5px 11px; border-radius: 9px;
+  font-size: 0.76rem; font-weight: 600; color: #a5b4fc;
+  background: rgba(79, 70, 229, 0.12); border: 1px solid rgba(79, 70, 229, 0.3);
+  text-decoration: none; width: fit-content;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.college-map-link:hover { background: #4F46E5; color: #fff; }

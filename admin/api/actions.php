@@ -127,6 +127,53 @@ switch ($action) {
         }
         break;
 
+    case 'suspend_service_provider':
+    case 'unsuspend_service_provider':
+        $spId = (int)($_POST['provider_id'] ?? 0);
+        $suspending = $action === 'suspend_service_provider';
+        if ($spId > 0) {
+            $stmt = $pdo->prepare("SELECT sp.id, sp.user_id, u.full_name, u.email FROM service_providers sp JOIN users u ON u.id = sp.user_id WHERE sp.id = :id");
+            $stmt->execute([':id' => $spId]);
+            $prov = $stmt->fetch();
+            if (!$prov) {
+                echo json_encode(['success' => false, 'message' => 'Provider not found']);
+                break;
+            }
+            $stmt = $pdo->prepare("UPDATE service_providers SET is_suspended = :susp, is_available = :avail, updated_at = NOW() WHERE id = :id");
+            $stmt->execute([':susp' => $suspending ? 1 : 0, ':avail' => $suspending ? 0 : 1, ':id' => $spId]);
+
+            // Notify the provider
+            $notif = $pdo->prepare("INSERT INTO notifications (user_id, title, message, type, data, created_at) VALUES (:uid, :title, :message, 'account', :data, NOW())");
+            $notif->execute([
+                ':uid' => $prov['user_id'],
+                ':title' => $suspending ? 'Account Suspended' : 'Account Reactivated',
+                ':message' => $suspending
+                    ? 'Your service provider account has been suspended by the admin. Contact support for details.'
+                    : 'Your service provider account has been reactivated. You can start accepting requests.',
+                ':data' => json_encode(['provider_id' => $spId]),
+            ]);
+
+            logAction($pdo, $adminId, $suspending ? 'suspend' : 'unsuspend', 'service_provider', $spId, "Provider #{$spId} " . ($suspending ? 'suspended' : 'reactivated') . " ({$prov['full_name']})", $ip);
+            echo json_encode(['success' => true, 'message' => $suspending ? 'Provider suspended' : 'Provider reactivated']);
+        } else {
+            echo json_encode(['success' => false, 'message' => 'Invalid provider ID']);
+        }
+        break;
+
+    case 'update_category_status':
+        $catId = (int)($_POST['category_id'] ?? 0);
+        $status = $_POST['status'] ?? 'active';
+        if ($catId > 0 && in_array($status, ['active', 'inactive'])) {
+            $isActive = $status === 'active' ? 1 : 0;
+            $stmt = $pdo->prepare("UPDATE service_categories SET is_active = :is_active WHERE id = :id");
+            $stmt->execute([':is_active' => $isActive, ':id' => $catId]);
+            logAction($pdo, $adminId, 'update_status', 'service_category', $catId, "Category #{$catId} set to {$status}", $ip);
+            echo json_encode(['success' => true, 'message' => 'Category status updated']);
+        } else {
+            echo json_encode(['success' => false, 'message' => 'Invalid parameters']);
+        }
+        break;
+
     case 'save_settings':
         $settings = $_POST['settings'] ?? [];
         if (!empty($settings)) {

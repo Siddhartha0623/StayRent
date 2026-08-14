@@ -13,6 +13,7 @@ $navItems = [
     ['page' => 'properties', 'label' => 'Properties', 'icon' => 'fa-building'],
     ['page' => 'owners', 'label' => 'Owners', 'icon' => 'fa-id-badge'],
     ['page' => 'service_providers', 'label' => 'Service Providers', 'icon' => 'fa-wrench'],
+    ['page' => 'service_categories', 'label' => 'Service Categories', 'icon' => 'fa-layer-group'],
     ['page' => 'bookings', 'label' => 'Bookings', 'icon' => 'fa-calendar-check'],
     ['page' => 'services', 'label' => 'Services', 'icon' => 'fa-tools'],
     ['page' => 'commissions', 'label' => 'Commissions', 'icon' => 'fa-dollar-sign'],
@@ -51,7 +52,7 @@ $adminEmail = $_SESSION['admin_email'] ?? 'admin@stayrent.com';
         <ul class="nav-list">
             <?php foreach ($navItems as $item): ?>
                 <li class="nav-item">
-                    <a href="<?= $item['page'] === 'index' ? $basePath . '/index.php' : $basePath . '/pages/' . $item['page'] . '.php' ?>"
+                    <a href="<?= $item['page'] === 'index' ? $basePath . '/dashboard' : $basePath . '/pages/' . $item['page'] . '.php' ?>"
                        class="nav-link <?= $sidebarCurrent === $item['page'] ? 'active' : '' ?>">
                         <i class="fas <?= $item['icon'] ?> nav-icon"></i>
                         <span><?= $item['label'] ?></span>

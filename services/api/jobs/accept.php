@@ -34,18 +34,18 @@ try {
         SELECT sr.* FROM service_requests sr
         WHERE sr.id = :id
           AND sr.status = 'pending'
-          AND sr.provider_id IS NULL
+          AND (sr.provider_id IS NULL OR sr.provider_id = :pid)
         LIMIT 1
         FOR UPDATE
     ");
-    $stmt->execute([':id' => $requestId]);
+    $stmt->execute([':id' => $requestId, ':pid' => $pid]);
     $req = $stmt->fetch();
 
     if (!$req) {
         sendError('This request is no longer available.', 409);
     }
 
-    if ((int) $req['category_id'] !== (int) $prov['category_id']) {
+    if ($req['provider_id'] === null && (int) $req['category_id'] !== (int) $prov['category_id']) {
         sendError('This request is outside your service category.', 422);
     }
 
@@ -56,8 +56,28 @@ try {
         sendError('You have already declined this request.', 422);
     }
 
-    $upd = $db->prepare("UPDATE service_requests SET provider_id = :pid, status = 'accepted', updated_at = NOW() WHERE id = :rid");
-    $upd->execute([':pid' => $pid, ':rid' => $requestId]);
+    // Fill in pricing if the request was booked without a quoted amount
+    $serviceAmount = (float) $req['service_amount'];
+    $commission    = (float) $req['platform_commission'];
+    $payout        = (float) $req['provider_payout'];
+
+    if ($serviceAmount <= 0) {
+        $serviceAmount = (float) ($prov['base_price'] ?? 0);
+        $cat = $db->prepare("SELECT commission_rate FROM service_categories WHERE id = :cid");
+        $cat->execute([':cid' => $req['category_id']]);
+        $rate = (float) ($cat->fetch()['commission_rate'] ?? 10.0);
+        $commission = round($serviceAmount * $rate / 100, 2);
+        $payout = round($serviceAmount - $commission, 2);
+    }
+
+    $upd = $db->prepare("
+        UPDATE service_requests
+        SET provider_id = :pid, status = 'accepted',
+            service_amount = :amount, platform_commission = :comm, provider_payout = :payout,
+            updated_at = NOW()
+        WHERE id = :rid
+    ");
+    $upd->execute([':pid' => $pid, ':rid' => $requestId, ':amount' => $serviceAmount, ':comm' => $commission, ':payout' => $payout]);
 
     svc_notify((int) $req['student_id'], 'Service request accepted',
         ucfirst($prov['business_name'] ?: ($user['full_name'] ?? 'Your provider')) . ' accepted your request "' . $req['title'] . '".',

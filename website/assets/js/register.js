@@ -250,7 +250,7 @@
       onChange: function (value) {
         state.role = value;
         q("#regRoleHidden").value = value;
-        if (value === "student") showRoleField(".rf-student");
+        if (value === "student" || value === "citizen") showRoleField(".rf-student");
         else if (value === "owner") showRoleField(".rf-owner");
         else if (value === "service_provider") showRoleField(".rf-provider");
         else showRoleField(null);
@@ -288,10 +288,13 @@
   var catTrigger = q("#catTrigger");
   var catMenu = q("#catMenu");
   var FA_CAT_ICONS = {
-    electrician: "fa-bolt", plumber: "fa-faucet-drip", carpenter: "fa-hammer",
-    "ac-repair": "fa-snowflake", "ro-repair": "fa-glass-water", cleaning: "fa-broom",
+    electrician: "fa-bolt", plumber: "fa-shower", carpenter: "fa-hammer",
+    "ac-repair": "fa-snowflake", "water-supplier": "fa-tint",
+    "house-cleaning": "fa-broom", "tv-repair": "fa-tv", "home-cook": "fa-utensils",
+    "home-kitchen": "fa-kitchen-set",
+    "ro-repair": "fa-glass-water", cleaning: "fa-broom",
     "pest-control": "fa-bug", painting: "fa-paint-roller", moving: "fa-truck",
-    internet: "fa-wifi", "water-supplier": "fa-tint", laundry: "fa-shirt",
+    internet: "fa-wifi", laundry: "fa-shirt",
     "gas-cylinder": "fa-fire", appliance: "fa-plug",
   };
   if (catTrigger && catMenu) {
@@ -389,70 +392,30 @@
   }
 
   /* ═══════════════ College autocomplete ═══════════════ */
-  var COLLEGES = [
-    "Brainware University", "Christ University, Bangalore", "St. Xavier's College, Mumbai",
-    "Delhi University", "IIT Bombay", "IIT Delhi", "IIT Kharagpur", "IIT Madras",
-    "IIT Kanpur", "BITS Pilani", "NIT Trichy", "NIT Surathkal", "Anna University, Chennai",
-    "Jadavpur University", "University of Calcutta", "Presidency University", "Loyola College, Chennai",
-    "Madras Christian College", "St. Stephen's College, Delhi", "Fergusson College, Pune",
-    "Symbiosis International University", "Manipal Institute of Technology", "VIT Vellore",
-    "SRM University", "Amity University", "Lovely Professional University", "Jain University, Bangalore",
-    "PES University, Bangalore", "RV College of Engineering, Bangalore", "BMS College of Engineering",
-    "MS Ramaiah Institute of Technology", "Narsee Monjee College", "St. Joseph's College, Bangalore",
-    "Mount Carmel College, Bangalore", "IIIT Hyderabad", "IIIT Bangalore", "IIM Bangalore",
-    "NMIMS Mumbai", "Thapar Institute", "Karunya University",
-  ];
-
+  /* Google Places-style (place_id + coords + address) when a Maps key is
+   * configured, otherwise the bundled offline list. Shared module lives in
+   * college-autocomplete.js. */
   var collegeInput = q("#regCollege");
   var collegeWrap = q("#collegeWrap");
   var collegeList = q("#collegeSuggest");
-  var collegeIdx = -1;
+  var collegeCtrl = null;
 
-  function renderColleges(filter) {
-    var f = (filter || "").toLowerCase();
-    var matches = [];
-    for (var i = 0; i < COLLEGES.length; i++) {
-      if (!f || COLLEGES[i].toLowerCase().indexOf(f) !== -1) matches.push(COLLEGES[i]);
-    }
-    if (matches.length === 0) {
-      collegeList.innerHTML = '<div class="cg-empty">No colleges found. Type to continue.</div>';
-      collegeList.classList.add("open");
-      return;
-    }
-    var html = "";
-    for (var j = 0; j < matches.length && j < 8; j++) {
-      html += '<div class="cg-item" data-name="' + matches[j].replace(/"/g, "&quot;") + '">' + matches[j] + "</div>";
-    }
-    collegeList.innerHTML = html;
-    collegeList.classList.add("open");
-    collegeIdx = -1;
-    var items = qa(".cg-item", collegeList);
-    for (var k = 0; k < items.length; k++) {
-      items[k].addEventListener("mousedown", function (ev) {
-        ev.preventDefault();
-        collegeInput.value = this.getAttribute("data-name");
-        collegeList.classList.remove("open");
-      });
-    }
-  }
-
-  if (collegeInput && collegeWrap) {
-    collegeInput.addEventListener("input", function () { renderColleges(collegeInput.value); });
-    collegeInput.addEventListener("focus", function () { renderColleges(collegeInput.value); });
-    collegeInput.addEventListener("keydown", function (e) {
-      var items = qa(".cg-item", collegeList);
-      if (e.key === "ArrowDown" && items.length) { e.preventDefault(); collegeIdx = Math.min(collegeIdx + 1, items.length - 1); hoverCollege(items); }
-      else if (e.key === "ArrowUp" && items.length) { e.preventDefault(); collegeIdx = Math.max(collegeIdx - 1, 0); hoverCollege(items); }
-      else if (e.key === "Enter" && collegeIdx >= 0 && items.length) { e.preventDefault(); collegeInput.value = items[collegeIdx].getAttribute("data-name"); collegeList.classList.remove("open"); }
-      else if (e.key === "Escape") { collegeList.classList.remove("open"); }
+  if (collegeInput && collegeWrap && collegeList && window.StayRentCollege) {
+    collegeCtrl = StayRentCollege.init({
+      input: collegeInput,
+      wrap: collegeWrap,
+      suggest: collegeList,
+      mapsLink: q("#regCollegeMapLink"),
+      hidden: {
+        placeId: q("#regCollegePlaceId"),
+        lat: q("#regCollegeLat"),
+        lng: q("#regCollegeLng"),
+        address: q("#regCollegeAddress"),
+        city: q("#regCollegeCity"),
+        state: q("#regCollegeState"),
+        country: q("#regCollegeCountry"),
+      },
     });
-    document.addEventListener("click", function (e) {
-      if (!e.target.closest("#collegeWrap")) collegeList.classList.remove("open");
-    });
-  }
-
-  function hoverCollege(items) {
-    for (var i = 0; i < items.length; i++) items[i].classList.toggle("hover", i === collegeIdx);
   }
 
   /* ═══════════════ OTP boxes ═══════════════ */
@@ -740,8 +703,8 @@
   var registerForm = q("#registerForm");
 
   function redirectByRole(role) {
-    var urls = { admin: "/admin/", student: "/", citizen: "/", owner: "/dashboard.php", service_provider: "/services/dashboard.php" };
-    window.location.href = urls[role] || "/";
+    if (window.StayRentRoute && StayRentRoute.redirectByRole(role)) return;
+    window.location.href = "/";
   }
 
   function showSuccess(user) {
@@ -772,9 +735,19 @@
       fd.append("role", state.role);
       fd.append("otp", state.otpCode);
 
-      if (state.role === "student") {
+      if (state.role === "student" || state.role === "citizen") {
         var college = q("#regCollege");
         if (college && college.value.trim()) fd.append("college_name", college.value.trim());
+        if (collegeCtrl && collegeCtrl.selection()) {
+          var sel = collegeCtrl.selection();
+          if (sel.placeId) fd.append("college_place_id", sel.placeId);
+          if (sel.latitude != null) fd.append("college_latitude", sel.latitude);
+          if (sel.longitude != null) fd.append("college_longitude", sel.longitude);
+          if (sel.address) fd.append("college_address", sel.address);
+          if (sel.city) fd.append("college_city", sel.city);
+          if (sel.state) fd.append("college_state", sel.state);
+          if (sel.country) fd.append("college_country", sel.country);
+        }
       }
       if (state.role === "owner") {
         fd.append("aadhaar_number", q("#regAadhaar").value.replace(/\s/g, ""));

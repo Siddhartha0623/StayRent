@@ -968,6 +968,11 @@ body.theme-loaded .theme-toggle .icon-moon {
     color: var(--inactive-text);
 }
 
+.badge-suspended {
+    background: var(--danger);
+    color: #fff;
+}
+
 .badge-pending {
     background: var(--pending-bg);
     color: var(--pending-text);

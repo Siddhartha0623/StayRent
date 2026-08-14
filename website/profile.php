@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . '/../api/helpers/env.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -13,6 +14,8 @@
   <link rel="stylesheet" href="/assets/css/premium.css?v=3">
   <link rel="stylesheet" href="/assets/css/page.css?v=1">
   <link rel="stylesheet" href="/assets/css/profile.css?v=1">
+  <link rel="stylesheet" href="/assets/css/college.css?v=1">
+  <script>window.STAYRENT_KEYS = { googleMaps: <?php echo json_encode(env('GOOGLE_MAPS_API_KEY', '')); ?> };</script>
 </head>
 <body>
 
@@ -23,9 +26,10 @@
         <span>Stay<span class="brand-accent">Rent</span></span>
       </a>
       <ul class="nav-links">
-        <li><a href="/">Home</a></li>
-        <li><a href="/#properties">Properties</a></li>
-        <li><a href="/#how-it-works">How It Works</a></li>
+        <li><a href="/" data-home>Home</a></li>
+        <li><a href="/" data-rentals>Rentals</a></li>
+        <li><a href="#" data-modal="search">Search Properties</a></li>
+        <li><a href="/services.php">Services</a></li>
       </ul>
       <div class="nav-actions">
         <a href="#" class="btn-glass btn-sm" data-modal="login">Sign In</a>
@@ -33,6 +37,22 @@
       </div>
     </div>
   </nav>
+
+  <script>
+    (function () {
+      var home = window.StayRentRoute ? StayRentRoute.homeHref() : "/";
+      var rentals = window.StayRentRoute ? StayRentRoute.rentalsHref() : "/";
+      var brand = document.querySelector(".nav-brand");
+      var links = document.querySelectorAll("[data-home]");
+      var rentalsLinks = document.querySelectorAll("[data-rentals]");
+      if (brand) brand.setAttribute("href", home);
+      for (var i = 0; i < links.length; i++) links[i].setAttribute("href", home);
+      for (var j = 0; j < rentalsLinks.length; j++) {
+        if (rentals === null) { rentalsLinks[j].style.display = "none"; }
+        else { rentalsLinks[j].setAttribute("href", rentals); }
+      }
+    })();
+  </script>
 
   <main class="profile-main">
     <div class="profile-shell">
@@ -93,9 +113,18 @@
               <input type="text" class="pf-input" id="pfState" placeholder="e.g. West Bengal" autocomplete="off">
             </div>
 
-            <div class="pf-field pf-role pf-student">
+            <div class="pf-field pf-role pf-student pf-citizen college-wrap" id="pfCollegeWrap">
               <label>College / University</label>
               <input type="text" class="pf-input" id="pfCollege" placeholder="Your college or university" autocomplete="off">
+              <div class="college-suggest" id="pfCollegeSuggest"></div>
+              <input type="hidden" id="pfCollegePlaceId">
+              <input type="hidden" id="pfCollegeLat">
+              <input type="hidden" id="pfCollegeLng">
+              <input type="hidden" id="pfCollegeAddress">
+              <input type="hidden" id="pfCollegeCity">
+              <input type="hidden" id="pfCollegeState">
+              <input type="hidden" id="pfCollegeCountry">
+              <a class="college-map-link" id="pfCollegeMapLink" href="#" target="_blank" rel="noopener" style="display:none;"><i class="fas fa-map-marker-alt"></i> View on Google Maps</a>
             </div>
 
             <div class="pf-field pf-role pf-provider">
@@ -148,12 +177,16 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="modalSearch"></div>
+
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
   <script src="/assets/js/avatar.js?v=1"></script>
+  <script src="/assets/js/route.js?v=1"></script>
   <script src="/assets/js/premium.js?v=2"></script>
   <script src="/assets/js/profile-card.js?v=1"></script>
+  <script src="/assets/js/college-autocomplete.js?v=1"></script>
   <script src="/assets/js/profile.js?v=1"></script>
 </body>
 </html>

@@ -44,7 +44,7 @@ try {
     }
 
     // Authorization
-    if ($user['role'] === 'student' && $r['student_id'] != $user['id']) {
+    if (in_array($user['role'], ['student', 'citizen', 'owner'], true) && $r['student_id'] != $user['id']) {
         sendForbidden('Access denied');
     }
     if ($user['role'] === 'service_provider') {
@@ -62,8 +62,7 @@ try {
         'description'       => $r['description'],
         'status'            => $r['status'],
         'category'          => ['id' => (int) $r['category_id'], 'name' => $r['category_name'], 'icon' => $r['category_icon']],
-        'student'           => ['id' => (int) $r['student_id'], 'name' => $r['student_name'], 'phone' => $r['student_phone']],
-        'provider'          => ['id' => $r['provider_id'] ? (int) $r['provider_id'] : null, 'name' => $r['provider_name'], 'phone' => $r['provider_phone']],
+        'student'           => ['id' => (int) $r['student_id'], 'name' => $r['student_name'], 'phone' => $r['student_phone']],        'provider'          => ['id' => $r['provider_id'] ? (int) $r['provider_id'] : null, 'name' => $r['provider_name'], 'phone' => $r['provider_phone']],
         'address'           => $r['address'],
         'latitude'          => $r['latitude'] ? (float) $r['latitude'] : null,
         'longitude'         => $r['longitude'] ? (float) $r['longitude'] : null,

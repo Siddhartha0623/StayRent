@@ -54,18 +54,14 @@
   }
 
   function redirectByRole(role) {
-    var dashboards = {
-      admin: "/admin/",
-      student: "/",
-      citizen: "/",
-      owner: "/dashboard.php",
-      service_provider: "/services/dashboard.php",
-    };
-    var url = dashboards[role] || "/";
-    if (url !== "/") { window.location.href = url; return; }
+    if (window.StayRentRoute && StayRentRoute.redirectByRole(role)) return;
     showToast("Welcome, " + (authUser ? authUser.full_name : "") + "! You are signed in as " + role.replace("_", " ") + ".", "success");
     closeAllModals();
   }
+
+  /* Root routing: signed-in users at "/" are sent to their own dashboard
+   * (only known roles bounce; guests always see the landing page). */
+  if (window.StayRentRoute) StayRentRoute.landingGuard();
 
   /* ─── Logged-in nav chip (avatar + profile link + logout) ─── */
   function renderNavUser() {
@@ -420,7 +416,7 @@
     var modal = target.getAttribute("data-modal");
     if (modal === "list-property") {
       if (authToken && authUser && authUser.role === "owner") {
-        window.location.href = "/dashboard.php?create=1";
+        window.location.href = "/owner/dashboard?create=1";
       } else {
         openModal("modalListProperty");
       }

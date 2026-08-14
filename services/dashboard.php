@@ -1,14 +1,37 @@
 <?php
 /**
  * StayRent Service Provider Portal - Dashboard
+ * Open to all: the page renders for any visitor; provider data only
+ * loads for an authenticated, active service provider.
  */
 require_once __DIR__ . '/includes/init.php';
-svc_require_auth();
+
+$svcAuthUser = svc_user();
+$svcIsProvider = false;
+if ($svcAuthUser && in_array($svcAuthUser['role'], ['service_provider', 'service'], true)) {
+    $svcProvRow = svc_provider();
+    if ($svcProvRow && (int) $svcProvRow['is_suspended'] !== 1) {
+        $svcIsProvider = true;
+    }
+}
 
 $pageTitle = 'Dashboard';
-$pageSub   = 'Overview of your service business';
+$pageSub   = $svcIsProvider ? 'Overview of your service business' : 'Open preview';
 include __DIR__ . '/includes/header.php';
+
+if (!$svcIsProvider):
 ?>
+<div class="card" style="margin-bottom:20px;">
+    <div class="empty-state">
+        <i class="fa-solid fa-user-lock"></i>
+        <h4>Service Provider Dashboard</h4>
+        <p>This dashboard is open for preview. Sign in with a service provider account to see your earnings, jobs, wallet and nearby requests.</p>
+        <p style="margin-top:16px;">
+            <a class="btn btn-primary" href="/services/auth/login.php">Sign in to the Provider Portal</a>
+        </p>
+    </div>
+</div>
+<?php else: ?>
 
 <div class="stats-grid fade-up" id="statsGrid">
     <div class="stat-card">
@@ -63,5 +86,7 @@ include __DIR__ . '/includes/header.php';
         <div class="skeleton"></div>
     </div>
 </div>
+
+<?php endif; ?>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

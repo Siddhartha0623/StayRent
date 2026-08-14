@@ -17,6 +17,18 @@ class ApiConstants {
     }
   }
 
+  /// Google Maps keys are supplied per platform at build time — never
+  /// hardcoded here.
+  ///
+  /// Android / iOS mobile apps: pass the platform key via --dart-define, e.g.
+  ///   flutter run --dart-define=GOOGLE_MAPS_API_KEY_APP=<android key>
+  ///
+  /// (web builds read the key from the deployed site config, not from Dart.)
+  static const String googleMapsAppKey =
+      String.fromEnvironment('GOOGLE_MAPS_API_KEY_APP', defaultValue: '');
+
+  static bool get isGoogleMapsConfigured => googleMapsAppKey.isNotEmpty;
+
   // Auth
   static const String register = '/auth/register.php';
   static const String login = '/auth/login.php';

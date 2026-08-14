@@ -6,8 +6,8 @@
  *
  * Body: { "service_request_id": 1, "rating": 5, "comment": "Great service!" }
  *
- * Auth: Student only
- * Requirements: student must have a completed service request with the provider
+ * Auth: Student, Citizen or Owner
+ * Requirements: the user must have a completed service request with the provider
  */
 
 require_once __DIR__ . '/../bootstrap.php';
@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendError('Method not allowed', 405);
 }
 
-$user = Auth::requireRole('student');
+$user = Auth::requireRole(['student', 'citizen', 'owner']);
 
 $input = getJsonInput();
 if ($input === null) {

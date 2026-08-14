@@ -65,14 +65,23 @@ $city = $address['city']
     ?? null;
 
 $state = $address['state'] ?? null;
+$area  = $address['suburb']
+    ?? $address['neighbourhood']
+    ?? $address['quarter']
+    ?? $address['residential']
+    ?? $address['locality']
+    ?? null;
+$pincode = $address['postcode'] ?? null;
 
 if (!$city) {
     sendError('Could not determine your city. Please enter it manually.');
 }
 
 sendSuccess([
-    'lat'   => $lat,
-    'lng'   => $lng,
-    'city'  => $city,
-    'state' => $state,
+    'lat'     => $lat,
+    'lng'     => $lng,
+    'city'    => $city,
+    'state'   => $state,
+    'area'    => $area,
+    'pincode' => $pincode,
 ]);

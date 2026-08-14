@@ -32,11 +32,17 @@ try {
     $now = date('Y-m-d H:i:s');
 
     // Get provider profile
-    $provStmt = $db->prepare("SELECT id, category_id FROM service_providers WHERE user_id = :uid");
+    $provStmt = $db->prepare("SELECT id, category_id, is_available, is_suspended FROM service_providers WHERE user_id = :uid");
     $provStmt->execute([':uid' => $user['id']]);
     $prov = $provStmt->fetch();
     if (!$prov) {
         sendError('Provider profile not found');
+    }
+    if (!$prov['is_available']) {
+        sendForbidden('Your availability is turned off. Enable it to accept requests.');
+    }
+    if ($prov['is_suspended']) {
+        sendForbidden('Your account is suspended. Contact admin.');
     }
 
     // Get request

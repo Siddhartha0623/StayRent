@@ -142,6 +142,13 @@ function svc_require_auth(): array
     } catch (PDOException $e) {
         // ignore; proceed
     }
+    // Block suspended providers from the portal
+    $provRow = svc_provider();
+    if ($provRow && (int) $provRow['is_suspended'] === 1) {
+        session_destroy();
+        header('Location: /services/auth/login.php?suspended=1');
+        exit;
+    }
     $_SESSION['svc_login_time'] = time();
     return $user;
 }
@@ -167,6 +174,10 @@ function svc_json_auth(): array
         }
     } catch (PDOException $e) {
         // ignore
+    }
+    $provRow = svc_provider();
+    if ($provRow && (int) $provRow['is_suspended'] === 1) {
+        svc_json_response('Your account has been suspended.', 403);
     }
     $_SESSION['svc_login_time'] = time();
     return $user;
@@ -201,7 +212,9 @@ function svc_categories(): array
 {
     static $cats = null;
     if ($cats === null) {
-        $cats = db()->query("SELECT id, name, slug, icon FROM service_categories WHERE is_active = 1 ORDER BY name")->fetchAll();
+        // All categories (incl. deactivated) so existing providers' category
+        // names keep resolving in the portal.
+        $cats = db()->query("SELECT id, name, slug, icon FROM service_categories ORDER BY name")->fetchAll();
     }
     return $cats;
 }
@@ -225,6 +238,7 @@ function svc_icon(string $icon = ''): string
         'cleaning_services' => 'fa-broom', 'bug_report' => 'fa-bug',
         'format_paint' => 'fa-paint-roller', 'local_shipping' => 'fa-truck',
         'wifi' => 'fa-wifi', 'handyman' => 'fa-toolbox',
+        'live_tv' => 'fa-tv', 'restaurant' => 'fa-utensils',
     ];
     return $map[$icon] ?? 'fa-wrench';
 }

@@ -9,11 +9,15 @@ $unreadSide  = svc_notifications_count((int) ($svcUserSide['id'] ?? 0));
 $activeNav   = $activeNav ?? basename($_SERVER['SCRIPT_NAME'], '.php');
 $isMine      = isset($_GET['view']) && $_GET['view'] === 'mine';
 
+// Food module nav (only for providers in the Home Cook / Home Kitchen categories)
+require_once __DIR__ . '/food.php';
+$isFoodNav = svc_is_food_provider();
+
 $navGroups = [
     [
         'label' => 'Menu',
         'items' => [
-            ['key' => 'dashboard', 'href' => '/services/dashboard.php', 'icon' => 'fa-gauge-high', 'label' => 'Dashboard'],
+            ['key' => 'dashboard', 'href' => '/service/dashboard', 'icon' => 'fa-gauge-high', 'label' => 'Dashboard'],
             ['key' => 'jobs',      'href' => '/services/jobs.php',      'icon' => 'fa-inbox',       'label' => 'Job Requests'],
             ['key' => 'myjobs',    'href' => '/services/jobs.php?view=mine', 'icon' => 'fa-briefcase', 'label' => 'My Jobs'],
             ['key' => 'map',       'href' => '/services/map.php',       'icon' => 'fa-map-location-dot', 'label' => 'Map'],
@@ -24,6 +28,15 @@ $navGroups = [
         ],
     ],
 ];
+
+if ($isFoodNav) {
+    $navGroups[] = [
+        'label' => 'Food Service',
+        'items' => [
+            ['key' => 'food', 'href' => '/services/food.php', 'icon' => 'fa-utensils', 'label' => 'Food & Meals'],
+        ],
+    ];
+}
 
 function svc_nav_active(array $item): bool
 {

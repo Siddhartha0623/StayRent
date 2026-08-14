@@ -25,7 +25,7 @@ if (!is_array($raw)) {
 
 $allowed = [
     'business_name', 'description', 'experience_years', 'base_price',
-    'price_unit', 'service_area', 'service_radius_km',
+    'price_unit', 'service_area', 'service_radius_km', 'latitude', 'longitude',
     'government_id_type', 'government_id_number', 'working_hours',
 ];
 

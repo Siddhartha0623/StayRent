@@ -1,0 +1,22 @@
+# ============================================================
+# StayRent - Front Controller
+# Routes the marketing website, canonical role dashboards, and
+# extension-less rewrites through router.php (single source of
+# truth), mirroring the PHP built-in server setup in dev.
+#   Dev:  php -S 0.0.0.0:8000 D:\StayRent\router.php
+#   Prod: mod_rewrite below (root .htaccess)
+# ============================================================
+
+RewriteEngine On
+
+# Block hidden files (.env, .git, etc.)
+RewriteRule (^|/)\. - [F]
+
+# Serve real files and directories directly (api/*.php, admin/*.php,
+# api/uploads/*, and any other real asset)
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Everything else goes through the router front controller
+RewriteRule ^ router.php [L]

@@ -16,7 +16,7 @@
  *   "scheduled_time": "10:00:00"
  * }
  *
- * Auth: Student only
+ * Auth: Student, Citizen or Owner
  * Optionally assigns a specific provider via "provider_id" field
  */
 
@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendError('Method not allowed', 405);
 }
 
-$user = Auth::requireRole('student');
+$user = Auth::requireRole(['student', 'citizen', 'owner']);
 
 $input = getJsonInput();
 if ($input === null) {
@@ -54,18 +54,21 @@ try {
         sendNotFound('Service category not found');
     }
 
-    // If provider specified, validate
+    // If provider specified, validate (verified, active, not suspended, matching category)
     $providerId = null;
     if (!empty($input['provider_id'])) {
         $provStmt = $db->prepare("
-            SELECT sp.id, u.id AS uid FROM service_providers sp
+            SELECT sp.id, sp.category_id AS provider_category FROM service_providers sp
             JOIN users u ON u.id = sp.user_id
-            WHERE sp.id = :pid AND sp.is_available = 1 AND u.is_active = 1
+            WHERE sp.id = :pid AND sp.is_available = 1 AND sp.is_suspended = 0 AND u.is_active = 1
         ");
         $provStmt->execute([':pid' => $input['provider_id']]);
         $provider = $provStmt->fetch();
         if (!$provider) {
             sendNotFound('Provider not found or not available');
+        }
+        if ((int) $provider['provider_category'] !== (int) $input['category_id']) {
+            sendValidationErrors(['provider_id' => 'Provider does not offer this service category']);
         }
         $providerId = $provider['id'];
     }

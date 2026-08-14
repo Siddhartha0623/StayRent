@@ -19,7 +19,7 @@ if ($method === 'GET') {
 
         $stmt = $db->prepare("
             SELECT u.id, u.uuid, u.full_name, u.email, u.phone, u.role,
-                   u.profile_photo, u.location, u.city, u.state,
+                   u.profile_photo, u.location, u.city, u.area, u.pincode, u.state,
                    u.latitude, u.longitude, u.is_verified, u.is_active,
                    u.created_at, u.updated_at
             FROM users u WHERE u.id = :uid LIMIT 1
@@ -69,7 +69,7 @@ try {
     $now = date('Y-m-d H:i:s');
 
     // Users table fields
-    $userFields = ['full_name', 'phone', 'city', 'state', 'location', 'latitude', 'longitude', 'profile_photo'];
+    $userFields = ['full_name', 'phone', 'city', 'area', 'pincode', 'state', 'location', 'latitude', 'longitude', 'profile_photo'];
     $userUpdates = [];
     $userParams = [];
 
@@ -91,14 +91,29 @@ try {
     }
 
     // User profile fields
-    $profileFields = ['date_of_birth', 'gender', 'bio', 'occupation', 'college_name', 'emergency_name', 'emergency_phone'];
+    $profileFields = [
+        'date_of_birth', 'gender', 'bio', 'occupation', 'college_name',
+        'college_place_id', 'college_address', 'college_latitude',
+        'college_longitude', 'college_city', 'college_state', 'college_country',
+        'emergency_name', 'emergency_phone',
+    ];
     $profileUpdates = [];
     $profileParams = [];
 
     foreach ($profileFields as $f) {
         if (array_key_exists($f, $input)) {
+            $val = $input[$f];
+            // Normalize empties to NULL (keeps optional fields clean).
+            if (is_string($val)) {
+                $val = trim($val);
+                $val = $val === '' ? null : $val;
+            }
+            // Coerce coordinates to floats so decimals store cleanly.
+            if (($f === 'college_latitude' || $f === 'college_longitude') && $val !== null) {
+                $val = (float) $val;
+            }
             $profileUpdates[] = "$f = :$f";
-            $profileParams[":$f"] = $input[$f];
+            $profileParams[":$f"] = $val;
         }
     }
 

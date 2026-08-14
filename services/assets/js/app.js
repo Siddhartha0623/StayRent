@@ -227,7 +227,7 @@
         body: { email: email, password: password }
       }).then(function (data) {
         toast(data.message || 'Welcome!', 'success');
-        window.location.href = data.data.redirect || '/services/dashboard.php';
+        window.location.href = data.data.redirect || '/service/dashboard';
       }).catch(function (err) {
         setLoading(false);
         showError(err.message || 'Login failed.');
@@ -852,7 +852,7 @@
   }
 
   /* ═══════════════ NOTIFICATIONS PAGE ═══════════════ */
-  var NOTIF_ICONS = { booking: 'fa-bookmark', payment: 'fa-indian-rupee-sign', cancel: 'fa-xmark', job: 'fa-briefcase', general: 'fa-circle-info' };
+  var NOTIF_ICONS = { booking: 'fa-bookmark', payment: 'fa-indian-rupee-sign', cancel: 'fa-xmark', job: 'fa-briefcase', food: 'fa-utensils', general: 'fa-circle-info' };
 
   function initNotifications() {
     var markAll = $('#markAllRead');
@@ -909,6 +909,496 @@
     });
   }
 
+  /* ═══════════════ FOOD SERVICE PAGE ═══════════════ */
+  var FOOD_TYPES_LBL = { home_cook: 'Home Cook', home_kitchen: 'Home Kitchen', restaurant: 'Restaurant', hotel: 'Hotel', mess: 'Mess / Tiffin Service' };
+  var FOOD_PREFS_LBL = { veg: 'Veg', non_veg: 'Non-Veg', both: 'Veg & Non-Veg' };
+  var FOOD_MEALS_LBL = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', four_meals: 'Four Meals' };
+  var FOOD_MEALS_ICON = { breakfast: 'fa-mug-saucer', lunch: 'fa-bowl-rice', dinner: 'fa-moon', four_meals: 'fa-bowl-food' };
+  var FOOD_DAYS_LBL = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+  var FOOD_DAYS_SHORT = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
+  var FOOD_MEAL_KEYS = ['breakfast', 'lunch', 'dinner', 'four_meals'];
+  var FOOD_DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  var FOOD_ORDER_LBL = { active: 'Active', paused: 'Paused', cancelled: 'Cancelled', expired: 'Expired', pending: 'Pending', accepted: 'Accepted', completed: 'Completed' };
+
+  function foodTime(t) {
+    if (!t) return '';
+    var parts = String(t).split(':');
+    if (parts.length < 2) return t;
+    var h = parseInt(parts[0], 10);
+    var suf = h < 12 ? 'AM' : 'PM';
+    var hh = h % 12 || 12;
+    return hh + ':' + parts[1] + ' ' + suf;
+  }
+
+  function foodTab(tab) {    $$('#foodTabs [data-food-tab]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-food-tab') === tab);
+    });
+    var panes = { settings: '#foodSettings', plans: '#foodPlans', menu: '#foodMenu', media: '#foodMedia', orders: '#foodOrders' };
+    for (var k in panes) {
+      var el = $(panes[k]);
+      if (el) el.style.display = k === tab ? '' : 'none';
+    }
+    if (tab === 'plans') loadFoodPlans();
+    else if (tab === 'menu') loadFoodMenu();
+    else if (tab === 'media') loadFoodMedia();
+    else if (tab === 'orders') loadFoodOrders();
+  }
+
+  /* ── settings ── */
+  function loadFoodSettings() {
+    api('/services/api/food/settings.php').then(function (res) {
+      var s = res.data.settings || {};
+      $('#fFoodType').value = s.food_type || 'home_cook';
+      $('#fFoodPref').value = s.meal_preference || 'both';
+      $('#fFoodRadius').value = s.delivery_radius_km || 10;
+      var pkgs = s.package_types || [];
+      $('#fPkgWeekly').checked = pkgs.indexOf('weekly') !== -1;
+      $('#fPkgMonthly').checked = pkgs.indexOf('monthly') !== -1;
+      var prev = $('#foodCoverPreview');
+      if (prev) {
+        prev.innerHTML = s.cover_photo
+          ? '<img src="' + esc(s.cover_photo) + '" alt="">'
+          : '<i class="fa-solid fa-utensils"></i>';
+      }
+    }).catch(function (err) { toast(err.message || 'Could not load settings.', 'error'); });
+  }
+
+  function uploadFoodCover(file) {
+    if (file.size > 5 * 1024 * 1024) { toast('Image must be under 5MB.', 'error'); return; }
+    var fd = new FormData();
+    fd.append('photo', file);
+    api('/services/api/food/cover.php', { method: 'POST', body: fd })
+      .then(function (res) {
+        var prev = $('#foodCoverPreview');
+        if (prev) prev.innerHTML = '<img src="' + esc(res.data.url) + '" alt="">';
+        toast('Cover photo updated.', 'success');
+      })
+      .catch(function (err) { toast(err.message || 'Upload failed.', 'error'); });
+  }
+
+  function checkedFoodVals(sel) {
+    var out = [];
+    $$(sel + ' input').forEach(function (c) { if (c.checked) out.push(c.value); });
+    return out;
+  }
+
+  function foodErrBox(sel, msg) {
+    var box = $(sel);
+    if (!box) return;
+    if (msg) { box.innerHTML = esc(msg); box.classList.add('show'); }
+    else box.classList.remove('show');
+  }
+
+  /* ── meal plans ── */
+  function foodPlanCard(p) {
+    var meals = (p.included_meals || []).map(function (m) {
+      return '<span class="food-chip">' + esc(FOOD_MEALS_LBL[m] || m) + '</span>';
+    }).join('');
+    var days = (p.available_days || []).map(function (d) { return FOOD_DAYS_SHORT[d]; }).join(', ');
+    var time = p.delivery_time ? foodTime(p.delivery_time) : '';
+    return (
+      '<div class="food-plan-card' + (p.is_active ? '' : ' inactive') + '" data-plan="' + p.id + '">' +
+        '<div class="food-plan-top"><div>' +
+          '<div class="food-plan-name">' + esc(p.plan_name) + '</div>' +
+          (p.is_active ? '' : '<span class="badge badge-pending" style="margin-top:4px;">Inactive</span>') +
+        '</div>' +
+        '<div class="food-plan-price">' + money(p.price) + '<small>per ' + esc(p.duration) + '</small></div></div>' +
+        (p.description ? '<div class="food-plan-desc">' + esc(p.description) + '</div>' : '') +
+        '<div class="food-plan-chips">' +
+          '<span class="food-chip duration-' + esc(p.duration) + '">' + (p.duration === 'weekly' ? 'Weekly' : 'Monthly') + '</span>' +
+          meals +
+        '</div>' +
+        '<div class="food-plan-meta">' +
+          (time ? '<span><i class="fa-solid fa-clock"></i> Delivered by ' + esc(time) + '</span>' : '') +
+          '<span><i class="fa-solid fa-calendar-days"></i> ' + esc(days) + '</span>' +
+        '</div>' +
+        '<div class="food-plan-actions">' +
+          '<button type="button" class="btn btn-sm btn-ghost" data-edit-plan="' + p.id + '"><i class="fa-solid fa-pen"></i> Edit</button>' +
+          '<button type="button" class="btn btn-sm btn-danger" data-del-plan="' + p.id + '" title="Delete"><i class="fa-solid fa-trash"></i></button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function loadFoodPlans() {
+    var wrap = $('#foodPlansList');
+    if (!wrap) return;
+    wrap.innerHTML = skeletonRows(2);
+    api('/services/api/food/plans.php').then(function (res) {
+      var plans = res.data.plans || [];
+      if (!plans.length) {
+        wrap.innerHTML = emptyState('fa-list-check', 'No meal plans yet', 'Add a weekly or monthly plan so customers can subscribe.');
+        return;
+      }
+      wrap.innerHTML = '<div class="food-plan-list">' + plans.map(foodPlanCard).join('') + '</div>';
+    }).catch(function (err) {
+      wrap.innerHTML = emptyState('fa-circle-exclamation', 'Could not load plans', err.message);
+    });
+  }
+
+  function openPlanModal(plan) {
+    $('#foodPlanModalTitle').textContent = plan ? 'Edit Meal Plan' : 'Add Meal Plan';
+    $('#fpId').value = plan ? plan.id : '';
+    $('#fpName').value = plan ? plan.plan_name : '';
+    $('#fpDesc').value = plan ? (plan.description || '') : '';
+    $('#fpPrice').value = plan ? plan.price : '';
+    $('#fpDuration').value = plan ? plan.duration : 'monthly';
+    $('#fpTime').value = plan && plan.delivery_time ? String(plan.delivery_time).slice(0, 5) : '';
+    $('#fpActive').checked = plan ? plan.is_active : true;
+    var meals = plan ? (plan.included_meals || []) : [];
+    $$('#fpMeals input').forEach(function (c) { c.checked = meals.indexOf(c.value) !== -1; });
+    var days = plan ? (plan.available_days || []) : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    $$('#fpDays input').forEach(function (c) { c.checked = days.indexOf(c.value) !== -1; });
+    foodErrBox('#fpErr', '');
+    $('#foodPlanModal').classList.add('open');
+  }
+
+  function closeFoodModal(id) {
+    var m = $('#' + id);
+    if (m) m.classList.remove('open');
+  }
+
+  function saveFoodPlan() {
+    var body = {
+      id: $('#fpId').value ? Number($('#fpId').value) : null,
+      plan_name: $('#fpName').value.trim(),
+      description: $('#fpDesc').value.trim(),
+      price: parseFloat($('#fpPrice').value) || 0,
+      duration: $('#fpDuration').value,
+      included_meals: checkedFoodVals('#fpMeals'),
+      delivery_time: $('#fpTime').value || '',
+      available_days: checkedFoodVals('#fpDays'),
+      is_active: $('#fpActive').checked
+    };
+    var btn = $('#fpSaveBtn');
+    btn.disabled = true;
+    api('/services/api/food/plans/save.php', { method: 'POST', body: body })
+      .then(function () {
+        btn.disabled = false;
+        toast('Meal plan saved.', 'success');
+        closeFoodModal('foodPlanModal');
+        loadFoodPlans();
+      })
+      .catch(function (err) {
+        btn.disabled = false;
+        var msgs = err.errors ? Object.keys(err.errors).map(function (k) { return err.errors[k]; }) : [];
+        foodErrBox('#fpErr', msgs.join(', ') || err.message || 'Could not save plan.');
+      });
+  }
+
+  /* ── weekly menu ── */
+  function loadFoodMenu() {
+    var wrap = $('#foodMenuGrid');
+    if (!wrap) return;
+    wrap.innerHTML = skeletonRows(2);
+    api('/services/api/food/menu.php').then(function (res) {
+      var menu = res.data.menu || {};
+      var html = '<div class="food-menu-grid"><table class="food-menu-table"><thead><tr><th class="day-col">Day</th>';
+      FOOD_MEAL_KEYS.forEach(function (m) {
+        html += '<th><i class="fa-solid ' + FOOD_MEALS_ICON[m] + '"></i> ' + esc(FOOD_MEALS_LBL[m]) + '</th>';
+      });
+      html += '</tr></thead><tbody>';
+      FOOD_DAY_KEYS.forEach(function (d) {
+        html += '<tr><td class="day-col">' + esc(FOOD_DAYS_LBL[d]) + '</td>';
+        FOOD_MEAL_KEYS.forEach(function (m) {
+          var cell = (menu[d] || {})[m];
+          html += '<td class="food-menu-cell" data-day="' + d + '" data-meal="' + m + '">' +
+            (cell
+              ? '<div class="fm-item">' + esc(cell.item_name) + '</div>' + (cell.description ? '<div class="fm-desc">' + esc(cell.description) + '</div>' : '')
+              : '<div class="fm-empty">+ Add item</div>') +
+            '</td>';
+        });
+        html += '</tr>';
+      });
+      html += '</tbody></table></div>';
+      wrap.innerHTML = html;
+    }).catch(function (err) {
+      wrap.innerHTML = emptyState('fa-circle-exclamation', 'Could not load menu', err.message);
+    });
+  }
+
+  function openFoodCellModal(day, meal, cell) {
+    $('#fcDay').value = day;
+    $('#fcMeal').value = meal;
+    $('#fcItem').value = cell ? cell.item_name : '';
+    $('#fcDesc').value = cell ? (cell.description || '') : '';
+    var delBtn = $('#fcDelete');
+    if (delBtn) delBtn.style.display = cell ? '' : 'none';
+    $('#foodCellTitle').textContent = FOOD_DAYS_LBL[day] + ' · ' + FOOD_MEALS_LBL[meal];
+    foodErrBox('#fcErr', '');
+    $('#foodCellModal').classList.add('open');
+  }
+
+  function saveFoodCell() {
+    var body = {
+      day: $('#fcDay').value,
+      meal: $('#fcMeal').value,
+      item_name: $('#fcItem').value.trim(),
+      description: $('#fcDesc').value.trim()
+    };
+    var btn = $('#fcSaveBtn');
+    btn.disabled = true;
+    api('/services/api/food/menu/save.php', { method: 'POST', body: body })
+      .then(function () {
+        btn.disabled = false;
+        toast('Menu updated.', 'success');
+        closeFoodModal('foodCellModal');
+        loadFoodMenu();
+      })
+      .catch(function (err) {
+        btn.disabled = false;
+        foodErrBox('#fcErr', err.message || 'Could not save menu item.');
+      });
+  }
+
+  function deleteFoodCell() {
+    var body = { day: $('#fcDay').value, meal: $('#fcMeal').value };
+    api('/services/api/food/menu/delete.php', { method: 'POST', body: body })
+      .then(function () {
+        toast('Menu item removed.', 'success');
+        closeFoodModal('foodCellModal');
+        loadFoodMenu();
+      })
+      .catch(function (err) { toast(err.message || 'Could not remove item.', 'error'); });
+  }
+
+  /* ── media ── */
+  function foodMediaCard(m) {
+    var isImg = m.media_type !== 'menu_pdf';
+    var thumb = isImg
+      ? '<img src="' + esc(m.file_path) + '" alt="">'
+      : '<i class="fa-solid fa-file-pdf"></i>';
+    var label = m.media_type === 'menu_pdf' ? 'Menu PDF' : (m.media_type === 'menu_image' ? 'Menu Image' : 'Food Photo');
+    return (
+      '<div class="food-media-card">' +
+        '<div class="fmc-img">' + thumb + '</div>' +
+        '<div class="fmc-body">' +
+          '<div><div class="fmc-label">' + esc(label) + '</div>' + (m.caption ? '<div class="fmc-type">' + esc(m.caption) + '</div>' : '') + '</div>' +
+          '<button type="button" class="fmc-del" data-del-media="' + m.id + '" title="Delete"><i class="fa-solid fa-trash"></i></button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function loadFoodMedia() {
+    var wrap = $('#foodMediaList');
+    if (!wrap) return;
+    wrap.innerHTML = skeletonRows(2);
+    api('/services/api/food/media.php').then(function (res) {
+      var media = res.data.media || [];
+      if (!media.length) {
+        wrap.innerHTML = emptyState('fa-images', 'No uploads yet', 'Add a menu PDF, menu image or food photos so customers can browse them.');
+        return;
+      }
+      wrap.innerHTML = '<div class="food-media-list">' + media.map(foodMediaCard).join('') + '</div>';
+    }).catch(function (err) {
+      wrap.innerHTML = emptyState('fa-circle-exclamation', 'Could not load media', err.message);
+    });
+  }
+
+  function uploadFoodMedia(type, file) {
+    if (type === 'menu_pdf' && file.type !== 'application/pdf') { toast('Please choose a PDF file.', 'error'); return; }
+    if (type !== 'menu_pdf' && file.type.indexOf('image/') !== 0) { toast('Please choose an image file.', 'error'); return; }
+    if (file.size > 5 * 1024 * 1024) { toast('File must be under 5MB.', 'error'); return; }
+    var fd = new FormData();
+    fd.append('media_type', type);
+    fd.append('file', file);
+    api('/services/api/food/media/upload.php', { method: 'POST', body: fd })
+      .then(function () { toast('Media uploaded.', 'success'); loadFoodMedia(); })
+      .catch(function (err) { toast(err.message || 'Upload failed.', 'error'); });
+  }
+
+  /* ── orders ── */
+  function foodOrderRow(o) {
+    var isOrder = o.kind === 'order';
+    var icon = isOrder ? 'fa-burger' : 'fa-calendar-check';
+    var title = isOrder
+      ? (FOOD_MEALS_LBL[o.meal] || o.meal) + (o.item_name ? ' · ' + o.item_name : '') + (o.quantity > 1 ? ' × ' + o.quantity : '')
+      : 'Subscription · ' + (o.plan_name || 'Meal plan');
+    var sub = '<i class="fa-solid fa-user"></i> ' + esc(o.student_name) + (o.student_phone ? ' · <a href="tel:' + esc(o.student_phone) + '" style="color:#A5B4FC">' + esc(o.student_phone) + '</a>' : '');
+    if (isOrder) sub += ' · <i class="fa-solid fa-calendar-day"></i> ' + esc(o.scheduled_date || '') + (o.scheduled_time ? ' ' + foodTime(o.scheduled_time) : '');
+    else sub += ' · <i class="fa-solid fa-calendar-day"></i> ' + esc(o.start_date || '') + ' → ' + esc(o.end_date || '');
+    if (o.address) sub += ' · <i class="fa-solid fa-location-dot"></i> ' + esc(o.address);
+    return (
+      '<div class="food-list-item">' +
+        '<div class="fli-ic ' + (isOrder ? 'order' : 'subscription') + '"><i class="fa-solid ' + icon + '"></i></div>' +
+        '<div class="fli-main">' +
+          '<div class="fli-title">' + esc(title) + '</div>' +
+          '<div class="fli-sub">' + sub + '</div>' +
+        '</div>' +
+        '<div class="fli-side">' +
+          '<div class="fli-amount">' + money(o.total_amount !== undefined ? o.total_amount : o.amount) + '</div>' +
+          '<span class="badge badge-' + esc(o.status) + '">' + (FOOD_ORDER_LBL[o.status] || esc(o.status)) + '</span>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function loadFoodOrders() {
+    var wrap = $('#foodOrdersList');
+    if (!wrap) return;
+    var scope = $('#fOrdersScope').value;
+    var status = $('#fOrdersStatus').value;
+    wrap.innerHTML = skeletonRows(3);
+    api('/services/api/food/orders.php?scope=' + encodeURIComponent(scope) + '&status=' + encodeURIComponent(status))
+      .then(function (res) {
+        var items = res.data.items || [];
+        if (!items.length) {
+          wrap.innerHTML = emptyState('fa-clipboard-list', 'No food orders yet', 'Customer orders and subscriptions will appear here.');
+          return;
+        }
+        wrap.innerHTML = '<div class="food-list">' + items.map(foodOrderRow).join('') + '</div>';
+      })
+      .catch(function (err) {
+        wrap.innerHTML = emptyState('fa-circle-exclamation', 'Could not load orders', err.message);
+      });
+  }
+
+  /* ── wiring ── */
+  function initFood() {
+    var tabs = $('#foodTabs');
+    if (tabs) {
+      tabs.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-food-tab]');
+        if (btn) foodTab(btn.getAttribute('data-food-tab'));
+      });
+    }
+
+    var saveSettings = $('#saveFoodSettings');
+    if (saveSettings) {
+      saveSettings.addEventListener('click', function () {
+        var pkgs = [];
+        if ($('#fPkgWeekly').checked) pkgs.push('weekly');
+        if ($('#fPkgMonthly').checked) pkgs.push('monthly');
+        saveSettings.disabled = true;
+        api('/services/api/food/settings.php', { method: 'POST', body: {
+          food_type: $('#fFoodType').value,
+          meal_preference: $('#fFoodPref').value,
+          package_types: pkgs,
+          delivery_radius_km: parseFloat($('#fFoodRadius').value) || 10
+        }}).then(function () {
+          saveSettings.disabled = false;
+          toast('Food settings saved.', 'success');
+        }).catch(function (err) {
+          saveSettings.disabled = false;
+          toast(err.message || 'Could not save settings.', 'error');
+        });
+      });
+    }
+
+    var coverDrop = $('#foodCoverDrop');
+    var coverInput = $('#foodCoverInput');
+    if (coverDrop && coverInput) {
+      coverDrop.addEventListener('click', function () { coverInput.click(); });
+      coverDrop.addEventListener('dragover', function (e) { e.preventDefault(); coverDrop.classList.add('dragover'); });
+      coverDrop.addEventListener('dragleave', function () { coverDrop.classList.remove('dragover'); });
+      coverDrop.addEventListener('drop', function (e) {
+        e.preventDefault();
+        coverDrop.classList.remove('dragover');
+        if (e.dataTransfer.files.length) uploadFoodCover(e.dataTransfer.files[0]);
+      });
+      coverInput.addEventListener('change', function () {
+        if (coverInput.files.length) uploadFoodCover(coverInput.files[0]);
+      });
+    }
+
+    var addPlan = $('#addPlanBtn');
+    if (addPlan) addPlan.addEventListener('click', function () { openPlanModal(null); });
+
+    var planForm = $('#foodPlanForm');
+    if (planForm) planForm.addEventListener('submit', function (e) { e.preventDefault(); saveFoodPlan(); });
+
+    var plansWrap = $('#foodPlansList');
+    if (plansWrap) {
+      plansWrap.addEventListener('click', function (e) {
+        var edit = e.target.closest('[data-edit-plan]');
+        var del = e.target.closest('[data-del-plan]');
+        if (del) {
+          var id = del.getAttribute('data-del-plan');
+          if (confirm('Delete this meal plan?')) {
+            api('/services/api/food/plans/delete.php', { method: 'POST', body: { id: id } })
+              .then(function () { toast('Meal plan deleted.', 'success'); loadFoodPlans(); })
+              .catch(function (err) { toast(err.message || 'Could not delete plan.', 'error'); });
+          }
+        } else if (edit) {
+          api('/services/api/food/plans.php').then(function (res) {
+            var plans = res.data.plans || [];
+            for (var i = 0; i < plans.length; i++) {
+              if (String(plans[i].id) === String(edit.getAttribute('data-edit-plan'))) { openPlanModal(plans[i]); return; }
+            }
+          }).catch(function () {});
+        }
+      });
+    }
+
+    var cellForm = $('#foodCellForm');
+    if (cellForm) cellForm.addEventListener('submit', function (e) { e.preventDefault(); saveFoodCell(); });
+    var fcDelete = $('#fcDelete');
+    if (fcDelete) fcDelete.addEventListener('click', function () { if (confirm('Remove this menu item?')) deleteFoodCell(); });
+
+    var menuWrap = $('#foodMenuGrid');
+    if (menuWrap) {
+      menuWrap.addEventListener('click', function (e) {
+        var cell = e.target.closest('.food-menu-cell');
+        if (!cell) return;
+        var day = cell.getAttribute('data-day');
+        var meal = cell.getAttribute('data-meal');
+        api('/services/api/food/menu.php').then(function (res) {
+          var grid = res.data.menu || {};
+          var cellData = (grid[day] || {})[meal] || null;
+          openFoodCellModal(day, meal, cellData);
+        }).catch(function () {});
+      });
+    }
+
+    $$('.food-upload-zone').forEach(function (zone) {
+      var input = zone.querySelector('input[type="file"]');
+      if (!input) return;
+      zone.addEventListener('click', function () { input.click(); });
+      zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('dragover'); });
+      zone.addEventListener('dragleave', function () { zone.classList.remove('dragover'); });
+      zone.addEventListener('drop', function (e) {
+        e.preventDefault();
+        zone.classList.remove('dragover');
+        if (e.dataTransfer.files.length) uploadFoodMedia(zone.getAttribute('data-media-type'), e.dataTransfer.files[0]);
+      });
+      input.addEventListener('change', function () {
+        if (input.files.length) uploadFoodMedia(zone.getAttribute('data-media-type'), input.files[0]);
+      });
+    });
+
+    var mediaWrap = $('#foodMediaList');
+    if (mediaWrap) {
+      mediaWrap.addEventListener('click', function (e) {
+        var del = e.target.closest('[data-del-media]');
+        if (del && confirm('Delete this media?')) {
+          api('/services/api/food/media/delete.php', { method: 'POST', body: { id: del.getAttribute('data-del-media') } })
+            .then(function () { toast('Media deleted.', 'success'); loadFoodMedia(); })
+            .catch(function (err) { toast(err.message || 'Could not delete media.', 'error'); });
+        }
+      });
+    }
+
+    $$('#foodOrders .food-orders-filters select').forEach(function (sel) {
+      sel.addEventListener('change', loadFoodOrders);
+    });
+
+    $$('.food-modal [data-food-close]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var modalId = btn.getAttribute('data-food-close');
+        if (modalId) closeFoodModal(modalId);
+      });
+    });
+    $$('.food-modal').forEach(function (m) {
+      m.addEventListener('click', function (e) {
+        if (e.target === m) m.classList.remove('open');
+      });
+    });
+
+    loadFoodSettings();
+    foodTab('settings');
+  }
+
   /* ═══════════════ PAGE ROUTER ═══════════════ */
   function init() {
     bindRipple();
@@ -925,6 +1415,7 @@
     else if (page === 'reviews') initReviews();
     else if (page === 'profile') initProfile();
     else if (page === 'notifications') initNotifications();
+    else if (page === 'food') initFood();
   }
 
   document.addEventListener('DOMContentLoaded', init);

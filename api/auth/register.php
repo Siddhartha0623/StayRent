@@ -16,7 +16,9 @@
  *   profile_photo (file, optional)
  *
  * Role-specific:
- *   student:            college_name
+ *   student/citizen:    college_name, college_place_id, college_address,
+ *                       college_latitude, college_longitude, college_city,
+ *                       college_state, college_country (all optional)
  *   owner:              aadhaar_number, pan_number, property_verification
  *   service_provider:   service_category_id
  *
@@ -158,16 +160,30 @@ try {
     $userId = (int) $db->lastInsertId();
 
     // ─── Create profile + role-specific data ────────────────
+    $isStudent = $role === 'student' || $role === 'citizen';
     $stmt = $db->prepare("
-        INSERT INTO user_profiles (user_id, college_name, occupation, created_at, updated_at)
-        VALUES (:user_id, :college, :occupation, :created_at, :updated_at)
+        INSERT INTO user_profiles
+            (user_id, college_name, college_place_id, college_address,
+             college_latitude, college_longitude, college_city, college_state,
+             college_country, occupation, created_at, updated_at)
+        VALUES
+            (:user_id, :college, :college_place_id, :college_address,
+             :college_latitude, :college_longitude, :college_city, :college_state,
+             :college_country, :occupation, :created_at, :updated_at)
     ");
     $stmt->execute([
-        ':user_id'    => $userId,
-        ':college'    => $role === 'student' ? ($input['college_name'] ?? null) : null,
-        ':occupation' => $role === 'student' ? 'Student' : null,
-        ':created_at' => $now,
-        ':updated_at' => $now,
+        ':user_id'          => $userId,
+        ':college'          => $isStudent ? ($input['college_name'] ?? null) : null,
+        ':college_place_id' => $isStudent ? ($input['college_place_id'] ?? null) : null,
+        ':college_address'  => $isStudent ? ($input['college_address'] ?? null) : null,
+        ':college_latitude' => $isStudent && !empty($input['college_latitude']) ? (float) $input['college_latitude'] : null,
+        ':college_longitude'=> $isStudent && !empty($input['college_longitude']) ? (float) $input['college_longitude'] : null,
+        ':college_city'     => $isStudent ? ($input['college_city'] ?? null) : null,
+        ':college_state'    => $isStudent ? ($input['college_state'] ?? null) : null,
+        ':college_country'  => $isStudent ? ($input['college_country'] ?? null) : null,
+        ':occupation'       => $role === 'student' ? 'Student' : null,
+        ':created_at'       => $now,
+        ':updated_at'       => $now,
     ]);
 
     // ─── If owner: create subscription + verification record ─
