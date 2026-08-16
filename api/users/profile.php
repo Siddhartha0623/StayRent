@@ -145,13 +145,14 @@ try {
         if ($spStmt->fetch()) {
             $sql = "UPDATE service_providers SET business_name = :biz, updated_at = :now WHERE user_id = :uid";
         } else {
-            $sql = "INSERT INTO service_providers (user_id, business_name, created_at, updated_at) VALUES (:uid, :biz, :now, :now)";
+            $sql = "INSERT INTO service_providers (user_id, business_name, created_at, updated_at) VALUES (:uid, :biz, :created_at, :updated_at)";
         }
         $spStmt = $db->prepare($sql);
         $spStmt->execute([
             ':uid' => $user['id'],
             ':biz' => $input['business_name'],
-            ':now' => $now,
+            ':created_at' => $now,
+            ':updated_at' => $now,
         ]);
     }
 

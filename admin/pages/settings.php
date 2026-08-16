@@ -12,7 +12,7 @@ while ($row = $stmt->fetch()) {
 }
 
 $platformName = $settings['platform_name'] ?? 'StayRent';
-$commissionRate = $settings['commission_rate'] ?? '10';
+$commissionRate = $settings['platform_commission_rate'] ?? ($settings['commission_rate'] ?? '5');
 $subscriptionBasic = $settings['subscription_basic'] ?? '99';
 $subscriptionPremium = $settings['subscription_premium'] ?? '299';
 $subscriptionEnterprise = $settings['subscription_enterprise'] ?? '999';
@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $fields = [
             'platform_name' => trim($_POST['platform_name'] ?? ''),
-            'commission_rate' => (float)($_POST['commission_rate'] ?? 10),
+            'platform_commission_rate' => (float)($_POST['platform_commission_rate'] ?? 5),
             'subscription_basic' => (float)($_POST['subscription_basic'] ?? 99),
             'subscription_premium' => (float)($_POST['subscription_premium'] ?? 299),
             'subscription_enterprise' => (float)($_POST['subscription_enterprise'] ?? 999),
@@ -49,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $settings = $fields;
         $platformName = $fields['platform_name'];
-        $commissionRate = $fields['commission_rate'];
+        $commissionRate = $fields['platform_commission_rate'];
         $subscriptionBasic = $fields['subscription_basic'];
         $subscriptionPremium = $fields['subscription_premium'];
         $subscriptionEnterprise = $fields['subscription_enterprise'];
@@ -103,8 +103,9 @@ include __DIR__ . '/../includes/header.php';
                             <input type="text" class="form-control" name="platform_phone" value="<?= htmlspecialchars($platformPhone) ?>">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-medium">Commission Rate (%)</label>
-                            <input type="number" class="form-control" name="commission_rate" value="<?= htmlspecialchars($commissionRate) ?>" min="0" max="100" step="0.1" required>
+                            <label class="form-label fw-medium">Service Commission Rate (%)</label>
+                            <input type="number" class="form-control" name="platform_commission_rate" value="<?= htmlspecialchars($commissionRate) ?>" min="0" max="100" step="0.1" required>
+                            <div class="form-text">Applied to general service providers. Food providers (Home Cook / Home Kitchen) are charged 10%.</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-medium">Min Booking Amount (Rs)</label>

@@ -5,6 +5,7 @@ import '../../config/theme.dart';
 import '../../config/constants.dart';
 import '../../models/booking.dart';
 import '../../services/booking_service.dart';
+import '../../services/razorpay_service.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_button.dart';
 
@@ -36,12 +37,29 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
   Future<void> _processPayment() async {
     setState(() => _isProcessing = true);
+    final RazorpayService rzp = RazorpayService();
     try {
-      await _service.payBooking(
-        int.parse(widget.booking.id),
-        widget.amount,
-        _selectedMethod,
-      );
+      final bookingId = int.parse(widget.booking.id);
+
+      // 1. Server-side payment order - the amount is computed on the server.
+      final order = await _service.createPaymentOrder(bookingId);
+
+      if (order['gateway'] == 'manual') {
+        // Dev/test only: manual confirmation via the legacy endpoint.
+        await _service.payBookingManual(bookingId, widget.amount, _selectedMethod);
+      } else {
+        // 2. Open the gateway checkout with the order id we were issued.
+        await rzp.checkout(
+          key: order['key_id'] as String,
+          orderId: order['gateway_order_id'] as String,
+          amountPaise: (order['amount'] as num).toDouble().round() * 100,
+          currency: order['currency'] as String,
+          description: 'Booking ${widget.booking.id}',
+        );
+        // 3. Wait for the signed webhook to settle the order.
+        await _service.pollPaymentStatus(order['payment_order_id'] as int, widget.booking.id);
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -60,6 +78,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           ),
         );
       }
+    } finally {
+      rzp.close();
     }
     if (mounted) setState(() => _isProcessing = false);
   }

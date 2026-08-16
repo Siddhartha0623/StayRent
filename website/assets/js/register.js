@@ -773,7 +773,6 @@
           if (res.body.success && res.body.data) {
             var data = res.body.data;
             try {
-              localStorage.setItem("stayrent_token", data.token);
               localStorage.setItem("stayrent_user", JSON.stringify(data.user));
             } catch (err) { /* storage full / private mode */ }
             showSuccess(data.user);

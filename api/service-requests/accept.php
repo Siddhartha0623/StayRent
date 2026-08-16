@@ -65,11 +65,9 @@ try {
     }
 
     // Calculate commission
-    $catStmt = $db->prepare("SELECT commission_rate FROM service_categories WHERE id = :cid");
-    $catStmt->execute([':cid' => $req['category_id']]);
-    $cat = $catStmt->fetch();
     $serviceAmount = (float) ($input['service_amount'] ?? 0);
-    $commission = $serviceAmount * ((float) $cat['commission_rate'] / 100);
+    $rate = commission_rate_for_category($db, (int) $req['category_id']);
+    $commission = round($serviceAmount * $rate / 100, 2);
     $payout = $serviceAmount - $commission;
 
     // Update

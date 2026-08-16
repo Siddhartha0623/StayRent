@@ -67,6 +67,9 @@ class ApiConstants {
   static const String currentSubscription = '/subscriptions/current.php';
   static const String cancelSubscription = '/subscriptions/cancel.php';
 
+  // Payments (server-side order lifecycle)
+  static String paymentStatus(String paymentOrderId) => '/payments/status.php?payment_order_id=$paymentOrderId';
+
   // Messages
   static const String conversations = '/messages/conversations.php';
   static String conversationMessages(String id) => '/messages/list.php?conversation_id=$id';

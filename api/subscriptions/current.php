@@ -36,6 +36,42 @@ try {
     $propertyCount = (int) $propStmt->fetch()['cnt'];
 
     if (!$sub) {
+        // No active sub - surface a pending one (paid, awaiting webhook confirm)
+        $pendStmt = $db->prepare("
+            SELECT os.*, sp.name AS plan_name, sp.slug AS plan_slug,
+                   sp.max_properties, sp.features
+            FROM owner_subscriptions os
+            JOIN subscription_plans sp ON sp.id = os.plan_id
+            WHERE os.owner_id = :uid AND os.status = 'pending'
+            ORDER BY os.id DESC LIMIT 1
+        ");
+        $pendStmt->execute([':uid' => $user['id']]);
+        $pending = $pendStmt->fetch();
+
+        if ($pending) {
+            sendSuccess([
+                'has_subscription'  => true,
+                'subscription'      => [
+                    'id'             => (int) $pending['id'],
+                    'status'         => 'pending',
+                    'start_date'     => $pending['start_date'],
+                    'end_date'       => $pending['end_date'],
+                    'days_remaining' => 0,
+                    'payment_amount' => (float) $pending['payment_amount'],
+                    'payment_method' => $pending['payment_method'],
+                ],
+                'plan'              => [
+                    'id'             => (int) $pending['plan_id'],
+                    'name'           => $pending['plan_name'],
+                    'slug'           => $pending['plan_slug'],
+                    'max_properties' => (int) $pending['max_properties'],
+                    'features'       => $pending['features'] ? json_decode($pending['features'], true) : [],
+                ],
+                'property_count'    => $propertyCount,
+            ]);
+            return;
+        }
+
         sendSuccess([
             'has_subscription'  => false,
             'property_count'    => $propertyCount,

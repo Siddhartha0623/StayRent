@@ -377,6 +377,8 @@ input, select, textarea { font-family: inherit; }
 .badge-completed { background: rgba(52, 211, 153, 0.12); color: #86EFAC; border-color: rgba(52, 211, 153, 0.3); }
 .badge-cancelled { background: rgba(255, 107, 107, 0.12); color: #FF8F8F; border-color: rgba(255, 107, 107, 0.3); }
 .badge-verified { background: rgba(45, 212, 191, 0.12); color: #2DD4BF; border-color: rgba(45, 212, 191, 0.3); }
+.badge-paid { background: rgba(52, 211, 153, 0.14); color: #6EE7B7; border-color: rgba(52, 211, 153, 0.35); }
+.badge-unpaid { background: rgba(148, 163, 184, 0.12); color: #CBD5E1; border-color: rgba(148, 163, 184, 0.3); }
 
 /* ============================================================
    LISTS / ROWS
@@ -751,10 +753,12 @@ input, select, textarea { font-family: inherit; }
 }
 .tb-menu.open { opacity: 1; transform: none; pointer-events: auto; }
 .tb-menu-head {
-  display: flex; align-items: center; gap: 12px;
+  display: flex; align-items: center; gap: 12px; min-width: 0;
   padding: 8px 8px 12px; border-bottom: 1px solid var(--line); margin-bottom: 6px;
 }
+.tb-menu-head > div { min-width: 0; overflow: hidden; }
 .tb-menu-head .pm-avatar { width: 42px; height: 42px; font-size: 0.95rem; }
+.tb-menu-head .pm-name, .tb-menu-head .pm-role { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-menu a {
   display: flex; align-items: center; gap: 12px;
   padding: 10px 12px; border-radius: 11px;
@@ -893,8 +897,9 @@ input, select, textarea { font-family: inherit; }
 .food-list-item .fli-main { flex: 1; min-width: 0; }
 .food-list-item .fli-title { font-size: 0.84rem; font-weight: 700; color: #fff; }
 .food-list-item .fli-sub { font-size: 0.72rem; color: var(--text-3); margin-top: 3px; }
-.food-list-item .fli-side { text-align: right; flex: none; }
+.food-list-item .fli-side { text-align: right; flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .food-list-item .fli-amount { font-size: 0.92rem; font-weight: 800; color: var(--accent); }
+.food-list-item .food-list-actions { flex-basis: 100%; display: flex; justify-content: flex-end; gap: 8px; }
 
 .food-modal {
   position: fixed; inset: 0; z-index: 1200; display: none;

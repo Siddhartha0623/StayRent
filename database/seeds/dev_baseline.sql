@@ -26,9 +26,20 @@
 -- Login users: demo.owner@stayrent.test (owner),
 --              priya.homekitchen@demo.stayrent / saffron.hotel@demo.stayrent
 --              (service providers). The 16 numbered providers never log in.
+-- The seeded admin (admin@stayrent.com / Admin@123) lives here too — it is
+-- NOT part of production schema.sql, so a production install never ships a
+-- well-known admin credential.
 -- ============================================================
 
 SET @demo_hash = '$2y$10$S9qX64OA2UDw7T9F3jScXuUBbEQ1tynQAdQx.Z25FiQZNL7TWEjBS';
+
+-- ──────────────────────────────────────────────────────────────
+-- 0. ADMIN (dev/test only; schema.sql intentionally has no default admin)
+-- ──────────────────────────────────────────────────────────────
+INSERT INTO users (uuid, full_name, email, phone, password_hash, role, is_verified, is_active) VALUES
+('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 'Super Admin', 'admin@stayrent.com', '+919999999999',
+ '$2y$12$WDaYYVthes6AB7iNh.HATOHVvlwa0bi6a.qznfwgKrFi8tmVu.owu', 'admin', 1, 1)
+ON DUPLICATE KEY UPDATE full_name = VALUES(full_name);
 
 -- ──────────────────────────────────────────────────────────────
 -- 1. USERS (16 demo providers + 2 food providers + 1 demo owner)

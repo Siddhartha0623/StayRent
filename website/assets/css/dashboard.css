@@ -135,6 +135,9 @@
   padding: 24px;
 }
 
+.sd-grid > .dash-panel,
+.dash-grid > .dash-panel { min-width: 0; }
+
 .dash-panel h3 {
   font-size: 1.05rem;
   font-weight: 600;

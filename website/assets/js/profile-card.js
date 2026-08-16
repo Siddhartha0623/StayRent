@@ -66,13 +66,10 @@
     var hosts = qa(".profile-card-host");
     if (!hosts.length) return;
 
-    var token = localStorage.getItem("stayrent_token");
     var userRaw = localStorage.getItem("stayrent_user");
-    if (!token || !userRaw) return; // hosts stay hidden via CSS
+    if (!userRaw) return; // hosts stay hidden via CSS
 
-    fetch("/api/users/completion.php", {
-      headers: { Authorization: "Bearer " + token },
-    })
+    fetch("/api/users/completion.php")
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); })
       .then(function (res) {
         if (res.body.success) {

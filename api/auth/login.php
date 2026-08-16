@@ -99,6 +99,15 @@ try {
     $updateStmt = $db->prepare("UPDATE users SET last_login_at = :now WHERE id = :id");
     $updateStmt->execute([':now' => $now, ':id' => $user['id']]);
 
+    // ─── Set HttpOnly auth cookie for same-origin web clients ──
+    setcookie('stayrent_token', $token, [
+        'expires'  => time() + JWT_EXPIRY,
+        'path'     => '/',
+        'secure'   => (APP_ENV === 'production'),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+
     // ─── Build response (remove password hash) ──────────────
     unset($user['password_hash']);
     $user['is_verified'] = (bool) $user['is_verified'];

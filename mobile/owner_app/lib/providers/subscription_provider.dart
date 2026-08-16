@@ -55,10 +55,25 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
     }
   }
 
-  Future<bool> subscribe(int planId, {String? paymentMethod}) async {
+  /// Returns the gateway checkout payload when the server created a pending
+  /// (razorpay) subscription, or null when the subscription was activated
+  /// immediately (manual driver / free plan).
+  Future<Map<String, dynamic>?> subscribe(int planId, {String? paymentMethod}) async {
     state = state.copyWith(loading: true);
     try {
-      await _service.subscribe(planId, paymentMethod: paymentMethod);
+      final checkout = await _service.subscribe(planId, paymentMethod: paymentMethod);
+      await fetchCurrentSubscription();
+      return checkout;
+    } catch (e) {
+      state = state.copyWith(loading: false, error: e.toString());
+      return null;
+    }
+  }
+
+  Future<bool> confirmSubscription(int paymentOrderId) async {
+    state = state.copyWith(loading: true);
+    try {
+      await _service.pollPaymentStatus(paymentOrderId);
       await fetchCurrentSubscription();
       return true;
     } catch (e) {

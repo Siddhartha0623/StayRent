@@ -35,8 +35,12 @@
     return API_BASE + path;
   }
 
-  /* ─── Auth state ─── */
-  var authToken = localStorage.getItem("stayrent_token");
+  /* ─── Auth state ───
+   * The JWT lives in an HttpOnly cookie set by the server on login/register,
+   * so it is never readable from JS. "Logged in" for the UI is indicated by
+   * the non-sensitive stayrent_user profile object in localStorage; the
+   * cookie (sent automatically with same-origin requests) is what actually
+   * authenticates API calls. */
   var authUser = null;
 
   try {
@@ -44,13 +48,23 @@
     if (stored) authUser = JSON.parse(stored);
   } catch (e) { /* ignore */ }
 
-  function getToken() { return authToken; }
+  function getToken() { return null; }
 
   function setAuth(token, user) {
-    authToken = token;
     authUser = user;
-    if (token) { localStorage.setItem("stayrent_token", token); } else { localStorage.removeItem("stayrent_token"); }
     if (user) { localStorage.setItem("stayrent_user", JSON.stringify(user)); } else { localStorage.removeItem("stayrent_user"); }
+  }
+
+  /* Shared logout: revoke the server-side token (which also clears the
+   * HttpOnly cookie), then clear local UI state and redirect. */
+  function stayRentLogout(redirect) {
+    fetch("/api/auth/logout.php", { method: "POST" })
+      .catch(function () { /* cookie cleared server-side even if the reply fails */ })
+      .finally(function () {
+        localStorage.removeItem("stayrent_token");
+        localStorage.removeItem("stayrent_user");
+        window.location.href = redirect || "/";
+      });
   }
 
   function redirectByRole(role) {
@@ -66,7 +80,7 @@
   /* ─── Logged-in nav chip (avatar + profile link + logout) ─── */
   function renderNavUser() {
     // Re-read fresh auth so the chip always reflects the latest stored user
-    if (!authToken) return;
+    if (!authUser) return;
     var authUser = null;
     try { var stored = localStorage.getItem("stayrent_user"); if (stored) authUser = JSON.parse(stored); } catch (e) { /* ignore */ }
     if (!authUser) return;
@@ -135,18 +149,12 @@
     }
     if (e.target.closest("[data-nav-logout]")) {
       e.preventDefault();
-      setAuth(null, null);
-      showToast("You have been logged out.", "success");
-      renderNavUserReset();
+      stayRentLogout();
       return;
     }
     var openMenus = document.querySelectorAll(".nav-user-menu.open");
     for (var j = 0; j < openMenus.length; j++) openMenus[j].classList.remove("open");
   });
-
-  function renderNavUserReset() {
-    window.location.href = "/";
-  }
 
   /* ─── Modal system ─── */
   function openModal(id) {
@@ -415,7 +423,7 @@
     e.preventDefault();
     var modal = target.getAttribute("data-modal");
     if (modal === "list-property") {
-      if (authToken && authUser && authUser.role === "owner") {
+      if (authUser && authUser.role === "owner") {
         window.location.href = "/owner/dashboard?create=1";
       } else {
         openModal("modalListProperty");
@@ -1258,7 +1266,7 @@
     if (!w) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!authToken) {
+    if (!authUser) {
       openModal("modalLogin");
       showToast("Sign in as a student to save properties.", "info");
       return;
@@ -1266,7 +1274,7 @@
     var pid = w.getAttribute("data-wish");
     fetch(apiUrl("/favorites/toggle.php"), {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + authToken },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ property_id: parseInt(pid, 10) }),
     })
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); })
@@ -1286,7 +1294,7 @@
     var b = e.target.closest(".srch-book");
     if (!b) return;
     e.preventDefault();
-    if (!authToken) {
+    if (!authUser) {
       openModal("modalLogin");
       showToast("Sign in as a student to book a stay.", "info");
       return;
@@ -1298,7 +1306,7 @@
     var today = new Date().toISOString().slice(0, 10);
     fetch(apiUrl("/bookings/create.php"), {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + authToken },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ property_id: parseInt(pid, 10), start_date: today, notes: "Booked from search" }),
     })
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); })
@@ -1324,7 +1332,7 @@
   setupSearchModal();
 
   /* ─── If user is already logged in on page load ─── */
-  if (authToken && authUser) {
+  if (authUser) {
     console.log("[StayRent] User already signed in:", authUser.full_name, "(", authUser.role, ")");
     renderNavUser();
   }
@@ -1342,4 +1350,6 @@
   } catch (e) {
     console.warn("[StayRent] Could not read URL params:", e);
   }
+
+  window.stayRentLogout = stayRentLogout;
 })();

@@ -43,6 +43,7 @@ if ($scope === '' || $scope === 'subscriptions') {
             'student_phone'  => $s['student_phone'],
             'plan_name'      => $s['plan_name'],
             'status'         => $s['status'],
+            'payment_status' => $s['payment_status'],
             'start_date'     => $s['start_date'],
             'end_date'       => $s['end_date'],
             'total_amount'   => (float) $s['total_amount'],
@@ -77,6 +78,7 @@ if ($scope === '' || $scope === 'orders') {
             'scheduled_time' => $o['scheduled_time'],
             'amount'         => (float) $o['amount'],
             'status'         => $o['status'],
+            'payment_status' => $o['payment_status'],
             'address'        => $o['address'],
             'created_at'     => $o['created_at'],
         ];

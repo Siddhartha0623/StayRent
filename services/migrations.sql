@@ -60,9 +60,9 @@ CREATE TABLE IF NOT EXISTS service_request_declines (
 
 -- 5. Full 12-service catalogue (Water Supplier, Laundry, Gas Cylinder Delivery)
 INSERT IGNORE INTO service_categories (name, slug, description, icon, commission_rate) VALUES
-('Water Supplier',      'water-supplier',   'Home drinking water supply',      'fa-tint',   10.00),
-('Laundry',             'laundry',          'Washing and ironing services',    'fa-shirt',  10.00),
-('Gas Cylinder Delivery','gas-cylinder',    'LPG cylinder home delivery',      'fa-fire',   10.00);
+('Water Supplier',      'water-supplier',   'Home drinking water supply',      'fa-tint',   5.00),
+('Laundry',             'laundry',          'Washing and ironing services',    'fa-shirt',  5.00),
+('Gas Cylinder Delivery','gas-cylinder',    'LPG cylinder home delivery',      'fa-fire',   5.00);
 
 -- 6. Backfill wallets from already-completed service requests
 INSERT INTO provider_wallets (provider_id, balance, total_earned, total_withdrawn)

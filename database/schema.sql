@@ -164,7 +164,7 @@ CREATE TABLE IF NOT EXISTS owner_subscriptions (
     plan_id         INT UNSIGNED NOT NULL,
     start_date      DATE NOT NULL,
     end_date        DATE NOT NULL,
-    status          ENUM('active','expired','cancelled') NOT NULL DEFAULT 'active',
+    status          ENUM('pending','active','expired','cancelled') NOT NULL DEFAULT 'active',
     payment_amount  DECIMAL(10,2) NOT NULL DEFAULT 0,
     payment_method  VARCHAR(50) DEFAULT NULL,
     payment_reference VARCHAR(255) DEFAULT NULL,
@@ -495,21 +495,29 @@ CREATE TABLE IF NOT EXISTS provider_withdrawals (
 -- 21. COMMISSIONS (platform earnings from services)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS commissions (
-    id                  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    service_request_id  INT UNSIGNED NOT NULL,
-    provider_id         INT UNSIGNED NOT NULL,
-    service_amount      DECIMAL(10,2) NOT NULL,
-    commission_rate     DECIMAL(5,2) NOT NULL,
-    commission_amount   DECIMAL(10,2) NOT NULL,
-    status              ENUM('pending','deducted','paid') NOT NULL DEFAULT 'pending',
-    paid_at             TIMESTAMP NULL DEFAULT NULL,
-    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    id                    INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    service_request_id    INT UNSIGNED DEFAULT NULL,
+    food_order_id         INT UNSIGNED DEFAULT NULL,
+    food_subscription_id  INT UNSIGNED DEFAULT NULL,
+    source                ENUM('service','food_order','food_subscription') NOT NULL DEFAULT 'service',
+    provider_id           INT UNSIGNED NOT NULL,
+    service_amount        DECIMAL(10,2) NOT NULL,
+    commission_rate       DECIMAL(5,2) NOT NULL,
+    commission_amount     DECIMAL(10,2) NOT NULL,
+    status                ENUM('pending','deducted','paid','refunded') NOT NULL DEFAULT 'pending',
+    paid_at               TIMESTAMP NULL DEFAULT NULL,
+    created_at            TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at            TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
-    INDEX idx_comm_request (service_request_id),
+    UNIQUE KEY uk_comm_request (service_request_id),
+    UNIQUE KEY uk_comm_food_order (food_order_id),
+    UNIQUE KEY uk_comm_food_subscription (food_subscription_id),
     INDEX idx_comm_provider (provider_id),
     INDEX idx_comm_status (status),
+    INDEX idx_comm_source (source),
     CONSTRAINT fk_comm_request FOREIGN KEY (service_request_id) REFERENCES service_requests(id) ON DELETE CASCADE,
+    CONSTRAINT fk_comm_food_order FOREIGN KEY (food_order_id) REFERENCES food_orders(id) ON DELETE CASCADE,
+    CONSTRAINT fk_comm_food_subscription FOREIGN KEY (food_subscription_id) REFERENCES food_subscriptions(id) ON DELETE CASCADE,
     CONSTRAINT fk_comm_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
@@ -542,6 +550,10 @@ CREATE TABLE IF NOT EXISTS payments (
     id                  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id             INT UNSIGNED NOT NULL,
     subscription_id     INT UNSIGNED DEFAULT NULL,
+    booking_id          INT UNSIGNED DEFAULT NULL,
+    food_order_id       INT UNSIGNED DEFAULT NULL,
+    food_subscription_id INT UNSIGNED DEFAULT NULL,
+    payment_order_id    INT UNSIGNED DEFAULT NULL,
     amount              DECIMAL(10,2) NOT NULL,
     payment_method      VARCHAR(50) DEFAULT NULL,
     payment_gateway     VARCHAR(50) DEFAULT NULL,
@@ -554,8 +566,99 @@ CREATE TABLE IF NOT EXISTS payments (
 
     INDEX idx_pay_user (user_id),
     INDEX idx_pay_status (status),
+    INDEX idx_pay_booking (booking_id),
+    INDEX idx_pay_food_order (food_order_id),
+    INDEX idx_pay_food_sub (food_subscription_id),
+    INDEX idx_pay_txn (transaction_id),
     CONSTRAINT fk_pay_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_pay_subscription FOREIGN KEY (subscription_id) REFERENCES owner_subscriptions(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- 23b. PAYMENT_ORDERS (server-side verified payment lifecycle)
+-- CREATED -> PAID/VERIFIED (via signed gateway webhook). Wallet credits and
+-- entity confirmations happen only after the 'paid' transition. Client-submitted
+-- transaction ids are never treated as proof of payment.
+CREATE TABLE IF NOT EXISTS payment_orders (
+    id                 INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id            INT UNSIGNED NOT NULL,
+    kind               ENUM('booking','subscription','food_order','food_subscription') NOT NULL,
+    ref_id             INT UNSIGNED NOT NULL,
+    amount             DECIMAL(10,2) NOT NULL,
+    currency           CHAR(3) NOT NULL DEFAULT 'INR',
+    gateway            ENUM('razorpay','manual') NOT NULL,
+    gateway_order_id   VARCHAR(64) DEFAULT NULL,
+    gateway_payment_id VARCHAR(64) DEFAULT NULL,
+    status             ENUM('created','paid','failed','expired','refunded') NOT NULL DEFAULT 'created',
+    receipt            VARCHAR(64) NOT NULL,
+    event_type         VARCHAR(64) DEFAULT NULL,
+    paid_at            TIMESTAMP NULL DEFAULT NULL,
+    refunded_at        TIMESTAMP NULL DEFAULT NULL,
+    created_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uk_po_receipt (receipt),
+    UNIQUE KEY uk_po_gateway_order (gateway_order_id),
+    UNIQUE KEY uk_po_gateway_payment (gateway_payment_id),
+    INDEX idx_po_user (user_id),
+    INDEX idx_po_ref (kind, ref_id, status),
+    CONSTRAINT fk_po_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 23c. PAYMENT_REFUNDS (gateway refund events)
+-- One row per gateway refund id (uk_pr_gateway_refund). A refunded payment is a
+-- first-class terminal state: payment_orders.status = 'refunded' (+ refunded_at).
+-- Wallet/commission reversals for the refunded entity are recorded here and in
+-- wallet_transactions.
+CREATE TABLE IF NOT EXISTS payment_refunds (
+    id                 INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    payment_order_id   INT UNSIGNED DEFAULT NULL,
+    payment_id         INT UNSIGNED DEFAULT NULL,
+    user_id            INT UNSIGNED NOT NULL,
+    kind               ENUM('booking','subscription','food_order','food_subscription') DEFAULT NULL,
+    ref_id             INT UNSIGNED DEFAULT NULL,
+    amount             DECIMAL(10,2) NOT NULL,
+    currency           CHAR(3) NOT NULL DEFAULT 'INR',
+    gateway_payment_id VARCHAR(64) NOT NULL,
+    gateway_refund_id  VARCHAR(64) NOT NULL,
+    status             ENUM('refunded') NOT NULL DEFAULT 'refunded',
+    metadata           JSON DEFAULT NULL,
+    created_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uk_pr_gateway_refund (gateway_refund_id),
+    INDEX idx_pr_po (payment_order_id),
+    INDEX idx_pr_payment (payment_id),
+    CONSTRAINT fk_pr_po FOREIGN KEY (payment_order_id) REFERENCES payment_orders(id) ON DELETE SET NULL,
+    CONSTRAINT fk_pr_pay FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- 23d. WALLET_TRANSACTIONS (per-provider append-only financial audit ledger)
+-- Every wallet movement (service/food payout credit, refund debit, withdrawal
+-- hold/release) MUST append a row here so the full history is verifiable.
+-- uk_wt_credit (source, source_id, kind) is a DB-level idempotency guard:
+-- a replayed completion / capture / refund can never mutate a wallet twice for
+-- the same entity. uk_wt_gateway_refund ties each refund debit to the gateway
+-- refund event that caused it.
+CREATE TABLE IF NOT EXISTS wallet_transactions (
+    id                 INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    provider_id        INT UNSIGNED NOT NULL,
+    kind               ENUM('credit','debit','hold','release') NOT NULL,
+    amount             DECIMAL(10,2) NOT NULL,
+    balance_after      DECIMAL(10,2) NOT NULL,
+    source             ENUM('service','food_order','food_subscription','refund','withdrawal') NOT NULL,
+    source_id          INT UNSIGNED NOT NULL,
+    payment_order_id   INT UNSIGNED DEFAULT NULL,
+    withdrawal_id      INT UNSIGNED DEFAULT NULL,
+    commission_id      INT UNSIGNED DEFAULT NULL,
+    gateway_payment_id VARCHAR(64) DEFAULT NULL,
+    gateway_refund_id  VARCHAR(64) DEFAULT NULL,
+    description        VARCHAR(255) DEFAULT NULL,
+    metadata           JSON DEFAULT NULL,
+    created_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uk_wt_credit (source, source_id, kind),
+    UNIQUE KEY uk_wt_gateway_refund (gateway_refund_id),
+    INDEX idx_wt_provider (provider_id, created_at),
+    CONSTRAINT fk_wt_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ============================================================
@@ -747,11 +850,10 @@ CREATE TABLE IF NOT EXISTS platform_settings (
 -- SEED DATA
 -- ============================================================
 
--- Default admin user (password: Admin@123)
-INSERT INTO users (uuid, full_name, email, phone, password_hash, role, is_verified, is_active) VALUES
-('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 'Super Admin', 'admin@stayrent.com', '+919999999999',
- '$2y$12$WDaYYVthes6AB7iNh.HATOHVvlwa0bi6a.qznfwgKrFi8tmVu.owu', 'admin', 1, 1)
-ON DUPLICATE KEY UPDATE full_name = VALUES(full_name);
+-- NOTE: No default admin account is seeded here. Production must create
+-- its own admin (see docs/DEPLOYMENT_GUIDE.md). Dev/test builds that need
+-- the well-known admin@stayrent.com / Admin@123 account load it from
+-- database/seeds/dev_baseline.sql instead.
 
 -- Property Types
 INSERT INTO property_types (name, slug, icon) VALUES
@@ -804,14 +906,16 @@ INSERT INTO amenities (name, icon, category) VALUES
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
 -- Service Categories (premium 8-service catalog)
+-- Commission rates are explicit per provider type: 5% for general services,
+-- 10% for food providers (Home Cook / Home Kitchen).
 INSERT INTO service_categories (name, slug, description, icon, commission_rate) VALUES
-('Water Supplier', 'water-supplier', 'Home drinking water supply', 'fa-tint', 10.00),
-('Electrician', 'electrician', 'Electrical repairs, wiring, installations', 'bolt', 10.00),
-('Plumber', 'plumber', 'Pipe repair, leakage fixing, installations', 'plumbing', 10.00),
-('House Cleaning', 'house-cleaning', 'Home cleaning, deep cleaning, sofa cleaning', 'cleaning_services', 10.00),
-('Carpenter', 'carpenter', 'Furniture repair, woodwork, installations', 'carpenter', 10.00),
-('AC Repair', 'ac-repair', 'AC installation, servicing, gas refilling', 'ac_unit', 10.00),
-('TV Repair', 'tv-repair', 'TV, display, set-top box and audio repairs', 'live_tv', 10.00),
+('Water Supplier', 'water-supplier', 'Home drinking water supply', 'fa-tint', 5.00),
+('Electrician', 'electrician', 'Electrical repairs, wiring, installations', 'bolt', 5.00),
+('Plumber', 'plumber', 'Pipe repair, leakage fixing, installations', 'plumbing', 5.00),
+('House Cleaning', 'house-cleaning', 'Home cleaning, deep cleaning, sofa cleaning', 'cleaning_services', 5.00),
+('Carpenter', 'carpenter', 'Furniture repair, woodwork, installations', 'carpenter', 5.00),
+('AC Repair', 'ac-repair', 'AC installation, servicing, gas refilling', 'ac_unit', 5.00),
+('TV Repair', 'tv-repair', 'TV, display, set-top box and audio repairs', 'live_tv', 5.00),
 ('Home Cook', 'home-cook', 'Daily tiffin, home-cooked meals and meal plans', 'restaurant', 10.00),
 ('Home Kitchen', 'home-kitchen', 'Home kitchens cooking fresh, daily meals and meal plans', 'fa-kitchen-set', 10.00)
 ON DUPLICATE KEY UPDATE name = VALUES(name);
@@ -829,7 +933,7 @@ INSERT INTO platform_settings (setting_key, setting_value, setting_type, descrip
 ('platform_name', 'StayRent', 'string', 'Platform display name'),
 ('platform_email', 'support@stayrent.com', 'string', 'Support email'),
 ('platform_phone', '+91-9999999999', 'string', 'Support phone'),
-('commission_rate', '10', 'int', 'Default service commission percentage'),
+('platform_commission_rate', '5', 'int', 'Default service commission percentage (5%), food providers are 10%'),
 ('min_booking_days', '1', 'int', 'Minimum booking duration in days'),
 ('max_property_images', '3', 'int', 'Max images per property'),
 ('emergency_police_number', '100', 'string', 'Police emergency number'),
@@ -974,17 +1078,20 @@ CREATE TABLE IF NOT EXISTS food_subscriptions (
     student_id   INT UNSIGNED NOT NULL,
     provider_id  INT UNSIGNED NOT NULL,
     plan_id      INT UNSIGNED NOT NULL,
-    status       ENUM('active','paused','cancelled','expired') NOT NULL DEFAULT 'active',
+    status       ENUM('active','paused','cancelled','expired','completed') NOT NULL DEFAULT 'active',
     start_date   DATE NOT NULL,
     end_date     DATE NOT NULL,
     total_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
     address      TEXT DEFAULT NULL,
+    payment_status ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid',
+    paid_at      TIMESTAMP NULL DEFAULT NULL,
     created_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     INDEX idx_fsub_student (student_id),
     INDEX idx_fsub_provider (provider_id),
     INDEX idx_fsub_status (status),
+    INDEX idx_fsub_payment (payment_status),
     CONSTRAINT fk_fsub_student  FOREIGN KEY (student_id)  REFERENCES users(id)             ON DELETE CASCADE,
     CONSTRAINT fk_fsub_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE,
     CONSTRAINT fk_fsub_plan     FOREIGN KEY (plan_id)     REFERENCES meal_plans(id)        ON DELETE RESTRICT
@@ -1004,12 +1111,16 @@ CREATE TABLE IF NOT EXISTS food_orders (
     amount         DECIMAL(10,2) NOT NULL DEFAULT 0,
     status         ENUM('pending','accepted','completed','cancelled') NOT NULL DEFAULT 'pending',
     address        TEXT DEFAULT NULL,
+    payment_status ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid',
+    paid_at        TIMESTAMP NULL DEFAULT NULL,
+    completed_at   TIMESTAMP NULL DEFAULT NULL,
     created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     INDEX idx_ford_student (student_id),
     INDEX idx_ford_provider (provider_id),
     INDEX idx_ford_status (status),
+    INDEX idx_ford_payment (payment_status),
     CONSTRAINT fk_ford_student  FOREIGN KEY (student_id)  REFERENCES users(id)             ON DELETE CASCADE,
     CONSTRAINT fk_ford_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE,
     CONSTRAINT fk_ford_plan     FOREIGN KEY (plan_id)     REFERENCES meal_plans(id)        ON DELETE SET NULL

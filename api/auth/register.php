@@ -262,6 +262,15 @@ try {
         ':now'     => $now,
     ]);
 
+    // ─── Set HttpOnly auth cookie for same-origin web clients ──
+    setcookie('stayrent_token', $token, [
+        'expires'  => time() + JWT_EXPIRY,
+        'path'     => '/',
+        'secure'   => (APP_ENV === 'production'),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+
     // ─── Build user response ────────────────────────────────
     $user = [
         'id'            => $userId,

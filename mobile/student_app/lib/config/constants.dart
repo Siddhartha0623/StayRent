@@ -50,6 +50,10 @@ class ApiConstants {
   static const String cancelBooking = '/bookings/cancel.php';
   static const String payBooking = '/bookings/payment.php';
 
+  // Payments (server-side order lifecycle)
+  static const String createPaymentOrder = '/payments/create-order.php';
+  static String paymentStatus(String paymentOrderId) => '/payments/status.php?payment_order_id=$paymentOrderId';
+
   // Favorites
   static const String favorites = '/favorites/list.php';
   static const String toggleFavorite = '/favorites/toggle.php';

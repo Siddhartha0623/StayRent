@@ -10,7 +10,6 @@
   function qa(s, p) { return (p || document).querySelectorAll(s); }
 
   var auth = (window.StayRentRoute && StayRentRoute.getAuth()) || { token: null, user: null };
-  var token = auth.token;
   var user = auth.user;
 
   /* Guard: any signed-in user may view this dashboard. Role-specific
@@ -74,7 +73,7 @@
   }
 
   function api(path) {
-    return fetch("/api" + path, { headers: { Authorization: "Bearer " + token } });
+    return fetch("/api" + path);
   }
 
   function onUnauthorized() {
@@ -302,6 +301,7 @@
     var logout = e.target.closest("[data-logout]");
     if (!logout) return;
     e.preventDefault();
+    if (window.stayRentLogout) { window.stayRentLogout(); return; }
     localStorage.removeItem("stayrent_token");
     localStorage.removeItem("stayrent_user");
     showToast("You have been signed out.", "info");

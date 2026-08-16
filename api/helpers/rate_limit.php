@@ -22,10 +22,18 @@
  */
 function rateLimit(string $key, int $maxAttempts = 60, int $windowSecs = 60, string $scope = 'ip'): void
 {
-    $ip = $_SERVER['HTTP_X_FORWARDED_FOR']
-        ?? $_SERVER['HTTP_X_REAL_IP']
-        ?? $_SERVER['REMOTE_ADDR']
-        ?? '0.0.0.0';
+    // Client-supplied X-Forwarded-For is spoofable, so proxy headers are only
+    // trusted when TRUST_PROXY=1 is explicitly set (i.e. we know a reverse
+    // proxy strips the header before forwarding). Otherwise use the socket
+    // peer address, which cannot be forged by the client.
+    if (env('TRUST_PROXY', false)) {
+        $ip = $_SERVER['HTTP_X_FORWARDED_FOR']
+            ?? $_SERVER['HTTP_X_REAL_IP']
+            ?? $_SERVER['REMOTE_ADDR']
+            ?? '0.0.0.0';
+    } else {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    }
 
     // Normalize IP (take first if comma-separated)
     if (str_contains($ip, ',')) {

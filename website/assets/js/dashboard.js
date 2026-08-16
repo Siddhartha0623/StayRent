@@ -29,9 +29,8 @@
     }, 4000);
   }
 
-  /* ─── Auth guard ─── */
+  /* ─── Auth guard (JWT rides in the HttpOnly cookie) ─── */
   var auth = (window.StayRentRoute && StayRentRoute.getAuth()) || { token: null, user: null };
-  var token = auth.token;
   var user = auth.user;
 
   var alertEl = q("#dashAlert");
@@ -142,7 +141,7 @@
     if (loading) loading.classList.remove("hide");
     if (content) content.style.display = "none";
 
-    fetch("/api/owner/dashboard.php", { headers: { Authorization: "Bearer " + token } })
+    fetch("/api/owner/dashboard.php")
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); })
       .then(function (res) {
         if (loading) loading.classList.add("hide");
@@ -153,7 +152,6 @@
           renderSubscription(data.subscription);
           renderBookings(data.recent_bookings);
         } else if (res.status === 401) {
-          localStorage.removeItem("stayrent_token");
           localStorage.removeItem("stayrent_user");
           window.location.href = "/?login=1";
         } else if (res.status === 403) {
@@ -681,7 +679,6 @@
 
       var xhr = new XMLHttpRequest();
       xhr.open("POST", "/api/properties/create.php");
-      xhr.setRequestHeader("Authorization", "Bearer " + token);
 
       xhr.upload.addEventListener("progress", function (ev) {
         if (!ev.lengthComputable) return;
@@ -720,7 +717,6 @@
         } else if (xhr.status === 403) {
           createError.textContent = (res && res.message) || "You need an active subscription to list properties.";
         } else if (xhr.status === 401) {
-          localStorage.removeItem("stayrent_token");
           localStorage.removeItem("stayrent_user");
           window.location.href = "/?login=1";
         } else {
@@ -764,6 +760,7 @@
     var logout = e.target.closest("[data-logout]");
     if (!logout) return;
     e.preventDefault();
+    if (window.stayRentLogout) { window.stayRentLogout(); return; }
     localStorage.removeItem("stayrent_token");
     localStorage.removeItem("stayrent_user");
     showToast("You have been signed out.", "info");

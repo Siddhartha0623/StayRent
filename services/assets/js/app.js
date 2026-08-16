@@ -1219,6 +1219,16 @@
     if (isOrder) sub += ' · <i class="fa-solid fa-calendar-day"></i> ' + esc(o.scheduled_date || '') + (o.scheduled_time ? ' ' + foodTime(o.scheduled_time) : '');
     else sub += ' · <i class="fa-solid fa-calendar-day"></i> ' + esc(o.start_date || '') + ' → ' + esc(o.end_date || '');
     if (o.address) sub += ' · <i class="fa-solid fa-location-dot"></i> ' + esc(o.address);
+    var paid = (o.payment_status || 'unpaid') === 'paid';
+    var done = ['completed', 'cancelled', 'expired'].indexOf(o.status) !== -1;
+    var actions = '';
+    if (paid && !done) {
+      var lbl = isOrder ? 'Mark Delivered' : 'Mark Complete';
+      actions =
+        '<div class="food-list-actions">' +
+          '<button type="button" class="btn btn-success btn-sm" data-food-mark="' + esc(o.status === 'accepted' ? 'delivered' : 'completed') + '" data-food-kind="' + (isOrder ? 'order' : 'subscription') + '" data-food-id="' + o.id + '"><i class="fa-solid fa-check"></i> ' + lbl + '</button>' +
+        '</div>';
+    }
     return (
       '<div class="food-list-item">' +
         '<div class="fli-ic ' + (isOrder ? 'order' : 'subscription') + '"><i class="fa-solid ' + icon + '"></i></div>' +
@@ -1229,7 +1239,9 @@
         '<div class="fli-side">' +
           '<div class="fli-amount">' + money(o.total_amount !== undefined ? o.total_amount : o.amount) + '</div>' +
           '<span class="badge badge-' + esc(o.status) + '">' + (FOOD_ORDER_LBL[o.status] || esc(o.status)) + '</span>' +
+          '<span class="badge ' + (paid ? 'badge-paid' : 'badge-unpaid') + '">' + (paid ? 'Paid' : 'Unpaid') + '</span>' +
         '</div>' +
+        actions +
       '</div>'
     );
   }
@@ -1328,6 +1340,27 @@
             }
           }).catch(function () {});
         }
+      });
+    }
+
+    var foodOrdersWrap = $('#foodOrdersList');
+    if (foodOrdersWrap) {
+      foodOrdersWrap.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-food-mark]');
+        if (!btn) return;
+        var kind = btn.getAttribute('data-food-kind');
+        var id = btn.getAttribute('data-food-id');
+        var status = btn.getAttribute('data-food-mark');
+        btn.disabled = true;
+        api('/services/api/food/orders/status.php', { method: 'POST', body: { kind: kind, id: id, status: status } })
+          .then(function (res) {
+            toast(res.message || 'Food ' + kind + ' marked ' + status + '.', 'success');
+            loadFoodOrders();
+          })
+          .catch(function (err) {
+            btn.disabled = false;
+            toast(err.message || 'Could not update food ' + kind + '.', 'error');
+          });
       });
     }
 

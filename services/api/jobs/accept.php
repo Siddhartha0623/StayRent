@@ -63,9 +63,7 @@ try {
 
     if ($serviceAmount <= 0) {
         $serviceAmount = (float) ($prov['base_price'] ?? 0);
-        $cat = $db->prepare("SELECT commission_rate FROM service_categories WHERE id = :cid");
-        $cat->execute([':cid' => $req['category_id']]);
-        $rate = (float) ($cat->fetch()['commission_rate'] ?? 10.0);
+        $rate = commission_rate_for_category($db, (int) $req['category_id']);
         $commission = round($serviceAmount * $rate / 100, 2);
         $payout = round($serviceAmount - $commission, 2);
     }

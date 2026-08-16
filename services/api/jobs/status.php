@@ -7,6 +7,7 @@
  */
 
 require_once __DIR__ . '/../../includes/init.php';
+require_once dirname(__DIR__, 3) . '/api/helpers/payments.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendError('Method not allowed', 405);
@@ -35,12 +36,15 @@ if ($status === 'cancelled' && $reason === '') {
 
 try {
     $db = db();
+    $db->beginTransaction();
 
+    // Lock the request row so concurrent status changes / payouts are serialized.
     $stmt = $db->prepare("SELECT * FROM service_requests WHERE id = :rid AND provider_id = :pid FOR UPDATE");
     $stmt->execute([':rid' => $requestId, ':pid' => $pid]);
     $req = $stmt->fetch();
 
     if (!$req) {
+        $db->rollBack();
         sendError('Job not found for this provider.', 404);
     }
 
@@ -51,32 +55,58 @@ try {
     ];
 
     if (!in_array($status, $validTransitions[$current] ?? [], true)) {
+        $db->rollBack();
         sendError("Cannot change status from '{$current}' to '{$status}'.", 422);
     }
 
     if ($status === 'completed') {
-        $payout = (float) $req['provider_payout'];
-        if ($payout <= 0) {
-            $payout = (float) $req['service_amount'] - (float) $req['platform_commission'];
-            if ($payout < 0) { $payout = 0; }
-        }
-
+        // Guard against double completion: only transition from accepted/in_progress.
         $upd = $db->prepare("
             UPDATE service_requests
             SET status = 'completed', completed_at = NOW(), updated_at = NOW()
-            WHERE id = :rid
+            WHERE id = :rid AND status IN ('accepted', 'in_progress')
         ");
         $upd->execute([':rid' => $requestId]);
+        if ($upd->rowCount() === 0) {
+            $db->rollBack();
+            sendError('This job was already completed.', 422);
+        }
 
-        // Credit wallet (idempotent via INSERT ... ON DUPLICATE)
-        $wallet = $db->prepare("
-            INSERT INTO provider_wallets (provider_id, balance, total_earned, total_withdrawn)
-            VALUES (:pid, :amount, :amount2, 0)
+        // Payout recomputed server-side from the server-stored amount at the
+        // category commission rate (identical math to the mobile complete
+        // endpoint) - the provider never supplies the payout.
+        $rate       = commission_rate_for_category($db, (int) $req['category_id']);
+        $commission = round((float) $req['service_amount'] * $rate / 100, 2);
+        $payout     = round((float) $req['service_amount'] - $commission, 2);
+
+        // Commission record (idempotent per request - uk_comm_request)
+        $comm = $db->prepare("
+            INSERT INTO commissions (service_request_id, provider_id, service_amount, commission_rate, commission_amount, status, source)
+            VALUES (:rid, :pid, :amount, :rate, :comm, 'deducted', 'service')
             ON DUPLICATE KEY UPDATE
-                balance = balance + VALUES(balance),
-                total_earned = total_earned + VALUES(total_earned)
+                commission_amount = VALUES(commission_amount),
+                commission_rate   = VALUES(commission_rate)
         ");
-        $wallet->execute([':pid' => $pid, ':amount' => $payout, ':amount2' => $payout]);
+        $comm->execute([
+            ':rid' => $requestId, ':pid' => $pid,
+            ':amount' => $req['service_amount'], ':rate' => $rate, ':comm' => $commission,
+        ]);
+
+        $selComm = $db->prepare("SELECT id FROM commissions WHERE service_request_id = :id LIMIT 1");
+        $selComm->execute([':id' => $requestId]);
+        $commId = (int) ($selComm->fetchColumn() ?: 0);
+
+        // Credit provider wallet + append the immutable audit row. The
+        // uk_wt_credit (service, request_id, 'credit') unique key enforces
+        // one-payout-per-request: a replayed completion rolls back.
+        payment_wallet_credit($db, $pid, $payout, 'service', $requestId, [
+            'commission_id' => $commId,
+            'description'   => 'Service payout for request #' . $requestId,
+            'metadata'      => [
+                'service_amount' => (float) $req['service_amount'],
+                'commission'     => $commission,
+            ],
+        ]);
 
         // Provider lifetime stats
         $pstats = $db->prepare("
@@ -86,21 +116,6 @@ try {
             WHERE id = :pid
         ");
         $pstats->execute([':pid' => $pid, ':amount' => $payout]);
-
-        // Commission record
-        $cat = $db->prepare("SELECT commission_rate FROM service_categories WHERE id = :cid");
-        $cat->execute([':cid' => $req['category_id']]);
-        $rate = (float) ($cat->fetch()['commission_rate'] ?? 10.0);
-        $commission = round((float) $req['service_amount'] * $rate / 100, 2);
-        $comm = $db->prepare("
-            INSERT INTO commissions (service_request_id, provider_id, service_amount, commission_rate, commission_amount, status)
-            VALUES (:rid, :pid, :amount, :rate, :comm, 'deducted')
-            ON DUPLICATE KEY UPDATE commission_amount = VALUES(commission_amount)
-        ");
-        $comm->execute([
-            ':rid' => $requestId, ':pid' => $pid,
-            ':amount' => $req['service_amount'], ':rate' => $rate, ':comm' => $commission,
-        ]);
 
         svc_notify((int) $req['student_id'], 'Service completed',
             'Your request "' . $req['title'] . '" has been marked completed. Please review your provider.',
@@ -127,8 +142,13 @@ try {
             'booking', ['request_id' => $requestId]);
     }
 
+    $db->commit();
+
     sendSuccess(['request_id' => $requestId, 'status' => $status], 'Job status updated.');
 
 } catch (PDOException $e) {
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
     sendError('Failed to update job status.', 500);
 }

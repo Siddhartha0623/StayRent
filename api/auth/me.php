@@ -47,13 +47,13 @@ try {
 
     // ─── Owner-specific data ────────────────────────────────
     if ($role === 'owner') {
-        // Active subscription
+        // Active subscription (pending = paid, awaiting gateway confirmation)
         $subStmt = $db->prepare("
             SELECT os.*, sp.name AS plan_name, sp.slug AS plan_slug
             FROM owner_subscriptions os
             JOIN subscription_plans sp ON sp.id = os.plan_id
-            WHERE os.owner_id = :owner_id AND os.status = 'active'
-            ORDER BY os.end_date DESC
+            WHERE os.owner_id = :owner_id AND os.status IN ('active', 'pending')
+            ORDER BY (os.status = 'active') DESC, os.end_date DESC
             LIMIT 1
         ");
         $subStmt->execute([':owner_id' => $userId]);

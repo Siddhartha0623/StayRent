@@ -819,6 +819,10 @@ Make a payment for a confirmed booking.
 **Constraints**:
 - Booking must be in `confirmed` status
 
+**Note**: Only works when `PAYMENT_DRIVER=manual` (development/testing). In
+production this endpoint returns HTTP 409 — payments must go through the
+verified lifecycle below.
+
 **Response**:
 ```json
 {
@@ -827,6 +831,53 @@ Make a payment for a confirmed booking.
   "data": { "payment_id": 1, "transaction_id": "UPI123456789" }
 }
 ```
+
+### Verified Payment Lifecycle (Razorpay)
+
+In production every paid entity (booking, owner subscription, food order,
+food subscription) is paid through a server-side order verified by a signed
+webhook. The client never reports its own transaction id as proof of payment.
+
+1. **`POST /api/payments/create-order.php`** (auth: student/citizen/owner)
+   ```json
+   { "kind": "booking" | "food_order" | "food_subscription", "id": 123 }
+   ```
+   Creates a `payment_orders` row (status `created`). The amount is computed
+   server-side. Response:
+   ```json
+   {
+     "success": true,
+     "data": {
+       "payment_order_id": 42,
+       "gateway_order_id": "order_XXXXXXXX",
+       "amount": 2500.00,
+       "currency": "INR",
+       "gateway": "razorpay",
+       "key_id": "rzp_live_XXXX"
+     }
+   }
+   ```
+   (In manual/dev mode `gateway` is `manual` and `gateway_order_id` is a
+   synthetic value; the legacy pay endpoints confirm immediately.)
+
+2. The client completes the Razorpay checkout with `key_id` + `gateway_order_id`.
+
+3. **`POST /api/payments/webhook.php`** (public, signature-protected)
+   Razorpay delivers `payment.captured` / `order.paid` / `payment.failed` /
+   `payment.refunded`. The signature is `HMAC-SHA256(raw body, RAZORPAY_WEBHOOK_SECRET)`
+   in the `x-razorpay-signature` header. On a valid capture the order is marked
+   `paid`, the entity is confirmed (booking `active`, subscription `active`,
+   food order `paid`) and the ledger `payments` row is written. Replays of the
+   same capture are no-ops; amount/currency mismatches are rejected.
+
+4. **`GET /api/payments/status.php?payment_order_id=42`** (auth: owner of order)
+   (or `?kind=booking&id=123`) returns the current order status so the client
+   can refresh after checkout. Never trust the client — only this server-side
+   status is authoritative.
+
+Owner subscription flow: `POST /api/subscriptions/subscribe.php` creates the
+subscription in `pending` state (no payment recorded) and returns the checkout
+payload; it becomes `active` only after the verified webhook.
 
 ---
 
@@ -1078,13 +1129,15 @@ List all active service categories.
       "slug": "electrician",
       "description": "Electrical repairs, wiring, installations",
       "icon": "bolt",
-      "commission_rate": 10.00
+      "commission_rate": 5.00
     }
   ]
 }
 ```
 
-**Seed Data** (10 categories):
+**Seed Data**: General service categories (Electrician, Plumber, Carpenter, AC Repair, etc.) charge **5%** commission; food categories **Home Cook / Home Kitchen** charge **10%**.
+
+General service categories (5%):
 1. Electrician
 2. Plumber
 3. Carpenter
@@ -1224,7 +1277,7 @@ Provider marks a service request as completed.
 - Request must be in `accepted` or `in_progress` status
 - Provider must be assigned to the request
 
-**Note**: Updates `service_providers.total_services_completed` and `total_earnings`. Does NOT create commission records in `commissions` table (design gap).
+**Note**: Marks the request completed, credits the provider wallet with the payout and writes a `commissions` row (source `service`, 5% for general service categories). The provider portal equivalent is `POST /services/api/jobs/status.php`.
 
 **Response**:
 ```json
@@ -1472,6 +1525,57 @@ Cancel active subscription.
   "message": "Subscription cancelled"
 }
 ```
+
+---
+
+## 12.5 Food Order & Payout Endpoints
+
+### POST /api/food/pay.php
+
+Record payment for a food order or subscription (unlocks the provider payout).
+
+**Auth Required**: Yes (Student / Citizen / Owner — must own the item)
+
+**Request Body**:
+```json
+{
+  "kind": "order",                // "order" | "subscription"
+  "id": 123,
+  "payment_method": "upi",
+  "transaction_id": "TXN123"      // optional
+}
+```
+
+**Constraints**:
+- Item must exist and be owned by the caller
+- Must not already be `paid` (double payment → `422`)
+
+**Response**: `data.payment_status` = `"paid"`, provider notified.
+
+### POST /services/api/food/orders/status.php (Provider Portal)
+
+Provider marks a food order/subscription `completed` / `delivered`. On the first completion of a **paid** item, the provider is paid out **90%** and a **10%** commission row (`source = food_order | food_subscription`) is written — all in one transaction, idempotent via unique keys.
+
+**Auth Required**: Yes (food provider session, must own the item)
+
+**Request Body**:
+```json
+{
+  "kind": "order",                // "order" | "subscription"
+  "id": 123,
+  "status": "delivered"           // "completed" | "delivered"
+}
+```
+
+**Constraints**:
+- Unpaid / cancelled / expired / already-completed items → `422`
+- Another provider's item → `404`
+
+**Response**: `data` contains `status` (`completed`), `commission_rate` (`10`), `commission_amount`, `provider_payout`, `payment_status`.
+
+### GET /services/api/food/orders.php (Provider Portal)
+
+Lists the provider's food orders and subscriptions; each item exposes `payment_status` (`unpaid`/`paid`).
 
 ---
 
@@ -2259,11 +2363,11 @@ service_requests (1) ──→ (N) commissions
 
 | Table | Records |
 |-------|---------|
-| users | 1 admin (admin@stayrent.com / Admin@123) |
+| users | 1 admin (admin@stayrent.com / Admin@123) — dev/test only, seeded from database/seeds/dev_baseline.sql |
 | property_types | 7 types |
 | room_types | 11 types |
 | amenities | 20 amenities |
-| service_categories | 10 categories (10% commission each) |
+| service_categories | 10 general categories (5% commission each) + Home Cook / Home Kitchen (10%) |
 | subscription_plans | 4 plans (Free/Basic/Premium/Enterprise) |
 | platform_settings | 9 settings |
 
@@ -2291,6 +2395,6 @@ service_requests (1) ──→ (N) commissions
 4. **reviews/reply.php** uses the key `id` (not `review_id`).
 5. **notifications/read.php** uses the key `id` (not `notification_id`).
 6. **service-requests/accept.php** requires `service_amount` — provider quotes the price; it does NOT auto-calculate from `base_price`.
-7. **service-requests/complete.php** updates `service_providers.total_services_completed` and `total_earnings` but does NOT create records in the `commissions` table.
+7. **service-requests/complete.php** and **services/api/jobs/status.php** both write a `commissions` row (source `service`) and credit the provider wallet with the payout — general services at 5%, food providers at 10% (`FOOD_COMMISSION_RATE`).
 8. **users/profile.php** supports both `GET` and `PUT` methods.
 9. **Admin properties/approve.php** requires both `id` and `action` in JSON body.

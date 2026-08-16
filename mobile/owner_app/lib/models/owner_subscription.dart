@@ -53,6 +53,7 @@ class OwnerSubscription {
   };
 
   bool get isActive => status == 'active';
+  bool get isPending => status == 'pending';
 
   int get daysRemaining {
     final end = DateTime.tryParse(endDate);
@@ -64,6 +65,7 @@ class OwnerSubscription {
   String get statusLabel {
     switch (status) {
       case 'active': return 'Active';
+      case 'pending': return 'Pending Payment';
       case 'expired': return 'Expired';
       case 'cancelled': return 'Cancelled';
       default: return status;

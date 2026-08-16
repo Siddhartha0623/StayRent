@@ -1,0 +1,828 @@
+<?php
+/**
+ * StayRent API - Payment Gateway Helpers
+ *
+ * Server-side verified payment lifecycle. Client-submitted "payment complete"
+ * requests are NEVER treated as proof of payment.
+ *
+ * Lifecycle:
+ *   payment_orders  CREATED -> PAID/VERIFIED (via signed gateway webhook)
+ *
+ * Driver abstraction:
+ *   * 'manual'   - dev/test only. The legacy pay endpoints (bookings/payment,
+ *                  food/pay, subscriptions/subscribe) confirm immediately and
+ *                  record an audit row. Disabled in production (config guard).
+ *   * 'razorpay' - production. Orders are created server-side; success is only
+ *                  accepted from a signed webhook that verifies gateway order,
+ *                  amount, currency, user and entity. Wallet credits and entity
+ *                  confirmations happen ONLY in payment_process_capture().
+ *
+ * No SDK is used - Razorpay REST APIs are called over cURL so the project keeps
+ * its zero-dependency, plain-PHP architecture.
+ */
+
+if (function_exists('payment_driver')) {
+    return;
+}
+
+/**
+ * Active payment driver ('manual' | 'razorpay').
+ */
+function payment_driver(): string
+{
+    return PAYMENT_DRIVER;
+}
+
+/**
+ * Whether the manual (dev-only) driver is active.
+ */
+function payment_manual_mode(): bool
+{
+    return PAYMENT_DRIVER === 'manual';
+}
+
+/**
+ * Guard for the legacy pay endpoints: they are allowed in manual (dev) mode
+ * only. In production the client must go through create-order + webhook.
+ */
+function payment_require_manual(): void
+{
+    if (!payment_manual_mode()) {
+        sendError('Online payment required. Use the payment checkout to pay for this.', 409);
+    }
+}
+
+/**
+ * Create a payment order row. Must be called inside an open transaction so it
+ * rolls back with the entity it belongs to.
+ */
+function payment_insert_order(PDO $db, int $userId, string $kind, int $refId, float $amount, string $gateway = ''): array
+{
+    $gateway = $gateway !== '' ? $gateway : PAYMENT_DRIVER;
+    $receipt = 'sr_' . bin2hex(random_bytes(12));
+    $stmt = $db->prepare("
+        INSERT INTO payment_orders (user_id, kind, ref_id, amount, currency, gateway, status, receipt, created_at, updated_at)
+        VALUES (:uid, :kind, :ref, :amount, :currency, :gateway, 'created', :receipt, :created, :updated)
+    ");
+    $stmt->execute([
+        ':uid'      => $userId,
+        ':kind'     => $kind,
+        ':ref'      => $refId,
+        ':amount'   => $amount,
+        ':currency' => RAZORPAY_CURRENCY,
+        ':gateway'  => $gateway,
+        ':receipt'  => $receipt,
+        ':created'  => date('Y-m-d H:i:s'),
+        ':updated'  => date('Y-m-d H:i:s'),
+    ]);
+    return [
+        'id'       => (int) $db->lastInsertId(),
+        'receipt'  => $receipt,
+        'amount'   => (float) $amount,
+        'currency' => RAZORPAY_CURRENCY,
+    ];
+}
+
+/**
+ * Invalidate any previously created (still open) payment orders for the same
+ * entity so there is only one live order per booking/subscription/order.
+ * Must be called inside a transaction.
+ */
+function payment_expire_open_orders(PDO $db, int $userId, string $kind, int $refId): void
+{
+    $stmt = $db->prepare("
+        UPDATE payment_orders
+        SET status = 'expired', updated_at = NOW()
+        WHERE user_id = :uid AND kind = :kind AND ref_id = :ref AND status = 'created'
+    ");
+    $stmt->execute([':uid' => $userId, ':kind' => $kind, ':ref' => $refId]);
+}
+
+/**
+ * Attach the gateway order id to a payment order (called after the network
+ * round-trip to the gateway).
+ */
+function payment_attach_gateway_order(int $poId, string $gatewayOrderId): void
+{
+    $stmt = db()->prepare("UPDATE payment_orders SET gateway_order_id = :g, updated_at = :now WHERE id = :id");
+    $stmt->execute([':g' => $gatewayOrderId, ':now' => date('Y-m-d H:i:s'), ':id' => $poId]);
+}
+
+/**
+ * Transition a payment order to a terminal non-paid state.
+ */
+function payment_set_status(int $poId, string $status): void
+{
+    $stmt = db()->prepare("UPDATE payment_orders SET status = :status, updated_at = :now WHERE id = :id");
+    $stmt->execute([':status' => $status, ':now' => date('Y-m-d H:i:s'), ':id' => $poId]);
+}
+
+/**
+ * Latest payment order for an entity.
+ */
+function payment_status_for(string $kind, int $refId): ?array
+{
+    $stmt = db()->prepare("SELECT * FROM payment_orders WHERE kind = :kind AND ref_id = :ref ORDER BY id DESC LIMIT 1");
+    $stmt->execute([':kind' => $kind, ':ref' => $refId]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return null;
+    }
+    return [
+        'payment_order_id'   => (int) $row['id'],
+        'status'             => $row['status'],
+        'amount'             => (float) $row['amount'],
+        'currency'           => $row['currency'],
+        'gateway'            => $row['gateway'],
+        'gateway_order_id'   => $row['gateway_order_id'],
+        'gateway_payment_id' => $row['gateway_payment_id'],
+        'paid_at'            => $row['paid_at'],
+    ];
+}
+
+/**
+ * Full order-creation flow used by POST /api/payments/create-order.php.
+ * Returns checkout data for the client (key_id is public; secrets never leave
+ * the server).
+ *
+ * @throws RuntimeException when the gateway is unreachable.
+ */
+function payment_create_order(int $userId, string $kind, int $refId, float $amount): array
+{
+    $db = db();
+    $db->beginTransaction();
+    try {
+        payment_expire_open_orders($db, $userId, $kind, $refId);
+        $po = payment_insert_order($db, $userId, $kind, $refId, $amount);
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        throw $e;
+    }
+
+    if (PAYMENT_DRIVER === 'razorpay') {
+        try {
+            $gatewayOrderId = razorpay_create_order($po['receipt'], $po['amount'], [
+                'kind'   => $kind,
+                'ref_id' => $refId,
+            ]);
+        } catch (Throwable $e) {
+            payment_set_status($po['id'], 'failed');
+            throw new RuntimeException('Payment gateway is unavailable. Please try again.', 502, $e);
+        }
+        payment_attach_gateway_order($po['id'], $gatewayOrderId);
+    } else {
+        $gatewayOrderId = 'manual_' . $po['receipt'];
+        payment_attach_gateway_order($po['id'], $gatewayOrderId);
+    }
+
+    return [
+        'payment_order_id'   => $po['id'],
+        'gateway_order_id'   => $gatewayOrderId,
+        'amount'             => $po['amount'],
+        'currency'           => $po['currency'],
+        'gateway'            => PAYMENT_DRIVER,
+        'key_id'             => PAYMENT_DRIVER === 'razorpay' ? RAZORPAY_KEY_ID : null,
+    ];
+}
+
+/**
+ * Record an audit payment order for a manual (dev-only) confirmation. The
+ * legacy endpoints call this so dev traffic keeps a payment_orders trail, but
+ * it is a no-op whenever the razorpay driver is active.
+ */
+function payment_record_manual(int $userId, string $kind, int $refId, float $amount): void
+{
+    if (!payment_manual_mode()) {
+        return;
+    }
+    try {
+        $db = db();
+        $receipt = 'manual_' . bin2hex(random_bytes(10));
+        $stmt = $db->prepare("
+            INSERT INTO payment_orders (user_id, kind, ref_id, amount, currency, gateway, gateway_order_id, status, receipt, event_type, paid_at, created_at, updated_at)
+            VALUES (:uid, :kind, :ref, :amount, :currency, 'manual', :goid, 'paid', :receipt, 'manual', :paid, :created, :updated)
+        ");
+        $stmt->execute([
+            ':uid'      => $userId,
+            ':kind'     => $kind,
+            ':ref'      => $refId,
+            ':amount'   => $amount,
+            ':currency' => RAZORPAY_CURRENCY,
+            ':goid'     => 'manual_' . $receipt,
+            ':receipt'  => $receipt,
+            ':paid'     => date('Y-m-d H:i:s'),
+            ':created'  => date('Y-m-d H:i:s'),
+            ':updated'  => date('Y-m-d H:i:s'),
+        ]);
+    } catch (Throwable $e) {
+        // Audit rows must never break the primary action.
+    }
+}
+
+/**
+ * Verify a Razorpay webhook signature. The signature is the HMAC-SHA256 of the
+ * RAW request body using RAZORPAY_WEBHOOK_SECRET - only the server holds this.
+ */
+function razorpay_verify_webhook_signature(string $rawBody, string $signature): bool
+{
+    $secret = (string) RAZORPAY_WEBHOOK_SECRET;
+    if ($secret === '' || $signature === '') {
+        return false;
+    }
+    $expected = hash_hmac('sha256', $rawBody, $secret);
+    return hash_equals($expected, $signature);
+}
+
+/**
+ * Create a Razorpay order server-side. Returns the gateway order id.
+ *
+ * @throws RuntimeException when the gateway call fails.
+ */
+function razorpay_create_order(string $receipt, float $amount, array $notes = []): string
+{
+    $payload = [
+        'amount'   => (int) round($amount * 100),
+        'currency' => RAZORPAY_CURRENCY,
+        'receipt'  => $receipt,
+        'notes'    => $notes,
+    ];
+
+    $ch = curl_init(RAZORPAY_API_BASE . '/orders');
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CUSTOMREQUEST  => 'POST',
+        CURLOPT_POSTFIELDS     => json_encode($payload),
+        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+        CURLOPT_USERPWD        => RAZORPAY_KEY_ID . ':' . RAZORPAY_KEY_SECRET,
+        CURLOPT_TIMEOUT        => 15,
+    ]);
+    $body = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err  = curl_error($ch);
+    curl_close($ch);
+
+    if ($body === false || $code !== 200) {
+        throw new RuntimeException('Razorpay order creation failed' . ($err !== '' ? ": {$err}" : " (HTTP {$code})"));
+    }
+    $data = json_decode((string) $body, true);
+    $id = (string) ($data['id'] ?? '');
+    if ($id === '') {
+        throw new RuntimeException('Razorpay returned no order id');
+    }
+    return $id;
+}
+
+/**
+ * Process a verified capture (from the webhook). This is the ONLY place where
+ * the ledger is applied for gateway payments - wallet credits and entity
+ * confirmations never originate from client requests.
+ *
+ * Idempotent: a duplicate webhook delivery (same gateway_payment_id) is a no-op.
+ *
+ * @return array{status: 'applied'|'duplicate'|'rejected', message: string}
+ */
+function payment_process_capture(int $poId, string $gatewayPaymentId, string $paymentMethod, int $amountPaise, string $currency, string $eventType = 'payment.captured'): array
+{
+    $db = db();
+    try {
+        $db->beginTransaction();
+
+        $stmt = $db->prepare("SELECT * FROM payment_orders WHERE id = :id FOR UPDATE");
+        $stmt->execute([':id' => $poId]);
+        $po = $stmt->fetch();
+
+        if (!$po) {
+            $db->rollBack();
+            return ['status' => 'rejected', 'message' => 'Unknown payment order'];
+        }
+
+        if ($po['status'] === 'paid') {
+            // Duplicate delivery of the same capture, or a replayed old event.
+            $db->commit();
+            return ['status' => 'duplicate', 'message' => 'Payment already processed'];
+        }
+        if ($po['status'] !== 'created') {
+            $db->rollBack();
+            return ['status' => 'rejected', 'message' => 'Payment order is not in a payable state'];
+        }
+
+        // Verify amount and currency against the order we created - never trust
+        // the client or the event for these.
+        if ((int) round((float) $po['amount'] * 100) !== (int) $amountPaise) {
+            $db->rollBack();
+            return ['status' => 'rejected', 'message' => 'Payment amount mismatch'];
+        }
+        if (strtoupper((string) $currency) !== strtoupper((string) $po['currency'])) {
+            $db->rollBack();
+            return ['status' => 'rejected', 'message' => 'Payment currency mismatch'];
+        }
+
+        $upd = $db->prepare("
+            UPDATE payment_orders
+            SET status = 'paid', gateway_payment_id = :gpid, event_type = :etype, paid_at = :paid_at, updated_at = :updated_at
+            WHERE id = :id
+        ");
+        $upd->execute([
+            ':gpid'       => $gatewayPaymentId,
+            ':etype'      => $eventType,
+            ':paid_at'    => date('Y-m-d H:i:s'),
+            ':updated_at' => date('Y-m-d H:i:s'),
+            ':id'         => $poId,
+        ]);
+
+        $entity = payment_apply_ledger($db, $po, $gatewayPaymentId, $paymentMethod);
+
+        $db->commit();
+        return ['status' => 'applied', 'message' => 'Payment verified and applied', 'entity' => $entity];
+
+    } catch (PDOException $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        // Unique uk_po_gateway_payment collision => the capture was already
+        // recorded against this (or another) order.
+        if ($e->getCode() === '23000') {
+            return ['status' => 'duplicate', 'message' => 'Duplicate payment notification ignored'];
+        }
+        throw $e;
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        return ['status' => 'rejected', 'message' => $e->getMessage()];
+    }
+}
+
+/**
+ * Apply the ledger consequences of a verified payment for the entity. Runs
+ * inside the payment_process_capture transaction. Every transition is guarded
+ * (FOR UPDATE + state check) so replaying a capture can never double-confirm
+ * or double-credit. Food payouts remain in services/api/food/orders/status.php
+ * which itself refuses to pay out unless payment_status='paid'.
+ */
+function payment_apply_ledger(PDO $db, array $po, string $gatewayPaymentId, string $paymentMethod): array
+{
+    $now    = date('Y-m-d H:i:s');
+    $kind   = (string) $po['kind'];
+    $refId  = (int) $po['ref_id'];
+    $amount = (float) $po['amount'];
+    $userId = (int) $po['user_id'];
+    $method = $paymentMethod !== '' ? $paymentMethod : 'gateway';
+
+    switch ($kind) {
+        case 'booking':
+            $stmt = $db->prepare("SELECT * FROM bookings WHERE id = :id FOR UPDATE");
+            $stmt->execute([':id' => $refId]);
+            $b = $stmt->fetch();
+            if (!$b) {
+                throw new RuntimeException('Booking not found');
+            }
+            if ($b['status'] !== 'confirmed') {
+                throw new RuntimeException('Booking is not in a payable state');
+            }
+            $upd = $db->prepare("UPDATE bookings SET status = 'active', updated_at = :now WHERE id = :id AND status = 'confirmed'");
+            $upd->execute([':now' => $now, ':id' => $refId]);
+            if ($upd->rowCount() === 0) {
+                throw new RuntimeException('Booking already active');
+            }
+            payment_insert_ledger_row($db, $userId, [
+                'booking_id' => $refId,
+            ], (int) $po['id'], $amount, $method, $gatewayPaymentId, "Payment for booking #{$refId}");
+            payment_notify($db, (int) $b['owner_id'], 'Payment Received',
+                "Payment of ₹" . number_format($amount, 2) . " received for booking #{$refId}. Booking is now active.",
+                'payment', ['booking_id' => $refId]);
+            return ['kind' => 'booking', 'ref_id' => $refId, 'status' => 'active'];
+
+        case 'subscription':
+            $stmt = $db->prepare("
+                SELECT os.*, sp.duration_days, sp.name AS plan_name
+                FROM owner_subscriptions os
+                JOIN subscription_plans sp ON sp.id = os.plan_id
+                WHERE os.id = :id FOR UPDATE
+            ");
+            $stmt->execute([':id' => $refId]);
+            $s = $stmt->fetch();
+            if (!$s) {
+                throw new RuntimeException('Subscription not found');
+            }
+            if ($s['status'] !== 'pending') {
+                throw new RuntimeException('Subscription is not in a payable state');
+            }
+            $duration = max(1, (int) ($s['duration_days'] ?? 30));
+            $start    = date('Y-m-d');
+            $end      = date('Y-m-d', strtotime($start . " +{$duration} days"));
+            $upd = $db->prepare("
+                UPDATE owner_subscriptions
+                SET status = 'active', start_date = :start, end_date = :end,
+                    payment_method = :method, payment_reference = :ref, updated_at = :now
+                WHERE id = :id AND status = 'pending'
+            ");
+            $upd->execute([
+                ':start'   => $start,
+                ':end'     => $end,
+                ':method'  => $method,
+                ':ref'     => $gatewayPaymentId,
+                ':now'     => $now,
+                ':id'      => $refId,
+            ]);
+            if ($upd->rowCount() === 0) {
+                throw new RuntimeException('Subscription already active');
+            }
+            payment_insert_ledger_row($db, $userId, [
+                'subscription_id' => $refId,
+            ], (int) $po['id'], $amount, $method, $gatewayPaymentId, "Subscription: {$s['plan_name']}");
+            payment_notify($db, $userId, 'Subscription Active',
+                "Your {$s['plan_name']} plan is now active. Enjoy the benefits!",
+                'payment', ['subscription_id' => $refId]);
+            return ['kind' => 'subscription', 'ref_id' => $refId, 'status' => 'active'];
+
+        case 'food_order':
+        case 'food_subscription':
+            $isOrder = $kind === 'food_order';
+            $table   = $isOrder ? 'food_orders' : 'food_subscriptions';
+            $stmt = $db->prepare("SELECT * FROM {$table} WHERE id = :id FOR UPDATE");
+            $stmt->execute([':id' => $refId]);
+            $item = $stmt->fetch();
+            if (!$item) {
+                throw new RuntimeException('Food ' . ($isOrder ? 'order' : 'subscription') . ' not found');
+            }
+            if ($item['payment_status'] !== 'unpaid') {
+                throw new RuntimeException('Food ' . ($isOrder ? 'order' : 'subscription') . ' already paid');
+            }
+            if ($isOrder) {
+                $upd = $db->prepare("UPDATE food_orders SET payment_status = 'paid', paid_at = :paid, status = 'accepted', updated_at = :upd WHERE id = :id AND payment_status != 'paid'");
+            } else {
+                $upd = $db->prepare("UPDATE food_subscriptions SET payment_status = 'paid', paid_at = :paid, updated_at = :upd WHERE id = :id AND payment_status != 'paid'");
+            }
+            $upd->execute([':paid' => $now, ':upd' => $now, ':id' => $refId]);
+            if ($upd->rowCount() === 0) {
+                throw new RuntimeException('Food ' . ($isOrder ? 'order' : 'subscription') . ' already paid');
+            }
+
+            $providerUserId = 0;
+            try {
+                $pstmt = $db->prepare("SELECT user_id FROM service_providers WHERE id = :pid LIMIT 1");
+                $pstmt->execute([':pid' => (int) $item['provider_id']]);
+                $providerUserId = (int) ($pstmt->fetchColumn() ?: 0);
+            } catch (Throwable $e) {
+                // ignore - notification is best effort
+            }
+
+            $entityId = $isOrder ? ['food_order_id' => $refId] : ['food_subscription_id' => $refId];
+            $meta = ['provider_id' => (int) $item['provider_id']];
+            payment_insert_ledger_row($db, $userId, $entityId, (int) $po['id'], $amount, $method, $gatewayPaymentId,
+                "Payment for food " . ($isOrder ? 'order' : 'subscription') . " #{$refId}", $meta);
+
+            if ($providerUserId > 0) {
+                payment_notify($db, $providerUserId, 'Payment Received',
+                    "Payment of ₹" . number_format($amount, 2) . " received for food " . ($isOrder ? 'order' : 'subscription') . " #{$refId}.",
+                    'payment', $entityId + ['provider_id' => (int) $item['provider_id']]);
+            }
+            return ['kind' => $kind, 'ref_id' => $refId, 'status' => 'paid'];
+
+        default:
+            throw new RuntimeException('Unsupported payment kind');
+    }
+}
+
+/**
+ * Insert the verified payment into the ledger `payments` table. The gateway is
+ * always razorpay here (manual confirmations write their own legacy rows).
+ */
+function payment_insert_ledger_row(PDO $db, int $userId, array $entityIds, int $poId, float $amount, string $method, string $gatewayPaymentId, string $description, ?array $meta = null): void
+{
+    $stmt = $db->prepare("
+        INSERT INTO payments
+            (user_id, subscription_id, booking_id, food_order_id, food_subscription_id, payment_order_id,
+             amount, payment_method, payment_gateway, transaction_id, status, description, metadata, created_at, updated_at)
+        VALUES
+            (:uid, :sub_id, :booking_id, :fo_id, :fs_id, :po_id,
+             :amount, :method, 'razorpay', :txn, 'completed', :desc, :meta, :created, :updated)
+    ");
+    $stmt->execute([
+        ':uid'        => $userId,
+        ':sub_id'     => $entityIds['subscription_id'] ?? null,
+        ':booking_id' => $entityIds['booking_id'] ?? null,
+        ':fo_id'      => $entityIds['food_order_id'] ?? null,
+        ':fs_id'      => $entityIds['food_subscription_id'] ?? null,
+        ':po_id'      => $poId,
+        ':amount'     => $amount,
+        ':method'     => $method,
+        ':txn'        => $gatewayPaymentId,
+        ':desc'       => $description,
+        ':meta'       => $meta !== null ? json_encode($meta) : null,
+        ':created'    => date('Y-m-d H:i:s'),
+        ':updated'    => date('Y-m-d H:i:s'),
+    ]);
+}
+
+/**
+ * Best-effort notification helper used inside ledger transactions.
+ */
+function payment_notify(PDO $db, int $userId, string $title, string $message, string $type = 'payment', array $data = []): void
+{
+    try {
+        $stmt = $db->prepare("
+            INSERT INTO notifications (user_id, title, message, type, data, created_at)
+            VALUES (:uid, :title, :message, :type, :data, :now)
+        ");
+        $stmt->execute([
+            ':uid'     => $userId,
+            ':title'   => $title,
+            ':message' => $message,
+            ':type'    => $type,
+            ':data'    => json_encode($data, JSON_UNESCAPED_UNICODE),
+            ':now'     => date('Y-m-d H:i:s'),
+        ]);
+    } catch (Throwable $e) {
+        // Notifications must never break the payment action.
+    }
+}
+
+/**
+ * Append an immutable wallet audit row. Every wallet movement (service/food
+ * payout credit, refund debit, withdrawal hold/release) MUST go through this
+ * so `wallet_transactions` is the complete, verifiable per-provider history.
+ * Must be called inside an open transaction.
+ *
+ * The uk_wt_credit (source, source_id, kind) unique key is the DB-level
+ * idempotency guard: a replayed completion / capture / full-refund can never
+ * mutate a wallet twice for the same entity (PDOException 23000 -> caller rolls
+ * back).
+ *
+ * @throws PDOException on duplicate credit/refund
+ */
+function payment_wallet_log(PDO $db, int $providerId, string $kind, float $amount, float $balanceAfter, string $source, int $sourceId, array $opts = []): void
+{
+    $stmt = $db->prepare("
+        INSERT INTO wallet_transactions
+            (provider_id, kind, amount, balance_after, source, source_id, payment_order_id,
+             withdrawal_id, commission_id, gateway_payment_id, gateway_refund_id, description, metadata)
+        VALUES
+            (:pid, :kind, :amount, :bal_after, :source, :source_id, :po_id,
+             :wd_id, :comm_id, :gpid, :gref, :desc, :meta)
+    ");
+    $stmt->execute([
+        ':pid'       => $providerId,
+        ':kind'      => $kind,
+        ':amount'    => round($amount, 2),
+        ':bal_after' => round($balanceAfter, 2),
+        ':source'    => $source,
+        ':source_id' => $sourceId,
+        ':po_id'     => $opts['payment_order_id'] ?? null,
+        ':wd_id'     => $opts['withdrawal_id'] ?? null,
+        ':comm_id'   => $opts['commission_id'] ?? null,
+        ':gpid'      => $opts['gateway_payment_id'] ?? null,
+        ':gref'      => $opts['gateway_refund_id'] ?? null,
+        ':desc'      => $opts['description'] ?? null,
+        ':meta'      => isset($opts['metadata']) ? json_encode($opts['metadata'], JSON_UNESCAPED_UNICODE) : null,
+    ]);
+}
+
+/**
+ * Credit a provider wallet inside an open transaction (service/food payout).
+ * Serializes per provider with a FOR UPDATE lock, then appends an audit row.
+ *
+ * Idempotent at the DB level: a duplicate credit for the same (source,
+ * source_id) violates uk_wt_credit and the caller must let the transaction
+ * roll back - a replayed completion can never credit twice.
+ *
+ * @return float new balance after the credit
+ */
+function payment_wallet_credit(PDO $db, int $providerId, float $amount, string $source, int $sourceId, array $opts = []): float
+{
+    $amount = round($amount, 2);
+
+    $stmt = $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON DUPLICATE KEY UPDATE provider_id = provider_id");
+    $stmt->execute([':pid' => $providerId]);
+
+    $stmt = $db->prepare("SELECT balance FROM provider_wallets WHERE provider_id = :pid FOR UPDATE");
+    $stmt->execute([':pid' => $providerId]);
+    $row           = $stmt->fetch();
+    $balanceBefore = (float) ($row['balance'] ?? 0);
+    $balanceAfter  = round($balanceBefore + $amount, 2);
+
+    $upd = $db->prepare("UPDATE provider_wallets SET balance = :bal, total_earned = total_earned + :amount, updated_at = NOW() WHERE provider_id = :pid");
+    $upd->execute([':bal' => $balanceAfter, ':amount' => $amount, ':pid' => $providerId]);
+
+    payment_wallet_log($db, $providerId, 'credit', $amount, $balanceAfter, $source, $sourceId, $opts);
+    return $balanceAfter;
+}
+
+/**
+ * Debit a provider wallet inside an open transaction (refund reversal).
+ * Serialized per provider; the balance is clamped at 0 so a refund can never
+ * drive it negative. Any shortfall (claw-back impossible because the provider
+ * already withdrew) is captured in the audit metadata.
+ *
+ * @return float new balance after the debit
+ */
+function payment_wallet_debit(PDO $db, int $providerId, float $amount, string $source, int $sourceId, array $opts = []): float
+{
+    $amount = round($amount, 2);
+
+    $stmt = $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON DUPLICATE KEY UPDATE provider_id = provider_id");
+    $stmt->execute([':pid' => $providerId]);
+
+    $stmt = $db->prepare("SELECT balance FROM provider_wallets WHERE provider_id = :pid FOR UPDATE");
+    $stmt->execute([':pid' => $providerId]);
+    $row           = $stmt->fetch();
+    $balanceBefore = (float) ($row['balance'] ?? 0);
+    $shortfall     = round(max(0, $amount - $balanceBefore), 2);
+    $balanceAfter  = round(max(0, $balanceBefore - $amount), 2);
+
+    $upd = $db->prepare("UPDATE provider_wallets SET balance = :bal, total_earned = GREATEST(total_earned - :amount, 0), updated_at = NOW() WHERE provider_id = :pid");
+    $upd->execute([':bal' => $balanceAfter, ':amount' => $amount, ':pid' => $providerId]);
+
+    if ($shortfall > 0) {
+        $opts['metadata']           = $opts['metadata'] ?? [];
+        $opts['metadata']['shortfall']      = $shortfall;
+        $opts['metadata']['balance_before'] = $balanceBefore;
+    }
+    payment_wallet_log($db, $providerId, 'debit', $amount, $balanceAfter, $source, $sourceId, $opts);
+    return $balanceAfter;
+}
+
+/**
+ * Reverse a food payout that was already credited, after a fully refunded
+ * payment. Runs inside the payment_process_refund transaction:
+ *   1. debit the provider wallet by the net payout (balance clamped at 0),
+ *   2. flip the commission row to 'refunded',
+ * both recorded in wallet_transactions for the full audit trail.
+ */
+function payment_reverse_food_payout(PDO $db, array $po, string $gatewayPaymentId, string $gatewayRefundId, array $metadata): void
+{
+    $isOrder  = $po['kind'] === 'food_order';
+    $table    = $isOrder ? 'food_orders' : 'food_subscriptions';
+    $entCol   = $isOrder ? 'food_order_id' : 'food_subscription_id';
+
+    $stmt = $db->prepare("SELECT * FROM {$table} WHERE id = :id FOR UPDATE");
+    $stmt->execute([':id' => (int) $po['ref_id']]);
+    $item = $stmt->fetch();
+    if (!$item) {
+        return; // entity gone - nothing to reverse
+    }
+    $providerId = (int) $item['provider_id'];
+
+    $commStmt = $db->prepare("SELECT * FROM commissions WHERE {$entCol} = :id AND status = 'deducted' LIMIT 1 FOR UPDATE");
+    $commStmt->execute([':id' => (int) $po['ref_id']]);
+    $comm = $commStmt->fetch();
+    if (!$comm) {
+        // Provider was never paid out (no 'deducted' commission) - nothing to
+        // claw back. The ledger/order are still marked refunded above.
+        return;
+    }
+
+    $payout = round((float) $comm['service_amount'] - (float) $comm['commission_amount'], 2);
+    if ($payout > 0) {
+        payment_wallet_debit($db, $providerId, $payout, 'refund', (int) $po['id'], [
+            'payment_order_id'   => (int) $po['id'],
+            'commission_id'      => (int) $comm['id'],
+            'gateway_payment_id' => $gatewayPaymentId,
+            'gateway_refund_id'  => $gatewayRefundId,
+            'description'        => 'Refund reversal for ' . ($isOrder ? 'food order' : 'food subscription') . ' #' . $po['ref_id'],
+            'metadata'           => $metadata,
+        ]);
+    }
+
+    $upd = $db->prepare("UPDATE commissions SET status = 'refunded', updated_at = :now WHERE id = :id");
+    $upd->execute([':now' => date('Y-m-d H:i:s'), ':id' => $comm['id']]);
+}
+
+/**
+ * Process a verified FULL refund (from the signed payment.refunded webhook).
+ * Refunds originate on the gateway side (Razorpay dashboard); this applies the
+ * server-side consequences in one transaction:
+ *   1. payment_orders -> 'refunded' (+ refunded_at)
+ *   2. payments ledger row -> 'refunded'
+ *   3. food_order / food_subscription with a 'deducted' commission: debit the
+ *      provider wallet by the net payout and flip the commission to 'refunded'
+ *      (all logged in wallet_transactions)
+ *   4. owner subscription: cancelled (a refunded plan must not stay active)
+ *   5. payment_refunds row recorded (unique per gateway refund id)
+ *
+ * Partial refunds are recorded as audit rows but never touch the wallet (the
+ * gateway's full-refund event is the only wallet-reversing signal we trust).
+ *
+ * Idempotent: a re-delivered refund event for the same gateway_refund_id is a
+ * no-op (uk_pr_gateway_refund + early check).
+ *
+ * @return array{status: 'applied'|'duplicate'|'rejected', message: string}
+ */
+function payment_process_refund(string $gatewayRefundId, string $gatewayPaymentId, int $amountPaise, string $currency, array $rawRefund = []): array
+{
+    $db = db();
+    try {
+        $db->beginTransaction();
+
+        $check = $db->prepare("SELECT id FROM payment_refunds WHERE gateway_refund_id = :gref LIMIT 1");
+        $check->execute([':gref' => $gatewayRefundId]);
+        if ($check->fetchColumn()) {
+            $db->commit();
+            return ['status' => 'duplicate', 'message' => 'Refund already processed'];
+        }
+
+        $stmt = $db->prepare("SELECT * FROM payment_orders WHERE gateway_payment_id = :gpid ORDER BY id DESC LIMIT 1 FOR UPDATE");
+        $stmt->execute([':gpid' => $gatewayPaymentId]);
+        $po = $stmt->fetch();
+
+        if (!$po) {
+            // Refund for a transaction we never recorded as a payment order:
+            // best-effort mark the legacy ledger row refunded, then ack.
+            $upd = $db->prepare("UPDATE payments SET status = 'refunded', updated_at = :now WHERE transaction_id = :txn AND status = 'completed'");
+            $upd->execute([':now' => date('Y-m-d H:i:s'), ':txn' => $gatewayPaymentId]);
+            $db->commit();
+            return ['status' => 'applied', 'message' => 'Ledger marked refunded'];
+        }
+
+        if ($po['status'] === 'refunded') {
+            $db->rollBack();
+            return ['status' => 'duplicate', 'message' => 'Payment order already refunded'];
+        }
+        if ($po['status'] !== 'paid') {
+            $db->rollBack();
+            return ['status' => 'rejected', 'message' => 'Payment order is not in a refundable state'];
+        }
+
+        // Only reverse money and flip state when the refund covers the full
+        // paid amount. The gateway's full-refund event (payment.refunded) is the
+        // only wallet-reversing signal we trust; partial refunds are recorded as
+        // audit rows below but never touch order state or the wallet.
+        $isFullRefund = (int) round((float) $po['amount'] * 100) === (int) $amountPaise;
+        $now          = date('Y-m-d H:i:s');
+        $kind         = (string) $po['kind'];
+        $refundAmount = round((float) $amountPaise / 100, 2);
+        $metadata     = ['full_refund' => $isFullRefund, 'refund_amount' => $refundAmount];
+
+        if ($isFullRefund) {
+            // 1. payment_orders -> refunded
+            $upd = $db->prepare("UPDATE payment_orders SET status = 'refunded', refunded_at = NOW(), updated_at = NOW() WHERE id = :id");
+            $upd->execute([':id' => $po['id']]);
+
+            // 2. payments ledger -> refunded
+            $ledger = $db->prepare("SELECT id FROM payments WHERE payment_order_id = :po AND transaction_id = :txn AND status = 'completed' LIMIT 1");
+            $ledger->execute([':po' => $po['id'], ':txn' => $gatewayPaymentId]);
+            $paymentId = $ledger->fetchColumn();
+            if ($paymentId) {
+                $upd = $db->prepare("UPDATE payments SET status = 'refunded', updated_at = :now WHERE id = :id AND status = 'completed'");
+                $upd->execute([':now' => $now, ':id' => $paymentId]);
+            }
+
+            // 3. entity-specific reversal
+            if ($kind === 'food_order' || $kind === 'food_subscription') {
+                payment_reverse_food_payout($db, $po, $gatewayPaymentId, $gatewayRefundId, $metadata);
+            } elseif ($kind === 'subscription') {
+                // A refunded plan must not remain active.
+                $upd = $db->prepare("UPDATE owner_subscriptions SET status = 'cancelled', updated_at = :now WHERE id = :sid AND status = 'active'");
+                $upd->execute([':now' => $now, ':sid' => (int) $po['ref_id']]);
+            }
+        }
+
+        // 4. refund event audit row (uk_pr_gateway_refund = idempotency)
+        $ins = $db->prepare("
+            INSERT INTO payment_refunds
+                (payment_order_id, payment_id, user_id, kind, ref_id, amount, currency,
+                 gateway_payment_id, gateway_refund_id, status, metadata, created_at)
+            VALUES
+                (:po, :pay, :uid, :kind, :ref, :amount, :currency,
+                 :gpid, :gref, 'refunded', :meta, :now)
+        ");
+        $ins->execute([
+            ':po'       => $po['id'],
+            ':pay'      => isset($paymentId) && $paymentId ? (int) $paymentId : null,
+            ':uid'      => $po['user_id'],
+            ':kind'     => $kind,
+            ':ref'      => $po['ref_id'],
+            ':amount'   => $refundAmount,
+            ':currency' => (string) $currency !== '' ? (string) $currency : $po['currency'],
+            ':gpid'     => $gatewayPaymentId,
+            ':gref'     => $gatewayRefundId,
+            ':meta'     => json_encode($metadata, JSON_UNESCAPED_UNICODE),
+            ':now'      => $now,
+        ]);
+
+        payment_notify($db, (int) $po['user_id'], 'Payment Refunded',
+            'Your payment of ₹' . number_format($refundAmount, 2) . ' has been refunded to your account.',
+            'payment', ['payment_order_id' => (int) $po['id']]);
+
+        $db->commit();
+        return ['status' => 'applied', 'message' => $isFullRefund ? 'Refund applied' : 'Partial refund recorded'];
+
+    } catch (PDOException $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        if ($e->getCode() === '23000') {
+            return ['status' => 'duplicate', 'message' => 'Duplicate refund notification ignored'];
+        }
+        throw $e;
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        return ['status' => 'rejected', 'message' => $e->getMessage()];
+    }
+}

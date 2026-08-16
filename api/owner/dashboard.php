@@ -51,13 +51,13 @@ try {
     $ratingStmt->execute([':uid' => $uid]);
     $ratingStats = $ratingStmt->fetch();
 
-    // Subscription
+    // Subscription (active preferred; pending = paid, awaiting gateway confirm)
     $subStmt = $db->prepare("
         SELECT sp.name AS plan_name, os.end_date, os.status
         FROM owner_subscriptions os
         JOIN subscription_plans sp ON sp.id = os.plan_id
-        WHERE os.owner_id = :uid AND os.status = 'active'
-        ORDER BY os.end_date DESC LIMIT 1
+        WHERE os.owner_id = :uid AND os.status IN ('active', 'pending')
+        ORDER BY (os.status = 'active') DESC, os.end_date DESC LIMIT 1
     ");
     $subStmt->execute([':uid' => $uid]);
     $sub = $subStmt->fetch();

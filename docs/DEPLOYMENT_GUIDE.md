@@ -213,6 +213,49 @@ mysql -u root -p -e "FLUSH PRIVILEGES;"
 
 Update `api/config/database.php` with production credentials.
 
+#### Step 8: Apply Incremental Migrations
+
+Existing deployments built from an older `database/schema.sql` must apply the
+migration files in `api/database/migrations/` in order (each is idempotent):
+
+```bash
+for m in api/database/migrations/*.sql; do mysql -u root -p stayrent < "$m"; done
+```
+
+Fresh installs (schema.sql import above) already include these changes.
+
+#### Step 9: Configure Payments (Razorpay)
+
+StayRent verifies payments server-side. A client-submitted "payment complete"
+request is **never** treated as proof of payment in production.
+
+1. Create an account at <https://dashboard.razorpay.com/app/keys> and copy the
+   **Key ID** and **Key Secret**.
+2. Create a webhook secret and register the endpoint in the Razorpay dashboard
+   (**Settings → Webhooks**):
+
+   - URL: `https://<your-api-host>/api/payments/webhook.php`
+   - Events: `payment.captured`, `order.paid`, `payment.failed`, `payment.refunded`
+
+3. Set the following in the production `.env` (never commit):
+
+   ```ini
+   PAYMENT_DRIVER=razorpay
+   RAZORPAY_KEY_ID=rzp_live_xxxxxxxx
+   RAZORPAY_KEY_SECRET=<server-side secret>
+   RAZORPAY_WEBHOOK_SECRET=<random string used for signature verification>
+   RAZORPAY_CURRENCY=INR
+   ```
+
+   If `PAYMENT_DRIVER` is not `razorpay` (or a key is missing) the API refuses
+   to boot (`api/config/app.php` guard), so a misconfigured deployment fails
+   loudly instead of accepting unverified payments.
+
+4. Payment lifecycle: the client calls `POST /api/payments/create-order.php`,
+   completes the Razorpay checkout, and the signed `payment.captured` webhook
+   verifies order id, amount, currency, user and entity before the order is
+   marked paid and the ledger is applied. Replays are idempotent.
+
 ---
 
 ### Option B: Shared Hosting
@@ -245,6 +288,7 @@ services:
     volumes:
       - db_data:/var/lib/mysql
       - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+      - ./database/seeds/dev_baseline.sql:/docker-entrypoint-initdb.d/dev_baseline.sql
     ports:
       - "3306:3306"
 
@@ -345,7 +389,9 @@ static const String baseUrl = 'https://api.stayrent.com/api';
 | `api/config/app.php` | ALLOWED_MIME_TYPES | jpeg,png,gif,webp | Allowed file types |
 | `api/config/app.php` | DEFAULT_PER_PAGE | 20 | Default pagination |
 | `api/config/app.php` | MAX_PER_PAGE | 100 | Max pagination |
-| `api/config/app.php` | DEFAULT_COMMISSION_RATE | 0.10 | Service commission (10%) |
+| `api/config/app.php` | SERVICE_COMMISSION_RATE | 5.00 | General service commission (%) |
+| `api/config/app.php` | FOOD_COMMISSION_RATE | 10.00 | Food (Home Cook / Home Kitchen) commission (%) |
+| `api/config/app.php` | DEFAULT_COMMISSION_RATE | 5.00 | Backwards-compatible alias for SERVICE_COMMISSION_RATE |
 
 ### Security Checklist for Production
 
@@ -365,13 +411,18 @@ static const String baseUrl = 'https://api.stayrent.com/api';
 
 ## Default Credentials
 
+> Note: `database/schema.sql` no longer seeds a default admin. Dev/test
+> environments that need the well-known account load it via
+> `database/seeds/dev_baseline.sql`. In production you must create your own
+> admin with a strong password — do not use the documented demo credentials.
+
 ### Admin Panel
 
 | Field | Value |
 |-------|-------|
 | URL | `http://localhost:8000/admin/auth/login.php` |
-| Email | `admin@stayrent.com` |
-| Password | `Admin@123` |
+| Email | `admin@stayrent.com` (dev/test seed only) |
+| Password | `Admin@123` (dev/test seed only) |
 
 ### Test Users (created via registration)
 

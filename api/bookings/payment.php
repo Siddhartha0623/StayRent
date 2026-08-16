@@ -18,6 +18,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $user = Auth::requireRole('student');
 
+rateLimit('payment', 5, 300, 'user');
+
+// Manual driver is dev/test only. In production, bookings are paid via
+// POST /api/payments/create-order.php + the signed payment webhook - a client
+// POST here is never treated as proof of payment.
+payment_require_manual();
+
 $input = getJsonInput();
 if ($input === null) {
     sendError('Invalid JSON body');
@@ -34,18 +41,23 @@ if (!empty($errors)) {
 try {
     $db = db();
     $now = date('Y-m-d H:i:s');
+    $db->beginTransaction();
 
-    $stmt = $db->prepare("SELECT * FROM bookings WHERE id = :id");
+    // Lock the booking row so concurrent double-payment is serialized.
+    $stmt = $db->prepare("SELECT * FROM bookings WHERE id = :id FOR UPDATE");
     $stmt->execute([':id' => $input['id']]);
     $booking = $stmt->fetch();
 
     if (!$booking) {
+        $db->rollBack();
         sendNotFound('Booking not found');
     }
     if ($booking['student_id'] != $user['id']) {
+        $db->rollBack();
         sendForbidden('Access denied');
     }
     if ($booking['status'] !== 'confirmed') {
+        $db->rollBack();
         sendError('Only confirmed bookings can be paid for');
     }
 
@@ -64,11 +76,15 @@ try {
         ':updated_at'  => $now,
     ]);
 
-    // Advance booking to active
+    // Advance booking to active (guarded so a double-submit cannot re-advance)
     $stmt = $db->prepare("
-        UPDATE bookings SET status = 'active', updated_at = :now WHERE id = :id
+        UPDATE bookings SET status = 'active', updated_at = :now WHERE id = :id AND status = 'confirmed'
     ");
     $stmt->execute([':now' => $now, ':id' => $input['id']]);
+    if ($stmt->rowCount() === 0) {
+        $db->rollBack();
+        sendError('Only confirmed bookings can be paid for');
+    }
 
     // Notify owner
     $notifStmt = $db->prepare("
@@ -83,6 +99,10 @@ try {
         ':now'     => $now,
     ]);
 
+    $db->commit();
+
+    payment_record_manual($user['id'], 'booking', (int) $input['id'], (float) $booking['total_amount']);
+
     sendSuccess([
         'id'     => (int) $input['id'],
         'status' => 'active',
@@ -94,6 +114,9 @@ try {
     ], 'Payment recorded. Booking is now active.');
 
 } catch (PDOException $e) {
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
     if (APP_DEBUG) {
         sendServerError('Database error: ' . $e->getMessage());
     } else {

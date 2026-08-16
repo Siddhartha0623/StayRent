@@ -24,18 +24,17 @@
   };
 
   function getAuth() {
-    var token = localStorage.getItem("stayrent_token");
     var user = null;
     try {
       user = JSON.parse(localStorage.getItem("stayrent_user") || "null");
     } catch (e) { user = null; }
-    return { token: token, user: user };
+    return { token: null, user: user };
   }
 
   /* Real role from the stored auth. Never guesses a default role. */
   function roleOf() {
     var a = getAuth();
-    if (a.token && a.user && typeof a.user.role === "string") {
+    if (a.user && typeof a.user.role === "string") {
       return a.user.role;
     }
     return null;
@@ -92,7 +91,7 @@
    * Returns true when the page may render, false when a redirect fired. */
   function guard(allowedRoles) {
     var a = getAuth();
-    if (!a.token || !a.user || !a.user.role) {
+    if (!a.user || !a.user.role) {
       window.location.href = "/?login=1";
       return false;
     }

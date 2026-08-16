@@ -85,8 +85,9 @@ function validateJwtToken(string $token): ?array
 }
 
 /**
- * Extract the JWT token from the Authorization header.
- * Expected format: "Bearer {token}"
+ * Extract the JWT token from the Authorization header or the HttpOnly
+ * stayrent_token cookie (set by login/register for same-origin web clients).
+ * Expected header format: "Bearer {token}"
  *
  * @return string|null  The token or null if not present
  */
@@ -96,13 +97,12 @@ function getTokenFromHeader(): ?string
         ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
         ?? '';
 
-    if (empty($header)) {
-        return null;
+    if (!empty($header) && preg_match('/^Bearer\s+(.+)$/i', $header, $matches)) {
+        return trim($matches[1]);
     }
 
-    // Check for "Bearer " prefix
-    if (preg_match('/^Bearer\s+(.+)$/i', $header, $matches)) {
-        return trim($matches[1]);
+    if (!empty($_COOKIE['stayrent_token'])) {
+        return trim($_COOKIE['stayrent_token']);
     }
 
     return null;

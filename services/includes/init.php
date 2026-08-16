@@ -28,6 +28,8 @@ ini_set('session.use_strict_mode', 1);
 require_once __DIR__ . '/../config/database.php';
 require_once dirname(__DIR__, 2) . '/api/helpers/response.php';
 require_once dirname(__DIR__, 2) . '/api/helpers/geo.php';
+require_once dirname(__DIR__, 2) . '/api/config/app.php';
+require_once dirname(__DIR__, 2) . '/api/helpers/commission.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();

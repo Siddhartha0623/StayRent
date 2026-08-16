@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/theme.dart';
 import '../../providers/subscription_provider.dart';
+import '../../services/razorpay_service.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/loading_shimmer.dart';
 
@@ -55,12 +56,18 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                                   decoration: BoxDecoration(
                                     color: current.isActive
                                         ? AppColors.secondary.withOpacity(0.1)
-                                        : AppColors.error.withOpacity(0.1),
+                                        : current.isPending
+                                            ? AppColors.warning.withOpacity(0.1)
+                                            : AppColors.error.withOpacity(0.1),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(current.statusLabel,
                                     style: TextStyle(
-                                      color: current.isActive ? AppColors.secondary : AppColors.error,
+                                      color: current.isActive
+                                          ? AppColors.secondary
+                                          : current.isPending
+                                              ? AppColors.warning
+                                              : AppColors.error,
                                       fontWeight: FontWeight.w600, fontSize: 12)),
                                 ),
                               ],
@@ -144,10 +151,42 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
   }
 
   void _subscribe(int planId) async {
-    final success = await ref.read(subscriptionProvider.notifier).subscribe(planId);
-    if (success && mounted) {
+    final checkout = await ref.read(subscriptionProvider.notifier).subscribe(planId);
+    if (!mounted) return;
+
+    if (checkout == null) {
+      // Manual/immediate driver (dev) - already active.
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Subscribed successfully!'), backgroundColor: AppColors.secondary));
+      return;
+    }
+
+    // Razorpay driver: complete the gateway checkout, then wait for the
+    // signed webhook to activate the subscription.
+    final rzp = RazorpayService();
+    var ok = false;
+    try {
+      await rzp.checkout(
+        key: checkout['key_id'] as String,
+        orderId: checkout['gateway_order_id'] as String,
+        amountPaise: (checkout['amount'] as num).toDouble().round() * 100,
+        currency: checkout['currency'] as String,
+        description: 'StayRent Owner Plan',
+      );
+      ok = await ref.read(subscriptionProvider.notifier)
+          .confirmSubscription(checkout['payment_order_id'] as int);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      }
+    } finally {
+      rzp.close();
+    }
+
+    if (ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Subscription activated!'), backgroundColor: AppColors.secondary));
     }
   }
 

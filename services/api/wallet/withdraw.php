@@ -7,6 +7,7 @@
  */
 
 require_once __DIR__ . '/../../includes/init.php';
+require_once dirname(__DIR__, 3) . '/api/helpers/payments.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendError('Method not allowed', 405);
@@ -40,16 +41,20 @@ if ($errors) {
 
 try {
     $db = db();
+    $db->beginTransaction();
 
     // Ensure wallet exists, then check balance
     $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON DUPLICATE KEY UPDATE provider_id = provider_id")
         ->execute([':pid' => $pid]);
 
+    // Lock the wallet row for the duration of the transaction so concurrent
+    // withdrawals are serialized and cannot overdraw.
     $w = $db->prepare("SELECT balance FROM provider_wallets WHERE provider_id = :pid FOR UPDATE");
     $w->execute([':pid' => $pid]);
     $balance = (float) $w->fetch()['balance'];
 
     if ($amount > $balance) {
+        $db->rollBack();
         sendError('Insufficient wallet balance.', 422, ['amount' => 'Available balance is ₹' . number_format($balance, 2)]);
     }
 
@@ -74,6 +79,17 @@ try {
         ':acc'    => $accountNumber,
         ':ifsc'   => $ifsc,
     ]);
+    $withdrawalId = (int) $db->lastInsertId();
+
+    // Append the immutable hold audit row so this withdrawal is fully
+    // traceable; admin rejection restores the balance with a matching 'release'
+    // row (see api/admin/withdrawals.php).
+    payment_wallet_log($db, (int) $pid, 'hold', $amount, round($balance - $amount, 2), 'withdrawal', $withdrawalId, [
+        'withdrawal_id' => $withdrawalId,
+        'description'   => 'Withdrawal #' . $withdrawalId . ' hold',
+    ]);
+
+    $db->commit();
 
     sendSuccess([
         'requested' => $amount,
@@ -81,5 +97,8 @@ try {
     ], 'Withdrawal request submitted for review.');
 
 } catch (PDOException $e) {
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
     sendError('Failed to submit withdrawal.', 500);
 }

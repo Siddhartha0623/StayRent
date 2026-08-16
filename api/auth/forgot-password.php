@@ -32,6 +32,11 @@ try {
         $token  = bin2hex(random_bytes(32));
         $expiry = date('Y-m-d H:i:s', strtotime('+1 hour'));
 
+        // Only a SHA-256 hash of the token is stored, so a database read or
+        // log leak cannot be used to reset a password. The raw token is
+        // delivered out-of-band (email/link), never in the API response.
+        $tokenHash = hash('sha256', $token);
+
         // Invalidate any previous tokens for this user
         $delStmt = $db->prepare("DELETE FROM password_resets WHERE user_id = :uid");
         $delStmt->execute([':uid' => $user['id']]);
@@ -42,15 +47,12 @@ try {
         ");
         $insStmt->execute([
             ':uid'     => $user['id'],
-            ':token'   => $token,
+            ':token'   => $tokenHash,
             ':expires' => $expiry,
             ':now'     => $now,
         ]);
 
-        sendSuccess([
-            'message' => 'If the email exists, a reset link has been sent',
-            'token'   => $token,
-        ]);
+        sendSuccess(null, 'If the email exists, a reset link has been sent');
     }
 
     sendSuccess(null, 'If the email exists, a reset link has been sent');

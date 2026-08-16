@@ -266,6 +266,7 @@ html, body {
 /* ─── MOBILE NAV TOGGLE + MENU ─── */
 .nav-toggle {
   display: none;
+  flex: none;
   width: 42px; height: 42px; border-radius: 10px;
   background: rgba(255,255,255,0.04);
   border: 1px solid rgba(255,255,255,0.10);

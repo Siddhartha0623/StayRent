@@ -82,6 +82,48 @@ class BookingService {
     );
   }
 
+  /// Create a server-side payment order. Returns the checkout payload:
+  ///   manual  -> gateway == 'manual' (dev/test only; confirm via payBooking())
+  ///   razorpay -> gateway_order_id / amount / currency / key_id / payment_order_id
+  Future<Map<String, dynamic>> createPaymentOrder(int bookingId) async {
+    final response = await _api.post(
+      ApiConstants.createPaymentOrder,
+      data: {'kind': 'booking', 'id': bookingId},
+    );
+    final data = _api.extractData(response);
+    if (data is! Map<String, dynamic>) {
+      throw Exception('Invalid payment order response');
+    }
+    return data;
+  }
+
+  /// Manual-mode confirmation only (legacy endpoint; rejected in production).
+  Future<void> payBookingManual(int bookingId, double amount, String paymentMethod) =>
+      payBooking(bookingId, amount, paymentMethod);
+
+  /// Poll the server-side payment order until it settles. The order only moves
+  /// to paid via the signed payment webhook - never from the client.
+  Future<void> pollPaymentStatus(int paymentOrderId, String bookingId) async {
+    for (var attempt = 0; attempt < 10; attempt++) {
+      await Future<void>.delayed(const Duration(seconds: 3));
+      try {
+        final response = await _api.get(
+          ApiConstants.paymentStatus(paymentOrderId.toString()),
+        );
+        final data = _api.extractData(response);
+        final status = data is Map<String, dynamic> ? data['status'] : null;
+        if (status == 'paid') return;
+        if (status == 'failed') {
+          throw Exception('Payment could not be completed. Please try again.');
+        }
+      } catch (e) {
+        if (e is Exception && e.toString().contains('could not be completed')) rethrow;
+        // transient errors keep polling
+      }
+    }
+    throw Exception('We could not confirm your payment yet. Check your bookings shortly.');
+  }
+
   String _handleError(DioException e) {
     if (e.response != null && e.response?.data != null) {
       final data = e.response!.data;

@@ -22,8 +22,7 @@
     setTimeout(function () { el.classList.remove("show"); setTimeout(function () { el.remove(); }, 400); }, 3500);
   }
 
-  /* ─── Auth guard ─── */
-  var token = localStorage.getItem("stayrent_token");
+  /* ─── Auth guard (JWT rides in the HttpOnly cookie) ─── */
   var authUser = null;
   try { authUser = JSON.parse(localStorage.getItem("stayrent_user") || "null"); } catch (e) { /* ignore */ }
   if (!window.StayRentRoute || !StayRentRoute.guard(null)) return;
@@ -100,11 +99,11 @@
 
   /* ─── Load profile ─── */
   function loadProfile() {
-    fetch("/api/users/profile.php", { headers: { Authorization: "Bearer " + token } })
+    fetch("/api/users/profile.php")
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); })
       .then(function (res) {
         if (!res.body.success) {
-          if (res.status === 401) { localStorage.removeItem("stayrent_token"); localStorage.removeItem("stayrent_user"); window.location.href = "/?login=1"; }
+          if (res.status === 401) { localStorage.removeItem("stayrent_user"); window.location.href = "/?login=1"; }
           return;
         }
         profile = res.body.data.profile || {};
@@ -204,7 +203,7 @@
 
       fetch("/api/users/profile.php", {
         method: "PUT",
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       })
         .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); })
@@ -232,6 +231,7 @@
   var logoutBtn = q("#pfLogout");
   if (logoutBtn) {
     logoutBtn.addEventListener("click", function () {
+      if (window.stayRentLogout) { window.stayRentLogout(); return; }
       localStorage.removeItem("stayrent_token");
       localStorage.removeItem("stayrent_user");
       window.location.href = "/";
@@ -320,7 +320,6 @@
 
         fetch("/api/users/profile-photo.php", {
           method: "POST",
-          headers: { Authorization: "Bearer " + token },
           body: fd,
         })
           .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); })

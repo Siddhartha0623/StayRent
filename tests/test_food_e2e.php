@@ -182,10 +182,94 @@ $bplan = api_call("$base/services/api/food/plans/save.php", array(
 ), null, 'POST', $cookieJar);
 check('retired evening_snacks rejected', $bplan['http'] === 422 && !empty($bplan['json']['errors']['included_meals']), $bplan['raw']);
 
+/* ══════════════════ PAYOUT FLOW (P1 regression) ══════════════════ */
+
+/* 17. Wallet baseline for the food provider (before any payout) */
+$wal0 = api_call("$base/services/api/wallet/overview.php", array(), null, 'GET', $cookieJar);
+$walBase = (float) ($wal0['json']['data']['balance'] ?? 0);
+check('food provider wallet baseline readable', $wal0['http'] === 200, $wal0['raw']);
+
+/* 18. Unpaid order cannot be completed / paid out */
+$ordP = api_call("$base/api/food/order.php", array(
+    'provider_id' => 17,
+    'meal' => 'lunch',
+    'item_name' => 'Payout Test Combo',
+    'quantity' => 1,
+    'scheduled_date' => date('Y-m-d', strtotime('+1 day')),
+    'address' => 'Room 204, PG Block C, Koramangala, Bengaluru',
+    'latitude' => 12.9716, 'longitude' => 77.5946,
+), $token);
+check('payout order created (unpaid)', $ordP['http'] === 201 && !empty($ordP['json']['data']['id']), $ordP['raw']);
+$ordPId = $ordP['json']['data']['id'] ?? null;
+$ordPAmt = (float) ($ordP['json']['data']['amount'] ?? 0);
+
+$unpaid = api_call("$base/services/api/food/orders/status.php", array('kind' => 'order', 'id' => $ordPId, 'status' => 'delivered'), null, 'POST', $cookieJar);
+check('unpaid order completion rejected (no payout)', $unpaid['http'] === 422, $unpaid['raw']);
+
+$wal1 = api_call("$base/services/api/wallet/overview.php", array(), null, 'GET', $cookieJar);
+check('wallet unchanged while unpaid', abs(((float) ($wal1['json']['data']['balance'] ?? 0)) - $walBase) < 0.01, $wal1['raw']);
+
+/* 19. Student pays for the subscription + the payout order */
+$txnSub = 'E2EPAYSUB' . mt_rand(100000, 999999);
+$paySub = api_call("$base/api/food/pay.php", array('kind' => 'subscription', 'id' => $subId, 'payment_method' => 'upi', 'transaction_id' => $txnSub), $token);
+check('student pays subscription', $paySub['http'] === 200 && ($paySub['json']['data']['payment_status'] ?? '') === 'paid', $paySub['raw']);
+
+$txnOrd = 'E2EPAYORD' . mt_rand(100000, 999999);
+$payOrd = api_call("$base/api/food/pay.php", array('kind' => 'order', 'id' => $ordPId, 'payment_method' => 'upi', 'transaction_id' => $txnOrd), $token);
+check('student pays payout order', $payOrd['http'] === 200 && ($payOrd['json']['data']['payment_status'] ?? '') === 'paid', $payOrd['raw']);
+
+$dup = api_call("$base/api/food/pay.php", array('kind' => 'order', 'id' => $ordPId, 'payment_method' => 'upi'), $token);
+check('double payment rejected', $dup['http'] === 422, $dup['raw']);
+
+/* 20. Provider completes both — 10% commission, 90% payout, idempotent */
+$compSub = api_call("$base/services/api/food/orders/status.php", array('kind' => 'subscription', 'id' => $subId, 'status' => 'completed'), null, 'POST', $cookieJar);
+check('subscription completed (payout)', $compSub['http'] === 200 && $compSub['json']['success'], $compSub['raw']);
+
+$compOrd = api_call("$base/services/api/food/orders/status.php", array('kind' => 'order', 'id' => $ordPId, 'status' => 'delivered'), null, 'POST', $cookieJar);
+check('order delivered (payout)', $compOrd['http'] === 200 && $compOrd['json']['success'], $compOrd['raw']);
+
+$wal2 = api_call("$base/services/api/wallet/overview.php", array(), null, 'GET', $cookieJar);
+$delta = round(((float) ($wal2['json']['data']['balance'] ?? 0)) - $walBase, 2);
+$subAmt = (float) $sub['json']['data']['total_amount'];
+$expPayout = round($ordPAmt * 0.9 + $subAmt * 0.9, 2);
+check('wallet credited 90% of order + subscription', abs($delta - $expPayout) < 0.01, "delta=$delta expect=$expPayout");
+
+$idem = api_call("$base/services/api/food/orders/status.php", array('kind' => 'order', 'id' => $ordPId, 'status' => 'delivered'), null, 'POST', $cookieJar);
+check('repeat completion rejected (idempotent)', $idem['http'] === 422, $idem['raw']);
+$wal3 = api_call("$base/services/api/wallet/overview.php", array(), null, 'GET', $cookieJar);
+check('no double credit on repeat completion', abs(((float) ($wal3['json']['data']['balance'] ?? 0)) - $wal2['json']['data']['balance']) < 0.01, $wal3['raw']);
+
+/* 21. Commission rows written at exactly 10% */
+$pdoC = new PDO('mysql:host=localhost;port=3306;dbname=stayrent;charset=utf8mb4', 'root', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
+$commStmt = $pdoC->prepare("SELECT source, service_amount, commission_rate, commission_amount FROM commissions WHERE food_order_id = :oid OR food_subscription_id = :sid");
+$commStmt->execute(array(':oid' => $ordPId, ':sid' => $subId));
+$commRows = array();
+foreach ($commStmt->fetchAll(PDO::FETCH_ASSOC) as $r) { $commRows[$r['source']] = $r; }
+check('commission rows for order + subscription', isset($commRows['food_order']) && isset($commRows['food_subscription']), json_encode($commRows));
+check('order commission exactly 10%', isset($commRows['food_order'])
+    && abs((float) $commRows['food_order']['commission_rate'] - 10.0) < 0.001
+    && abs((float) $commRows['food_order']['commission_amount'] - round($ordPAmt * 0.1, 2)) < 0.01,
+    json_encode($commRows['food_order'] ?? null));
+check('subscription commission exactly 10%', isset($commRows['food_subscription'])
+    && abs((float) $commRows['food_subscription']['commission_rate'] - 10.0) < 0.001
+    && abs((float) $commRows['food_subscription']['commission_amount'] - round($subAmt * 0.1, 2)) < 0.01,
+    json_encode($commRows['food_subscription'] ?? null));
+
+/* 22. Unauthorized provider cannot complete this provider's order */
+$otherJar = sys_get_temp_dir() . '/svc_food_e2e_other_' . getmypid() . '.jar';
+api_call("$base/services/api/login.php", array('email' => 'ananya.homekitchen@demo.stayrent', 'password' => 'Secret@123'), null, 'POST', $otherJar);
+$foreign = api_call("$base/services/api/food/orders/status.php", array('kind' => 'order', 'id' => $ordPId, 'status' => 'delivered'), null, 'POST', $otherJar);
+check('other provider cannot complete foreign order', $foreign['http'] === 404 || $foreign['http'] === 403, $foreign['raw']);
+@unlink($otherJar);
+
 /* ══════════════════ CLEANUP ══════════════════ */
 $pdo = new PDO('mysql:host=localhost;port=3306;dbname=stayrent;charset=utf8mb4', 'root', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
 if ($subId)  $pdo->exec("DELETE FROM food_subscriptions WHERE id = " . (int) $subId);
 if ($orderId) $pdo->exec("DELETE FROM food_orders WHERE id = " . (int) $orderId);
+if ($ordPId) $pdo->exec("DELETE FROM food_orders WHERE id = " . (int) $ordPId);
+$payDel = $pdo->prepare("DELETE FROM payments WHERE transaction_id = :t");
+if (isset($txnSub)) $payDel->execute(array(':t' => $txnSub));
+if (isset($txnOrd)) $payDel->execute(array(':t' => $txnOrd));
 $pdo = null;
 @unlink($cookieJar);
 

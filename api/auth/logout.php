@@ -43,6 +43,15 @@ try {
 
     $revokedCount = $stmt->rowCount();
 
+    // ─── Clear the HttpOnly auth cookie ─────────────────────
+    setcookie('stayrent_token', '', [
+        'expires'  => time() - 3600,
+        'path'     => '/',
+        'secure'   => (APP_ENV === 'production'),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+
     sendSuccess([
         'tokens_revoked' => $revokedCount,
     ], 'Logged out successfully');

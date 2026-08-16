@@ -106,16 +106,19 @@ SET @sql := IF(@t_food_sub = 0,
      student_id INT UNSIGNED NOT NULL,
      provider_id INT UNSIGNED NOT NULL,
      plan_id INT UNSIGNED NOT NULL,
-     status ENUM(''active'',''paused'',''cancelled'',''expired'') NOT NULL DEFAULT ''active'',
+     status ENUM(''active'',''paused'',''cancelled'',''expired'',''completed'') NOT NULL DEFAULT ''active'',
      start_date DATE NOT NULL,
      end_date DATE NOT NULL,
      total_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
      address TEXT DEFAULT NULL,
+     payment_status ENUM(''unpaid'',''paid'') NOT NULL DEFAULT ''unpaid'',
+     paid_at TIMESTAMP NULL DEFAULT NULL,
      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
      INDEX idx_fsub_student (student_id),
      INDEX idx_fsub_provider (provider_id),
-     INDEX idx_fsub_status (status)
+     INDEX idx_fsub_status (status),
+     INDEX idx_fsub_payment (payment_status)
    ) ENGINE=InnoDB',
   'SELECT 1');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
@@ -137,11 +140,15 @@ SET @sql := IF(@t_food_orders = 0,
      amount DECIMAL(10,2) NOT NULL DEFAULT 0,
      status ENUM(''pending'',''accepted'',''completed'',''cancelled'') NOT NULL DEFAULT ''pending'',
      address TEXT DEFAULT NULL,
+     payment_status ENUM(''unpaid'',''paid'') NOT NULL DEFAULT ''unpaid'',
+     paid_at TIMESTAMP NULL DEFAULT NULL,
+     completed_at TIMESTAMP NULL DEFAULT NULL,
      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
      INDEX idx_ford_student (student_id),
      INDEX idx_ford_provider (provider_id),
-     INDEX idx_ford_status (status)
+     INDEX idx_ford_status (status),
+     INDEX idx_ford_payment (payment_status)
    ) ENGINE=InnoDB',
   'SELECT 1');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;

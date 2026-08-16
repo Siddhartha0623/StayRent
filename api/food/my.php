@@ -38,6 +38,7 @@ try {
             'plan_name'     => $s['plan_name'],
             'duration'      => $s['duration'],
             'status'        => $s['status'],
+            'payment_status'=> $s['payment_status'],
             'start_date'    => $s['start_date'],
             'end_date'      => $s['end_date'],
             'total_amount'  => (float) $s['total_amount'],
@@ -68,6 +69,7 @@ try {
             'scheduled_time'  => $o['scheduled_time'],
             'amount'          => (float) $o['amount'],
             'status'          => $o['status'],
+            'payment_status'  => $o['payment_status'],
             'address'         => $o['address'],
             'created_at'      => $o['created_at'],
         ];

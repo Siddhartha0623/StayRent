@@ -43,7 +43,7 @@ WHERE slug = 'cleaning';
 
 -- 4. Add the two missing required categories (TV Repair, Home Cook)
 INSERT IGNORE INTO service_categories (name, slug, description, icon, commission_rate) VALUES
-('TV Repair', 'tv-repair', 'TV, display, set-top box and audio repairs', 'live_tv', 10.00),
+('TV Repair', 'tv-repair', 'TV, display, set-top box and audio repairs', 'live_tv', 5.00),
 ('Home Cook', 'home-cook', 'Daily tiffin, home-cooked meals and meal plans', 'restaurant', 10.00);
 
 -- 5. Deactivate legacy categories outside the 8-service catalog.

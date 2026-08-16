@@ -29,7 +29,7 @@ try {
     $pending->execute([':pid' => $pid]);
     $pendingAmt = (float) $pending->fetch()['p'];
 
-    // Timeline: completed job payouts (in) + withdrawals (out)
+    // Timeline: completed job payouts (in) + food payouts (in) + withdrawals (out)
     $earns = $db->prepare("
         SELECT id, title, provider_payout AS amount, completed_at AS at
         FROM service_requests
@@ -37,6 +37,14 @@ try {
         ORDER BY completed_at DESC
     ");
     $earns->execute([':pid' => $pid]);
+
+    $foodEarns = $db->prepare("
+        SELECT id, 'food_order' AS source, service_amount, commission_amount, created_at AS at
+        FROM commissions
+        WHERE provider_id = :pid AND source IN ('food_order','food_subscription') AND status = 'deducted'
+        ORDER BY created_at DESC
+    ");
+    $foodEarns->execute([':pid' => $pid]);
 
     $withs = $db->prepare("
         SELECT id, amount, status, requested_at AS at, processed_at
@@ -53,6 +61,15 @@ try {
             'title'   => 'Job payout - ' . $e['title'],
             'amount'  => round((float) $e['amount'], 2),
             'at'      => $e['at'],
+        ];
+    }
+    foreach ($foodEarns->fetchAll() as $fe) {
+        $label = $fe['source'] === 'food_order' ? 'Food order payout' : 'Meal subscription payout';
+        $events[] = [
+            'kind'    => 'earning',
+            'title'   => $label . ' #' . $fe['id'],
+            'amount'  => round((float) $fe['service_amount'] - (float) $fe['commission_amount'], 2),
+            'at'      => $fe['at'],
         ];
     }
     foreach ($withs->fetchAll() as $wd) {

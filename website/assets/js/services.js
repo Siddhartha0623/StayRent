@@ -25,8 +25,7 @@
     console.log("[StayRent services]", msg);
   }
 
-  /* ─── Auth (mirrors premium.js storage keys) ─── */
-  var token = localStorage.getItem("stayrent_token");
+  /* ─── Auth (mirrors premium.js storage keys; JWT rides in an HttpOnly cookie) ─── */
   var authUser = null;
   try { authUser = JSON.parse(localStorage.getItem("stayrent_user") || "null"); } catch (e) { authUser = null; }
 
@@ -35,9 +34,7 @@
   }
   function apiUrl(p) { return "/api" + p; }
   function authHeaders() {
-    var h = { "Content-Type": "application/json" };
-    if (token) h["Authorization"] = "Bearer " + token;
-    return h;
+    return { "Content-Type": "application/json" };
   }
   function post(path, body) {
     return fetch(apiUrl(path), { method: "POST", headers: authHeaders(), body: JSON.stringify(body) })
@@ -46,6 +43,94 @@
   function get(path) {
     return fetch(apiUrl(path), { headers: authHeaders() })
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); });
+  }
+
+  /* ─── Payments (server-side order lifecycle) ─── */
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error("Could not load payment checkout.")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  /* Opens the Razorpay checkout modal. Resolves with the gateway payment id on
+   * a successful payment; rejects if cancelled/failed. */
+  function razorpayCheckout(opts) {
+    return loadScript("https://checkout.razorpay.com/v1/checkout.js").then(function () {
+      return new Promise(function (resolve, reject) {
+        var closed = false;
+        var rzp = new Razorpay({
+          key: opts.key,
+          order_id: opts.order_id,
+          amount: opts.amount_paise,
+          currency: opts.currency || "INR",
+          name: opts.name || "StayRent",
+          description: opts.description || "",
+          prefill: opts.prefill || {},
+          handler: function (response) { resolve({ status: "success", payment_id: response.razorpay_payment_id }); },
+          modal: { ondismiss: function () { reject(new Error("Payment cancelled.")); } },
+        });
+        rzp.on("payment.failed", function () { reject(new Error("Payment failed. Please try again.")); });
+        rzp.open();
+      });
+    });
+  }
+
+  /* Polls /api/payments/status.php until the payment order settles (paid or
+   * failed). The server only advances orders via the signed webhook, so this
+   * reflects the real lifecycle rather than a client-reported txn id. */
+  function pollPaymentOrder(paymentOrderId, kind, id) {
+    return new Promise(function (resolve, reject) {
+      var attempts = 0;
+      var timer = setInterval(function () {
+        attempts++;
+        get("/payments/status.php?payment_order_id=" + encodeURIComponent(paymentOrderId) + "&kind=" + encodeURIComponent(kind) + "&id=" + encodeURIComponent(id))
+          .then(function (res) {
+            var st = res.body && res.body.data && res.body.data.status;
+            if (st === "paid" || st === "failed") {
+              clearInterval(timer);
+              if (st === "paid") resolve(true);
+              else reject(new Error("Payment could not be completed. Please try again."));
+            } else if (attempts >= 10) {
+              clearInterval(timer);
+              reject(new Error("We could not confirm your payment yet. Check your bookings shortly."));
+            }
+          }).catch(function () { /* transient network error: keep polling */ });
+      }, 3000);
+    });
+  }
+
+  /* One payment code path for both drivers:
+   *  - manual (dev/test): create-order returns a synthetic gateway order, then
+   *    the legacy /food/pay.php confirms immediately.
+   *  - razorpay (prod): create-order returns a real gateway order; the client
+   *    opens checkout and the signed webhook marks the order paid. */
+  function payFoodOrder(kind, id) {
+    return post("/payments/create-order.php", { kind: kind, id: id }).then(function (res) {
+      if (!res.body || !res.body.success) {
+        throw new Error((res.body && res.body.message) || "Could not create payment.");
+      }
+      var data = res.body.data || {};
+      if (data.gateway === "manual") {
+        return post("/food/pay.php", { kind: kind, id: id, payment_method: "upi", transaction_id: "WEB-" + Date.now() })
+          .then(function (r) {
+            if (!r.body || !r.body.success) throw new Error((r.body && r.body.message) || "Could not process payment.");
+            return true;
+          });
+      }
+      return razorpayCheckout({
+        key: data.key_id,
+        order_id: data.gateway_order_id,
+        amount_paise: Math.round(Number(data.amount || 0) * 100),
+        currency: data.currency,
+        name: "StayRent " + (kind === "food_subscription" ? "Meal Subscription" : "Food"),
+      }).then(function () {
+        return pollPaymentOrder(data.payment_order_id, kind, id);
+      });
+    });
   }
 
   /* ─── Constants ─── */
@@ -1067,9 +1152,12 @@
       for (var i = 0; i < subs.length; i++) {
         var s = subs[i];
         var st = s.status || "active";
+        var sPayBtn = (s.payment_status || "unpaid") === "paid"
+          ? ""
+          : '<button type="button" class="svc-btn svc-btn-pay" data-food-pay="subscription" data-food-id="' + s.id + '"><i class="fas fa-credit-card"></i> Pay ' + money(s.total_amount) + "</button>";
         html +=
           '<div class="svc-booking">' +
-          '<div class="svc-booking-side" style="background:linear-gradient(135deg,#FB923C,#DB2777)"><i class="fas fa-calendar-week"></i><span class="svc-status svc-status-' + esc(st) + '">' + (FOOD_SUB_STATUS[st] || st) + "</span></div>" +
+          '<div class="svc-booking-side" style="background:linear-gradient(135deg,#FB923C,#DB2777)"><i class="fas fa-calendar-week"></i><span class="svc-status svc-status-' + esc(st) + '">' + (FOOD_SUB_STATUS[st] || st) + "</span>" + sPayBtn + "</div>" +
           '<div class="svc-booking-main">' +
           '<div class="svc-booking-title"><h4>' + esc(s.plan_name) + "</h4></div>" +
           '<div class="svc-booking-sub">' +
@@ -1088,9 +1176,12 @@
       for (var j = 0; j < orders.length; j++) {
         var o = orders[j];
         var ost = o.status || "pending";
+        var oPayBtn = (o.payment_status || "unpaid") === "paid"
+          ? ""
+          : '<button type="button" class="svc-btn svc-btn-pay" data-food-pay="order" data-food-id="' + o.id + '"><i class="fas fa-credit-card"></i> Pay ' + money(o.amount) + "</button>";
         html +=
           '<div class="svc-booking">' +
-          '<div class="svc-booking-side" style="background:linear-gradient(135deg,#0EA5E9,#2563EB)"><i class="fas fa-bowl-food"></i><span class="svc-status svc-status-' + esc(ost) + '">' + (FOOD_ORDER_STATUS[ost] || ost) + "</span></div>" +
+          '<div class="svc-booking-side" style="background:linear-gradient(135deg,#0EA5E9,#2563EB)"><i class="fas fa-bowl-food"></i><span class="svc-status svc-status-' + esc(ost) + '">' + (FOOD_ORDER_STATUS[ost] || ost) + "</span>" + oPayBtn + "</div>" +
           '<div class="svc-booking-main">' +
           '<div class="svc-booking-title"><h4>' + esc(o.item_name || FOOD_MEAL_NAMES[o.meal] || o.meal) + '</h4></div>' +
           '<div class="svc-booking-sub">' +
@@ -1317,6 +1408,24 @@
         } else if (review) {
           openReview(review.getAttribute("data-svc-review"));
         }
+      });
+    }
+
+    var foodWrap = q("#svcFoodContent");
+    if (foodWrap) {
+      foodWrap.addEventListener("click", function (e) {
+        var pay = e.target.closest("[data-food-pay]");
+        if (!pay) return;
+        var kind = pay.getAttribute("data-food-pay");
+        var id = pay.getAttribute("data-food-id");
+        pay.disabled = true;
+        payFoodOrder(kind, id).then(function () {
+          toast("Payment recorded. The provider has been notified.", "success");
+          refreshMyFood();
+        }).catch(function (err) {
+          pay.disabled = false;
+          toast(err && err.message ? err.message : "Could not process payment.", "error");
+        });
       });
     }
 

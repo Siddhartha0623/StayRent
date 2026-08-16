@@ -222,6 +222,12 @@
   background: rgba(255, 255, 255, 0.06); color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.1);
 }
 .svc-btn-call:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.svc-btn-pay {
+  flex: 0 0 auto; margin-top: 2px; padding: 7px 12px; font-size: 0.72rem;
+  background: linear-gradient(135deg, #059669, #10B981); color: #fff; border-radius: 10px;
+}
+.svc-btn-pay:hover { box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35); }
+.svc-btn-pay:disabled { opacity: 0.55; cursor: not-allowed; }
 .svc-card-link { cursor: pointer; }
 .svc-btn-outline {
   background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0;
