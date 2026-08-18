@@ -26,6 +26,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   String _role = 'student';
+  bool _otpVerified = false;
+  String _verifiedOtp = '';
+  String _verifiedPhone = '';
 
   late AnimationController _animController;
   late Animation<double> _fadeIn;
@@ -74,13 +77,25 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
 
   Future<void> _handleSignup() async {
     if (!_formKey.currentState!.validate()) return;
+    if (!_otpVerified) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Please verify your phone number first'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+      return;
+    }
 
     try {
       await ref.read(authProvider.notifier).signup(
             name: _nameController.text.trim(),
             email: _emailController.text.trim(),
-            phone: _phoneController.text.trim(),
+            phone: _verifiedPhone,
             password: _passwordController.text,
+            otp: _verifiedOtp,
             role: _role,
           );
       if (mounted) {
@@ -97,6 +112,29 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
           ),
         );
       }
+    }
+  }
+
+  Future<void> _navigateToOtpVerification() async {
+    final phone = _phoneController.text.trim();
+    if (phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Please enter your phone number first'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+      return;
+    }
+    final result = await context.push<Map<String, dynamic>>('/verify-otp?phone=$phone');
+    if (result != null && mounted) {
+      setState(() {
+        _otpVerified = true;
+        _verifiedPhone = result['phone'] as String? ?? phone;
+        _verifiedOtp = result['otp'] as String? ?? '';
+      });
     }
   }
 
@@ -238,14 +276,41 @@ class _SignupScreenState extends ConsumerState<SignupScreen>
               textInputAction: TextInputAction.next,
             )),
             const SizedBox(height: 16),
-            _staggeredSlide(4, CustomTextField(
-              controller: _phoneController,
-              label: 'Phone',
-              hintText: '+91 98765 43210',
-              prefixIcon: Icons.phone_outlined,
-              keyboardType: TextInputType.phone,
-              validator: Validators.phone,
-              textInputAction: TextInputAction.next,
+            _staggeredSlide(4, Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CustomTextField(
+                  controller: _phoneController,
+                  label: 'Phone',
+                  hintText: '+91 98765 43210',
+                  prefixIcon: Icons.phone_outlined,
+                  keyboardType: TextInputType.phone,
+                  validator: Validators.phone,
+                  textInputAction: TextInputAction.next,
+                  enabled: !_otpVerified,
+                  suffixIcon: _otpVerified
+                      ? const Icon(Icons.verified_rounded, color: AppColors.success, size: 22)
+                      : TextButton(
+                          onPressed: _navigateToOtpVerification,
+                          child: Text(
+                            'Verify',
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                ),
+                if (_otpVerified)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, left: 4),
+                    child: Text(
+                      'Phone verified',
+                      style: GoogleFonts.poppins(fontSize: 12, color: AppColors.success),
+                    ),
+                  ),
+              ],
             )),
             const SizedBox(height: 20),
             _staggeredSlide(5, _buildRoleSelector()),

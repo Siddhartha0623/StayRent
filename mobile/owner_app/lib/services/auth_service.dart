@@ -7,11 +7,30 @@ import 'api_service.dart';
 class AuthService {
   final _api = ApiService();
 
+  Future<Map<String, dynamic>> sendOtp({required String phone}) async {
+    final response = await _api.post(ApiConstants.sendOtp, data: {
+      'phone': phone,
+    });
+    return _api.extractData(response) ?? {};
+  }
+
+  Future<Map<String, dynamic>> verifyOtp({
+    required String phone,
+    required String otp,
+  }) async {
+    final response = await _api.post(ApiConstants.verifyOtp, data: {
+      'phone': phone,
+      'otp': otp,
+    });
+    return _api.extractData(response) ?? {};
+  }
+
   Future<Map<String, dynamic>> signup({
     required String fullName,
     required String email,
     required String phone,
     required String password,
+    required String otp,
   }) async {
     final response = await _api.post(ApiConstants.register, data: {
       'full_name': fullName,
@@ -19,6 +38,7 @@ class AuthService {
       'phone': phone,
       'password': password,
       'role': 'owner',
+      'otp': otp,
     });
 
     final data = _api.extractData(response);

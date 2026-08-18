@@ -26,6 +26,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _otpVerified = false;
+  String _verifiedOtp = '';
+  String _verifiedPhone = '';
 
   @override
   void dispose() {
@@ -39,14 +42,38 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 
   void _handleSignup() {
-    if (_formKey.currentState!.validate()) {
-      ref.read(authProvider.notifier).signup(
-            firstName: _firstNameController.text.trim(),
-            lastName: _lastNameController.text.trim(),
-            email: _emailController.text.trim(),
-            phone: _phoneController.text.trim(),
-            password: _passwordController.text,
-          );
+    if (!_formKey.currentState!.validate()) return;
+    if (!_otpVerified) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please verify your phone number first'), backgroundColor: AppColors.error),
+      );
+      return;
+    }
+    ref.read(authProvider.notifier).signup(
+          firstName: _firstNameController.text.trim(),
+          lastName: _lastNameController.text.trim(),
+          email: _emailController.text.trim(),
+          phone: _verifiedPhone,
+          password: _passwordController.text,
+          otp: _verifiedOtp,
+        );
+  }
+
+  Future<void> _navigateToOtpVerification() async {
+    final phone = _phoneController.text.trim();
+    if (phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your phone number first'), backgroundColor: AppColors.error),
+      );
+      return;
+    }
+    final result = await context.push<Map<String, dynamic>>('/verify-otp?phone=$phone');
+    if (result != null && mounted) {
+      setState(() {
+        _otpVerified = true;
+        _verifiedPhone = result['phone'] as String? ?? phone;
+        _verifiedOtp = result['otp'] as String? ?? '';
+      });
     }
   }
 
@@ -139,7 +166,19 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   keyboardType: TextInputType.phone,
                   prefixIcon: Icons.phone_outlined,
                   validator: Validators.phone,
+                  enabled: !_otpVerified,
+                  suffixIcon: _otpVerified
+                      ? const Icon(Icons.verified_rounded, color: AppColors.success, size: 22)
+                      : TextButton(
+                          onPressed: _navigateToOtpVerification,
+                          child: Text('Verify', style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: AppColors.primary)),
+                        ),
                 ),
+                if (_otpVerified)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, left: 4),
+                    child: Text('Phone verified', style: GoogleFonts.poppins(fontSize: 12, color: AppColors.success)),
+                  ),
                 const SizedBox(height: 16),
                 CustomTextField(
                   label: 'Password',

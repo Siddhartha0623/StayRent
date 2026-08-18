@@ -257,7 +257,7 @@ check('subscription commission exactly 10%', isset($commRows['food_subscription'
 
 /* 22. Unauthorized provider cannot complete this provider's order */
 $otherJar = sys_get_temp_dir() . '/svc_food_e2e_other_' . getmypid() . '.jar';
-api_call("$base/services/api/login.php", array('email' => 'ananya.homekitchen@demo.stayrent', 'password' => 'Secret@123'), null, 'POST', $otherJar);
+api_call("$base/services/api/login.php", array('email' => 'saffron.hotel@demo.stayrent', 'password' => 'Secret@123'), null, 'POST', $otherJar);
 $foreign = api_call("$base/services/api/food/orders/status.php", array('kind' => 'order', 'id' => $ordPId, 'status' => 'delivered'), null, 'POST', $otherJar);
 check('other provider cannot complete foreign order', $foreign['http'] === 404 || $foreign['http'] === 403, $foreign['raw']);
 @unlink($otherJar);

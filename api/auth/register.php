@@ -100,7 +100,7 @@ try {
     $otpStmt = $db->prepare("
         SELECT id FROM phone_verifications
         WHERE phone = :phone AND is_verified = 1
-        AND expires_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)
+        AND expires_at > NOW()
         ORDER BY id DESC LIMIT 1
     ");
     $otpStmt->execute([':phone' => $phone]);

@@ -58,6 +58,7 @@ require_once __DIR__ . '/helpers/rate_limit.php';
 require_once __DIR__ . '/helpers/geo.php';
 require_once __DIR__ . '/helpers/commission.php';
 require_once __DIR__ . '/helpers/payments.php';
+require_once __DIR__ . '/helpers/sms.php';
 
 /*
 |--------------------------------------------------------------------------

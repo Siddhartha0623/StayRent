@@ -59,7 +59,7 @@ try {
         sendError('This OTP has expired. Please request a new one.', 410);
     }
 
-    if ((int) $row['attempts'] >= 5) {
+    if ((int) $row['attempts'] >= OTP_MAX_ATTEMPTS) {
         sendError('Too many incorrect attempts. Please request a new OTP.', 429);
     }
 
@@ -67,13 +67,13 @@ try {
         $newAttempts = (int) $row['attempts'] + 1;
         $update = $db->prepare("UPDATE phone_verifications SET attempts = :attempts WHERE id = :id");
         $update->execute([':attempts' => $newAttempts, ':id' => $row['id']]);
-        if ($newAttempts >= 5) {
+        if ($newAttempts >= OTP_MAX_ATTEMPTS) {
             sendError('Too many incorrect attempts. Please request a new OTP.', 429);
         }
         sendError('Incorrect OTP. Please try again.', 422);
     }
 
-    // Mark verified
+    // Mark verified — single-use enforced by register's DELETE.
     $mark = $db->prepare("UPDATE phone_verifications SET is_verified = 1, attempts = 0 WHERE id = :id");
     $mark->execute([':id' => $row['id']]);
 

@@ -97,6 +97,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String email,
     required String phone,
     required String password,
+    required String otp,
     String role = 'student',
   }) async {
     state = state.copyWith(status: AuthStatus.loading);
@@ -106,6 +107,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         email: email,
         phone: phone,
         password: password,
+        otp: otp,
         role: role,
       );
       final user = data['user'] != null ? User.fromJson(data['user']) : null;

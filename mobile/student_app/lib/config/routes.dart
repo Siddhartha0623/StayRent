@@ -6,6 +6,7 @@ import '../screens/auth/login_screen.dart';
 import '../screens/auth/signup_screen.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/email_verification_screen.dart';
+import '../screens/auth/otp_verification_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/home/home_content.dart';
 import '../screens/home/property_detail_screen.dart';
@@ -72,6 +73,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/forgot-password',
         builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/verify-otp',
+        builder: (context, state) {
+          final phone = state.uri.queryParameters['phone'] ?? '';
+          return OtpVerificationScreen(phone: phone);
+        },
       ),
       GoRoute(
         path: '/email-verification',

@@ -13,6 +13,25 @@ class AuthService {
 
   AuthService(this._api);
 
+  Future<Map<String, dynamic>> sendOtp({required String phone}) async {
+    final response = await _api.post(
+      ApiConstants.sendOtp,
+      data: {'phone': phone},
+    );
+    return _api.extractData(response) ?? {};
+  }
+
+  Future<Map<String, dynamic>> verifyOtp({
+    required String phone,
+    required String otp,
+  }) async {
+    final response = await _api.post(
+      ApiConstants.verifyOtp,
+      data: {'phone': phone, 'otp': otp},
+    );
+    return _api.extractData(response) ?? {};
+  }
+
   Future<User> login(String email, String password) async {
     final response = await _api.post(
       ApiConstants.login,
@@ -31,6 +50,7 @@ class AuthService {
     required String email,
     required String phone,
     required String password,
+    required String otp,
   }) async {
     final response = await _api.post(
       ApiConstants.register,
@@ -40,6 +60,7 @@ class AuthService {
         'phone': phone,
         'password': password,
         'role': 'service_provider',
+        'otp': otp,
       },
     );
     final data = _api.extractData(response);

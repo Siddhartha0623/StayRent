@@ -918,7 +918,7 @@ INSERT INTO service_categories (name, slug, description, icon, commission_rate) 
 ('TV Repair', 'tv-repair', 'TV, display, set-top box and audio repairs', 'live_tv', 5.00),
 ('Home Cook', 'home-cook', 'Daily tiffin, home-cooked meals and meal plans', 'restaurant', 10.00),
 ('Home Kitchen', 'home-kitchen', 'Home kitchens cooking fresh, daily meals and meal plans', 'fa-kitchen-set', 10.00)
-ON DUPLICATE KEY UPDATE name = VALUES(name);
+ON DUPLICATE KEY UPDATE name = VALUES(name), commission_rate = VALUES(commission_rate);
 
 -- Subscription Plans
 INSERT INTO subscription_plans (name, slug, description, price, duration_days, max_properties, features) VALUES
@@ -991,6 +991,8 @@ CREATE TABLE IF NOT EXISTS newsletter_subscribers (
 CREATE TABLE IF NOT EXISTS phone_verifications (
     id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     phone       VARCHAR(20) NOT NULL,
+    ip_address  VARCHAR(45)  DEFAULT NULL,
+    device_info VARCHAR(255) DEFAULT NULL,
     otp_hash    VARCHAR(255) NOT NULL,
     attempts    INT NOT NULL DEFAULT 0,
     is_verified TINYINT(1) NOT NULL DEFAULT 0,
@@ -998,6 +1000,16 @@ CREATE TABLE IF NOT EXISTS phone_verifications (
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_pv_phone (phone),
     INDEX idx_pv_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 35. OTP SENDS (per-phone daily send cap)
+CREATE TABLE IF NOT EXISTS otp_sends (
+    id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    phone      VARCHAR(20) NOT NULL,
+    ip_address VARCHAR(45) DEFAULT NULL,
+    sent_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_os_phone_sent (phone, sent_at),
+    INDEX idx_os_ip_sent (ip_address, sent_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================

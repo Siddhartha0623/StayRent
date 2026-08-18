@@ -65,6 +65,46 @@ if (APP_ENV === 'production' && (
     exit;
 }
 
+// ─── SMS / OTP Configuration ────────────────────────────────
+// SMS_DRIVER controls OTP delivery:
+//   * 'mock'  - dev/test only: OTP logged, never sent. NEVER allowed in production.
+//   * 'msg91' - production: MSG91 transactional OTP API. Requires SMS_API_KEY + SMS_TEMPLATE_ID.
+define('SMS_DRIVER',       env('SMS_DRIVER', APP_ENV === 'production' ? 'msg91' : 'mock'));
+define('SMS_API_KEY',      env('SMS_API_KEY', ''));
+define('SMS_SENDER_ID',    env('SMS_SENDER_ID', ''));
+define('SMS_TEMPLATE_ID',  env('SMS_TEMPLATE_ID', ''));
+define('SMS_TIMEOUT_MS',   (int) env('SMS_TIMEOUT_MS', 10000));
+
+define('OTP_EXPIRY_SECONDS',       (int) env('OTP_EXPIRY_SECONDS', 300));      // 5 min
+define('OTP_MAX_ATTEMPTS',         (int) env('OTP_MAX_ATTEMPTS', 5));          // per OTP row
+define('OTP_RESEND_COOLDOWN',      (int) env('OTP_RESEND_COOLDOWN', 30));      // seconds
+define('OTP_MAX_SENDS_PER_PHONE',  (int) env('OTP_MAX_SENDS_PER_PHONE', 10)); // per 24h
+define('OTP_DEV_MODE',             env('OTP_DEV_MODE', APP_ENV === 'production' ? 'false' : 'true'));
+
+// Never run in production with mock SMS or missing credentials. A production
+// deploy with mock driver would silently drop every OTP, breaking registration
+// and phone verification. Fail loudly.
+if (APP_ENV === 'production') {
+    if (SMS_DRIVER === 'mock') {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Server misconfigured: SMS_DRIVER cannot be "mock" in production.']);
+        exit;
+    }
+    if (OTP_DEV_MODE !== false) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Server misconfigured: OTP_DEV_MODE must be false in production.']);
+        exit;
+    }
+    if (SMS_DRIVER === 'msg91' && (SMS_API_KEY === '' || SMS_TEMPLATE_ID === '')) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Server misconfigured: SMS_API_KEY and SMS_TEMPLATE_ID must be set for MSG91 in production.']);
+        exit;
+    }
+}
+
 // ─── Upload Configuration ───────────────────────────────────
 define('UPLOAD_PATH',   env('UPLOAD_PATH', __DIR__ . '/../uploads'));
 define('UPLOAD_URL',    APP_URL . '/api/uploads');

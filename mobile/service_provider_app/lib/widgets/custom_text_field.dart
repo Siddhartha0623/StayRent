@@ -15,6 +15,7 @@ class CustomTextField extends StatelessWidget {
   final VoidCallback? onTap;
   final String? hintText;
   final int? maxLength;
+  final bool enabled;
 
   const CustomTextField({
     super.key,
@@ -30,6 +31,7 @@ class CustomTextField extends StatelessWidget {
     this.onTap,
     this.hintText,
     this.maxLength,
+    this.enabled = true,
   });
 
   @override
@@ -43,6 +45,7 @@ class CustomTextField extends StatelessWidget {
       readOnly: readOnly,
       onTap: onTap,
       maxLength: maxLength,
+      enabled: enabled,
       style: GoogleFonts.poppins(
         fontSize: 14,
         color: AppColors.textPrimary,

@@ -110,6 +110,14 @@ $RUN = substr((string) time(), -5) . mt_rand(10, 99);
 echo "StayRent Payment Orders — " . date('Y-m-d H:i:s') . " — run={$RUN}\n";
 echo str_repeat('=', 72) . "\n";
 
+/* Clean up stale test gateway_payment_ids from prior runs (unique constraint) */
+$testPaymentIds = array("pay_test_{$RUN}", "pay_dup_{$RUN}", "pay_mismatch_{$RUN}");
+$staleIds = array('pay_test_1', 'pay_dup', 'pay_mismatch');
+try {
+    dbq("DELETE FROM payments WHERE transaction_id IN (" . implode(',', array_fill(0, count($staleIds), '?')) . ")", $staleIds);
+    dbq("UPDATE payment_orders SET gateway_payment_id = NULL WHERE gateway_payment_id IN (" . implode(',', array_fill(0, count($staleIds), '?')) . ")", $staleIds);
+} catch (Throwable $e) { /* ignore */ }
+
 /* ══════════════ A. Manual booking payment + audit row ══════════════ */
 echo "\n=== A. Manual (dev) booking payment writes audit row ===\n";
 $studentA = registerUser(array('full_name' => 'Pay Student A', 'email' => "pay.a.$RUN@e2e.test", 'password' => 'Secret@123', 'role' => 'student'));
@@ -168,12 +176,13 @@ $stX = api_call("$base/api/payments/status.php?payment_order_id=$poB", array(), 
 check('B another user cannot read the order', in_array($stX['http'], array(401, 403, 404), true), $stX['raw']);
 
 // Valid capture webhook
+$payIdB = "pay_test_{$RUN}";
 $evt = array(
     'entity' => 'event',
     'account_id' => 'acc_test',
     'event' => 'payment.captured',
     'payload' => array('payment' => array('entity' => array(
-        'id' => 'pay_test_1', 'order_id' => $goB, 'amount' => 250000, 'currency' => 'INR',
+        'id' => $payIdB, 'order_id' => $goB, 'amount' => 250000, 'currency' => 'INR',
         'method' => 'upi', 'status' => 'captured', 'captured' => true,
     ))),
 );
@@ -181,16 +190,16 @@ $wb = webhook_call($evt, $secret);
 check('B webhook acked 200', $wb['http'] === 200, $wb['raw']);
 
 $poB2 = dbq("SELECT * FROM payment_orders WHERE id = :id", array(':id' => $poB))->fetch();
-check('B order marked paid by webhook', ($poB2['status'] ?? '') === 'paid' && ($poB2['gateway_payment_id'] ?? '') === 'pay_test_1', json_encode($poB2));
+check('B order marked paid by webhook', ($poB2['status'] ?? '') === 'paid' && ($poB2['gateway_payment_id'] ?? '') === $payIdB, json_encode($poB2));
 $b2 = dbq("SELECT status FROM bookings WHERE id = :id", array(':id' => $bookingB))->fetch();
 check('B booking active after webhook', ($b2['status'] ?? '') === 'active');
-$led = dbq("SELECT * FROM payments WHERE payment_order_id = :po AND transaction_id = 'pay_test_1'", array(':po' => $poB))->fetch();
+$led = dbq("SELECT * FROM payments WHERE payment_order_id = :po AND transaction_id = :txn", array(':po' => $poB, ':txn' => $payIdB))->fetch();
 check('B razorpay ledger row (order + booking linked)', $led !== false && ($led['payment_gateway'] ?? '') === 'razorpay' && (int) ($led['booking_id'] ?? 0) === (int) $bookingB, json_encode($led));
 track('payments', $led['id'] ?? 0);
 
 // Replay → no-op
 $wb2 = webhook_call($evt, $secret);
-$cnt = (int) dbq("SELECT COUNT(*) FROM payments WHERE transaction_id = 'pay_test_1'")->fetchColumn();
+$cnt = (int) dbq("SELECT COUNT(*) FROM payments WHERE transaction_id = :txn", array(':txn' => $payIdB))->fetchColumn();
 check('B replayed webhook is a no-op (no double-credit)', $wb2['http'] === 200 && $cnt === 1, "count=$cnt " . $wb2['raw']);
 
 // Forged signature → 401, untouched
@@ -215,17 +224,18 @@ $poC = (int) ($coC['json']['data']['payment_order_id'] ?? 0);
 $goC = (string) ($coC['json']['data']['gateway_order_id'] ?? '');
 track('orders', $poC);
 
+$payIdMismatch = "pay_mismatch_{$RUN}";
 $evtC = array(
     'entity' => 'event', 'event' => 'payment.captured',
     'payload' => array('payment' => array('entity' => array(
-        'id' => 'pay_mismatch', 'order_id' => $goC, 'amount' => 299999, 'currency' => 'INR',
+        'id' => $payIdMismatch, 'order_id' => $goC, 'amount' => 299999, 'currency' => 'INR',
         'method' => 'upi', 'status' => 'captured', 'captured' => true,
     ))),
 );
 $wbC = webhook_call($evtC, $secret);
 $poC2 = dbq("SELECT * FROM payment_orders WHERE id = :id", array(':id' => $poC))->fetch();
 $bC = dbq("SELECT status FROM bookings WHERE id = :id", array(':id' => $bookingC))->fetch();
-$ledC = dbq("SELECT COUNT(*) FROM payments WHERE transaction_id = 'pay_mismatch'")->fetchColumn();
+$ledC = dbq("SELECT COUNT(*) FROM payments WHERE transaction_id = :txn", array(':txn' => $payIdMismatch))->fetchColumn();
 check('C amount mismatch acked but order failed, entity untouched',
     $wbC['http'] === 200 && ($poC2['status'] ?? '') === 'failed' && ($bC['status'] ?? '') === 'confirmed' && (int) $ledC === 0,
     json_encode(array('http' => $wbC['http'], 'po' => $poC2['status'] ?? null, 'b' => $bC['status'] ?? null, 'led' => $ledC)));
@@ -252,10 +262,11 @@ $goD4 = (string) ($coD4['json']['data']['gateway_order_id'] ?? '');
 $goD5 = (string) ($coD5['json']['data']['gateway_order_id'] ?? '');
 track('orders', $poD4); track('orders', $poD5);
 
+$payIdDup = "pay_dup_{$RUN}";
 $evtD4 = array('entity' => 'event', 'event' => 'payment.captured',
-    'payload' => array('payment' => array('entity' => array('id' => 'pay_dup', 'order_id' => $goD4, 'amount' => 400000, 'currency' => 'INR', 'method' => 'upi', 'status' => 'captured', 'captured' => true))));
+    'payload' => array('payment' => array('entity' => array('id' => $payIdDup, 'order_id' => $goD4, 'amount' => 400000, 'currency' => 'INR', 'method' => 'upi', 'status' => 'captured', 'captured' => true))));
 $evtD5 = array('entity' => 'event', 'event' => 'payment.captured',
-    'payload' => array('payment' => array('entity' => array('id' => 'pay_dup', 'order_id' => $goD5, 'amount' => 500000, 'currency' => 'INR', 'method' => 'upi', 'status' => 'captured', 'captured' => true))));
+    'payload' => array('payment' => array('entity' => array('id' => $payIdDup, 'order_id' => $goD5, 'amount' => 500000, 'currency' => 'INR', 'method' => 'upi', 'status' => 'captured', 'captured' => true))));
 webhook_call($evtD4, $secret);
 webhook_call($evtD5, $secret);
 
@@ -263,7 +274,7 @@ $poD4s = dbq("SELECT status FROM payment_orders WHERE id = :id", array(':id' => 
 $poD5s = dbq("SELECT status FROM payment_orders WHERE id = :id", array(':id' => $poD5))->fetch();
 $bD4 = dbq("SELECT status FROM bookings WHERE id = :id", array(':id' => $bookingD4))->fetch();
 $bD5 = dbq("SELECT status FROM bookings WHERE id = :id", array(':id' => $bookingD5))->fetch();
-$dupCount = (int) dbq("SELECT COUNT(*) FROM payments WHERE transaction_id = 'pay_dup'")->fetchColumn();
+$dupCount = (int) dbq("SELECT COUNT(*) FROM payments WHERE transaction_id = :txn", array(':txn' => $payIdDup))->fetchColumn();
 check('D second order with same payment id ignored',
     ($poD4s['status'] ?? '') === 'paid' && ($poD5s['status'] ?? '') === 'created'
     && ($bD4['status'] ?? '') === 'active' && ($bD5['status'] ?? '') === 'confirmed'
@@ -288,7 +299,7 @@ $poE = dbq("SELECT * FROM payment_orders WHERE user_id = :u AND kind = 'food_ord
 check('E food_order audit row (manual/paid)', $poE !== false && ($poE['status'] ?? '') === 'paid' && ($poE['gateway'] ?? '') === 'manual', json_encode($poE));
 track('orders', $poE['id'] ?? 0);
 
-dbq("INSERT INTO food_subscriptions (student_id, provider_id, plan_id, status, start_date, end_date, total_amount, address, payment_status) VALUES (:s, 17, 17, 'active', :sd, :ed, 600.00, 'Hostel Block A', 'unpaid')",
+dbq("INSERT INTO food_subscriptions (student_id, provider_id, plan_id, status, start_date, end_date, total_amount, address, payment_status) VALUES (:s, 17, 6, 'active', :sd, :ed, 600.00, 'Hostel Block A', 'unpaid')",
     array(':s' => $uidE, ':sd' => date('Y-m-d'), ':ed' => date('Y-m-d', strtotime('+30 days'))));
 $foodSub = (int) $pdo->lastInsertId();
 track('food_subs', $foodSub);

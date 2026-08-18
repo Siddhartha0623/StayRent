@@ -65,7 +65,7 @@ function validatePassword(string $password): bool
 {
     return strlen($password) >= 8
         && preg_match('/[A-Z]/', $password)
-        && preg_update('/[a-z]/', $password)
+        && preg_match('/[a-z]/', $password)
         && preg_match('/\d/', $password);
 }
 

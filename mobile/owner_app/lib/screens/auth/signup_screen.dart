@@ -23,6 +23,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _acceptTerms = false;
+  bool _otpVerified = false;
+  String _verifiedOtp = '';
+  String _verifiedPhone = '';
 
   @override
   void dispose() {
@@ -42,11 +45,18 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       );
       return;
     }
+    if (!_otpVerified) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please verify your phone number first'), backgroundColor: AppColors.error),
+      );
+      return;
+    }
     await ref.read(authProvider.notifier).signup(
       _nameController.text.trim(),
       _emailController.text.trim(),
-      _phoneController.text.trim(),
+      _verifiedPhone,
       _passwordController.text,
+      _verifiedOtp,
     );
     if (!mounted) return;
     final state = ref.read(authProvider);
@@ -56,6 +66,24 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(state.error ?? 'Signup failed'), backgroundColor: AppColors.error),
       );
+    }
+  }
+
+  Future<void> _navigateToOtpVerification() async {
+    final phone = _phoneController.text.trim();
+    if (phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your phone number first'), backgroundColor: AppColors.error),
+      );
+      return;
+    }
+    final result = await context.push<Map<String, dynamic>>('/verify-otp?phone=$phone');
+    if (result != null && mounted) {
+      setState(() {
+        _otpVerified = true;
+        _verifiedPhone = result['phone'] as String? ?? phone;
+        _verifiedOtp = result['otp'] as String? ?? '';
+      });
     }
   }
 
@@ -101,12 +129,24 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   label: 'Phone Number',
                   keyboardType: TextInputType.phone,
                   prefixIcon: Icons.phone_outlined,
+                  enabled: !_otpVerified,
+                  suffixIcon: _otpVerified
+                      ? const Icon(Icons.verified_rounded, color: AppColors.success, size: 22)
+                      : TextButton(
+                          onPressed: _navigateToOtpVerification,
+                          child: Text('Verify', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
+                        ),
                   validator: (v) {
                     if (v == null || v.isEmpty) return 'Phone is required';
                     if (v.length < 10) return 'Invalid phone number';
                     return null;
                   },
                 ),
+                if (_otpVerified)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, left: 4),
+                    child: Text('Phone verified', style: TextStyle(fontSize: 12, color: AppColors.success)),
+                  ),
                 const SizedBox(height: 16),
                 CustomTextField(
                   controller: _passwordController,

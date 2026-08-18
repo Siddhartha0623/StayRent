@@ -102,6 +102,12 @@ function track($bucket, $id) { global $created; if ($id) $created[$bucket][] = (
 
 $RUN = substr((string) time(), -5) . mt_rand(10, 99);
 $jars = array();
+// Clean stale jar files from crashed previous runs to avoid portal session conflicts
+foreach (glob("$tmp/sfy_*.jar") as $old) { @unlink($old); }
+// Clean stale PHP session files older than 1 hour (portal sessions)
+foreach (glob("$tmp/sess_*") as $sf) {
+    if (filemtime($sf) < time() - 3600) { @unlink($sf); }
+}
 echo "StayRent Payment Safety — " . date('Y-m-d H:i:s') . " — run={$RUN}\n";
 echo str_repeat('=', 72) . "\n";
 

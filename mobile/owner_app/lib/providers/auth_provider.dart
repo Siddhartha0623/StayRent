@@ -57,11 +57,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<void> signup(String name, String email, String phone, String password) async {
+  Future<void> signup(String name, String email, String phone, String password, String otp) async {
     state = state.copyWith(status: AuthStatus.loading);
     try {
       final data = await _authService.signup(
-        fullName: name, email: email, phone: phone, password: password,
+        fullName: name, email: email, phone: phone, password: password, otp: otp,
       );
       final user = data['user'] != null ? User.fromJson(data['user']) : null;
       state = state.copyWith(status: AuthStatus.authenticated, user: user);

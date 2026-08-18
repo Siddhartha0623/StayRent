@@ -67,6 +67,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String email,
     required String phone,
     required String password,
+    required String otp,
   }) async {
     state = state.copyWith(status: AuthStatus.loading, error: null);
     try {
@@ -76,6 +77,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         email: email,
         phone: phone,
         password: password,
+        otp: otp,
       );
       state = AuthState(status: AuthStatus.authenticated, user: user);
     } catch (e) {

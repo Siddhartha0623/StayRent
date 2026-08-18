@@ -34,6 +34,8 @@ class ApiConstants {
   static const String login = '/auth/login.php';
   static const String logout = '/auth/logout.php';
   static const String me = '/auth/me.php';
+  static const String sendOtp = '/auth/send-otp.php';
+  static const String verifyOtp = '/auth/verify-otp.php';
 
   // Properties
   static const String properties = '/properties/list.php';

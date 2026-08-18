@@ -526,7 +526,7 @@
             }
           }
           setOtpStatus("OTP sent to " + res.body.data.phone, "ok");
-          startResendTimer(30);
+          startResendTimer(res.body.data.resend_in || 30);
           clearOtpBoxes();
           focusBox(0);
         } else {

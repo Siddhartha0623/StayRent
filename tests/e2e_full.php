@@ -793,7 +793,7 @@ if (($flog['status'] === 200)) {
 
     // Unauthorized provider cannot complete another provider's order
     $otherJar = "$TMP/otherfood.jar";
-    http('POST', "$BASE/services/api/login.php", ['json' => ['email' => 'ananya.homekitchen@demo.stayrent', 'password' => 'Secret@123'], 'cookie_file' => $otherJar]);
+    http('POST', "$BASE/services/api/login.php", ['json' => ['email' => 'saffron.hotel@demo.stayrent', 'password' => 'Secret@123'], 'cookie_file' => $otherJar]);
     $stOther = http('POST', "$BASE/services/api/food/orders/status.php", ['json' => ['kind' => 'order', 'id' => $payoutOrderId, 'status' => 'delivered'], 'cookie_file' => $otherJar]);
     record(($stOther['status'] === 404 || $stOther['status'] === 403), 'P4 other provider cannot complete foreign order', "HTTP {$stOther['status']}");
 
