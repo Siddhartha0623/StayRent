@@ -364,7 +364,7 @@ $orderj = jsonBody($order['body']);
 $foodOrderId = $orderj['data']['id'] ?? 0;
 record(($order['status'] === 201) && $foodOrderId > 0, 'P1 food order placed', "id=$foodOrderId amount=" . ($orderj['data']['amount'] ?? ''));
 
-$sub = http('POST', "$BASE/api/food/subscribe.php", ['json' => ['plan_id' => 18, 'address' => 'E2E Hostel Room 1, Koramangala', 'latitude' => 12.9352, 'longitude' => 77.6245], 'headers' => ['Authorization: Bearer ' . $sTok]]);
+$sub = http('POST', "$BASE/api/food/subscribe.php", ['json' => ['plan_id' => 6, 'address' => 'E2E Hostel Room 1, Koramangala', 'latitude' => 12.9352, 'longitude' => 77.6245], 'headers' => ['Authorization: Bearer ' . $sTok]]);
 $subj = jsonBody($sub['body']);
 record(($sub['status'] === 201), 'P1 food subscription started', 'plan=' . ($subj['data']['plan_name'] ?? ''));
 
