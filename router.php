@@ -51,6 +51,16 @@ if ($uri === '/admin' || $uri === '/admin/') {
     sr_redirect('/admin/dashboard');
 }
 
+// ─── Password reset pages ────────────────────────────────
+if ($uri === '/forgot-password') {
+    chdir(__DIR__ . '/website');
+    return require __DIR__ . '/website/forgot-password.php';
+}
+if ($uri === '/reset-password') {
+    chdir(__DIR__ . '/website');
+    return require __DIR__ . '/website/reset-password.php';
+}
+
 // Path-style property image routes:
 //   /api/properties/{id}/images           -> api/properties/images.php?id={id}
 //   /api/properties/{id}/images/{imageId} -> api/properties/images.php?id={id}&imageId={imageId}

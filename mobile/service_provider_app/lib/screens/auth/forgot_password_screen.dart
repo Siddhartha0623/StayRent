@@ -20,6 +20,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   bool _emailSent = false;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -29,10 +30,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   void _handleSubmit() {
     if (_formKey.currentState!.validate()) {
+      setState(() => _loading = true);
       ref.read(authProvider.notifier).forgotPassword(
             _emailController.text.trim(),
           );
-      setState(() => _emailSent = true);
     }
   }
 
@@ -42,13 +43,19 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
     ref.listen<AuthState>(authProvider, (prev, next) {
       if (next.status == AuthStatus.error && next.error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(next.error!),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        if (mounted) {
+          setState(() => _loading = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(next.error!),
+              backgroundColor: AppColors.error,
+            ),
+          );
+        }
         ref.read(authProvider.notifier).clearError();
+      }
+      if (_loading && next.status == AuthStatus.unauthenticated && !_emailSent) {
+        if (mounted) setState(() { _emailSent = true; _loading = false; });
       }
     });
 
@@ -180,7 +187,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           const SizedBox(height: 24),
           CustomButton(
             text: 'Send Reset Link',
-            isLoading: authState.status == AuthStatus.loading,
+            isLoading: _loading,
             onPressed: _handleSubmit,
           ),
         ],

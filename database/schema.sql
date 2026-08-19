@@ -89,10 +89,12 @@ CREATE TABLE IF NOT EXISTS password_resets (
     user_id     INT UNSIGNED NOT NULL,
     token       VARCHAR(255) NOT NULL,
     expires_at  TIMESTAMP NOT NULL,
+    used_at     TIMESTAMP NULL DEFAULT NULL,
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     INDEX idx_pr_user (user_id),
     INDEX idx_pr_token (token),
+    INDEX idx_pr_expires (expires_at),
     CONSTRAINT fk_pr_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 

@@ -28,10 +28,7 @@ if ($input === null) {
 $errors = [];
 if (empty($input['current_password'])) $errors['current_password'] = 'Current password is required';
 if (empty($input['new_password'])) $errors['new_password'] = 'New password is required';
-elseif (strlen($input['new_password']) < 8) $errors['new_password'] = 'Password must be at least 8 characters';
-elseif (!preg_match('/[A-Z]/', $input['new_password']) || !preg_match('/[0-9]/', $input['new_password']) || !preg_match('/[^A-Za-z0-9]/', $input['new_password'])) {
-    $errors['new_password'] = 'Password must contain uppercase, number, and special character';
-}
+elseif (!validatePassword($input['new_password'])) $errors['new_password'] = 'Password must be at least 8 characters with uppercase, lowercase, and a number';
 
 if (!empty($errors)) {
     sendValidationErrors($errors);
@@ -51,7 +48,7 @@ try {
     }
 
     // Update
-    $newHash = password_hash($input['new_password'], PASSWORD_BCRYPT);
+    $newHash = password_hash($input['new_password'], PASSWORD_BCRYPT, ['cost' => 12]);
     $upd = $db->prepare("UPDATE users SET password_hash = :hash, updated_at = :now WHERE id = :uid");
     $upd->execute([':hash' => $newHash, ':now' => $now, ':uid' => $user['id']]);
 

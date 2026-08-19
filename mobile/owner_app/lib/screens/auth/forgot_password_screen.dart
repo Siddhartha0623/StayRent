@@ -29,16 +29,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() => _loading = true);
     try {
       await _authService.forgotPassword(_emailController.text.trim());
-      setState(() => _sent = true);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('If this email exists, a reset link has been sent'), backgroundColor: AppColors.secondary),
-        );
-        setState(() => _sent = true);
-      }
+    } catch (_) {
+      // Intentionally swallowed — anti-enumeration: always show success
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() { _loading = false; _sent = true; });
+      }
     }
   }
 

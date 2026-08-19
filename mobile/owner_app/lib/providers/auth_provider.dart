@@ -75,6 +75,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = AuthState(status: AuthStatus.unauthenticated);
   }
 
+  Future<void> forgotPassword(String email) async {
+    await _authService.forgotPassword(email);
+  }
+
   Future<void> refreshUser() async {
     final user = await _authService.getCurrentUser();
     if (user != null) {

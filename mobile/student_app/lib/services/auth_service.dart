@@ -87,7 +87,7 @@ class AuthService {
 
   Future<void> forgotPassword(String email) async {
     await _api.post(
-      '/auth/forgot-password.php',
+      ApiConstants.forgotPassword,
       data: {'email': email},
     );
   }

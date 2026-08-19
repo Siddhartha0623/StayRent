@@ -105,6 +105,39 @@ if (APP_ENV === 'production') {
     }
 }
 
+// ─── Email / Mail Configuration ─────────────────────────────
+// MAIL_DRIVER controls email delivery:
+//   * 'mock'  - dev/test only: emails logged to temp file. NEVER allowed in production.
+//   * 'smtp'  - production: PHPMailer via SMTP (Composer) or native mail() fallback.
+define('MAIL_DRIVER',      env('MAIL_DRIVER', APP_ENV === 'production' ? 'smtp' : 'mock'));
+define('MAIL_HOST',        env('MAIL_HOST', 'smtp.gmail.com'));
+define('MAIL_PORT',        (int) env('MAIL_PORT', 587));
+define('MAIL_USERNAME',    env('MAIL_USERNAME', ''));
+define('MAIL_PASSWORD',    env('MAIL_PASSWORD', ''));
+define('MAIL_ENCRYPTION',  env('MAIL_ENCRYPTION', 'tls'));
+define('MAIL_FROM_ADDRESS', env('MAIL_FROM_ADDRESS', 'noreply@stayrent.com'));
+define('MAIL_FROM_NAME',    env('MAIL_FROM_NAME', 'StayRent'));
+define('MAIL_DEV_MODE',     env('MAIL_DEV_MODE', APP_ENV === 'production' ? 'false' : 'true'));
+
+// Password reset token expiry (seconds). Default 1 hour.
+define('RESET_TOKEN_EXPIRY', (int) env('RESET_TOKEN_EXPIRY', 3600));
+
+// Never run in production with mock email or missing SMTP credentials.
+if (APP_ENV === 'production') {
+    if (MAIL_DRIVER === 'mock') {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Server misconfigured: MAIL_DRIVER cannot be "mock" in production.']);
+        exit;
+    }
+    if (MAIL_DRIVER === 'smtp' && (MAIL_USERNAME === '' || MAIL_PASSWORD === '')) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Server misconfigured: MAIL_USERNAME and MAIL_PASSWORD must be set for SMTP in production.']);
+        exit;
+    }
+}
+
 // ─── Upload Configuration ───────────────────────────────────
 define('UPLOAD_PATH',   env('UPLOAD_PATH', __DIR__ . '/../uploads'));
 define('UPLOAD_URL',    APP_URL . '/api/uploads');

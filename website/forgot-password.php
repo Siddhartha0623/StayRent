@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Forgot Password — StayRent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=6">
+  <link rel="stylesheet" href="/assets/css/page.css?v=1">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0B1020; color: #e2e8f0; min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .auth-card {
+      width: 100%; max-width: 440px; margin: 40px 20px;
+      background: rgba(30,41,59,0.7); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px; padding: 40px 32px;
+      backdrop-filter: blur(12px);
+    }
+    .auth-card h1 { font-size: 1.5rem; font-weight: 700; color: #fff; margin-bottom: 8px; }
+    .auth-card .subtitle { color: #94a3b8; font-size: 0.9rem; line-height: 1.5; margin-bottom: 28px; }
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 500; color: #cbd5e1; margin-bottom: 6px; }
+    .form-group input {
+      width: 100%; padding: 12px 16px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.12); background: rgba(15,23,42,0.6);
+      color: #e2e8f0; font-size: 0.95rem; outline: none; transition: border-color 0.2s;
+    }
+    .form-group input:focus { border-color: #4F46E5; }
+    .form-group input::placeholder { color: #64748b; }
+    .btn-primary {
+      width: 100%; padding: 14px; border: none; border-radius: 10px;
+      background: #4F46E5; color: #fff; font-size: 1rem; font-weight: 600;
+      cursor: pointer; transition: background 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary:hover { background: #4338ca; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary .spinner {
+      width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error-msg { color: #f87171; font-size: 0.85rem; margin-bottom: 16px; display: none; }
+    .success-box {
+      text-align: center; display: none;
+    }
+    .success-box .icon { font-size: 3rem; color: #34d399; margin-bottom: 16px; }
+    .success-box h2 { font-size: 1.25rem; color: #fff; margin-bottom: 12px; }
+    .success-box p { color: #94a3b8; font-size: 0.9rem; line-height: 1.6; margin-bottom: 24px; }
+    .back-link { color: #4F46E5; font-size: 0.9rem; text-decoration: none; font-weight: 500; }
+    .back-link:hover { text-decoration: underline; }
+    .dev-token-box {
+      margin-top: 16px; padding: 12px 16px; border-radius: 10px;
+      background: rgba(251,191,36,0.1); border: 1px solid rgba(251,191,36,0.3);
+      font-size: 0.8rem; color: #fbbf24; word-break: break-all;
+    }
+    .dev-token-box a { color: #4F46E5; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="auth-card">
+    <!-- Form state -->
+    <div id="formState">
+      <h1>Forgot Password?</h1>
+      <p class="subtitle">Enter your email address and we'll send you a link to reset your password.</p>
+
+      <div class="error-msg" id="errorMsg"></div>
+
+      <form id="forgotForm">
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" name="email" placeholder="you@example.com" required autocomplete="email">
+        </div>
+        <button type="submit" class="btn-primary" id="submitBtn">
+          <span id="btnText">Send Reset Link</span>
+        </button>
+      </form>
+
+      <div style="text-align:center;margin-top:20px;">
+        <a href="/" class="back-link"><i class="fas fa-arrow-left"></i> Back to Home</a>
+      </div>
+    </div>
+
+    <!-- Success state -->
+    <div class="success-box" id="successState">
+      <div class="icon"><i class="fas fa-envelope-open-text"></i></div>
+      <h2>Check Your Email</h2>
+      <p>If an account exists with that email, we've sent password reset instructions. The link expires in 1 hour.</p>
+      <a href="/" class="back-link"><i class="fas fa-arrow-left"></i> Back to Home</a>
+    </div>
+
+    <!-- Dev token display (only in development) -->
+    <div class="dev-token-box" id="devTokenBox" style="display:none;"></div>
+  </div>
+
+  <script src="/assets/js/forgot-password.js?v=1"></script>
+</body>
+</html>

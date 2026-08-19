@@ -9,7 +9,9 @@
 
 # PHP
 api/vendor/
+vendor/
 composer.lock
+composer.phar
 
 # Uploads (user data - never commit)
 uploads/
