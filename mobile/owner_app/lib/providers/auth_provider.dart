@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user.dart';
 import '../services/auth_service.dart';
+import '../utils/storage.dart';
 
 enum AuthStatus { initial, loading, authenticated, unauthenticated, error }
 
@@ -29,8 +29,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> checkAuth() async {
     state = state.copyWith(status: AuthStatus.loading);
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
+      final token = await Storage.getToken();
       if (token == null) {
         state = state.copyWith(status: AuthStatus.unauthenticated);
         return;

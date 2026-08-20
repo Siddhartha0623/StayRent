@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/assets/css/premium.css?v=4">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=5">
   <link rel="stylesheet" href="/assets/css/page.css?v=1">
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
@@ -183,12 +183,7 @@
     </div>
     <div class="footer-bottom">
       <span>&copy; 2026 StayRent Technologies. All rights reserved.</span>
-      <div class="footer-social">
-        <a href="#"><i class="fab fa-twitter"></i></a>
-        <a href="#"><i class="fab fa-instagram"></i></a>
-        <a href="#"><i class="fab fa-linkedin-in"></i></a>
-        <a href="#"><i class="fab fa-youtube"></i></a>
-      </div>
+      <div class="footer-social" id="footerSocial"></div>
     </div>
   </div>
 </footer>
@@ -245,5 +240,6 @@
   <script src="/assets/js/route.js?v=1"></script>
   <script src="/assets/js/premium.js"></script>
   <script src="/assets/js/page.js"></script>
+  <script src="/assets/js/social-links.js?v=2"></script>
 </body>
 </html>

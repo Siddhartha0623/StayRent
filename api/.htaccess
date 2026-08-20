@@ -1,26 +1,14 @@
-<?php
-/**
- * StayRent API - URL Rewriting
- *
- * Routes all requests through the individual PHP files.
- * Each endpoint is a real file:
- *   POST /api/auth/register.php
- *   POST /api/auth/login.php
- *   GET  /api/properties/list.php
- *   etc.
- */
+# StayRent API - URL Rewriting
+RewriteEngine On
 
-// Enable rewrite engine
-RewriteEngine On;
-
-// If the request is for a real file or directory, serve it directly
+# If the request is for a real file or directory, serve it directly
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 
-// Block directory listing
+# Block directory listing
 Options -Indexes
 
-// Security headers
+# Security headers
 Header set X-Content-Type-Options "nosniff"
 Header set X-Frame-Options "DENY"
 Header set X-XSS-Protection "1; mode=block"

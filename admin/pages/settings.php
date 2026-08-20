@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../auth/check_auth.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/csrf.php';
+require_once __DIR__ . '/../../api/helpers/validation.php';
 
 $pdo = db();
 
@@ -20,6 +21,13 @@ $minBookingAmount = $settings['min_booking_amount'] ?? '1000';
 $platformEmail = $settings['platform_email'] ?? 'admin@stayrent.com';
 $platformPhone = $settings['platform_phone'] ?? '+91-9999999999';
 
+$socialFacebook  = $settings['social_facebook_url'] ?? '';
+$socialInstagram = $settings['social_instagram_url'] ?? '';
+$socialYoutube   = $settings['social_youtube_url'] ?? '';
+$socialLinkedin  = $settings['social_linkedin_url'] ?? '';
+$socialTwitter   = $settings['social_twitter_url'] ?? '';
+$contactEmail    = $settings['contact_email'] ?? '';
+
 $successMsg = '';
 $errorMsg = '';
 
@@ -37,27 +45,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'platform_phone' => trim($_POST['platform_phone'] ?? ''),
         ];
 
-        foreach ($fields as $key => $value) {
-            $stmt = $pdo->prepare("INSERT INTO platform_settings (setting_key, setting_value) VALUES (:key, :value) ON DUPLICATE KEY UPDATE setting_value = :value2");
-            $stmt->execute([':key' => $key, ':value' => $value, ':value2' => $value]);
+        $socialFields = [
+            'social_facebook_url'  => trim($_POST['social_facebook_url'] ?? ''),
+            'social_instagram_url' => trim($_POST['social_instagram_url'] ?? ''),
+            'social_youtube_url'   => trim($_POST['social_youtube_url'] ?? ''),
+            'social_linkedin_url'  => trim($_POST['social_linkedin_url'] ?? ''),
+            'social_twitter_url'   => trim($_POST['social_twitter_url'] ?? ''),
+            'contact_email'        => trim($_POST['contact_email'] ?? ''),
+        ];
+
+        $socialPlatforms = ['facebook', 'instagram', 'youtube', 'linkedin', 'twitter'];
+        $socialErrors = [];
+        foreach ($socialPlatforms as $i => $platform) {
+            $key = 'social_' . $platform . '_url';
+            if (!validateSocialUrl($socialFields[$key], $platform)) {
+                $socialErrors[$key] = 'Invalid ' . ucfirst($platform) . ' URL. Must be a valid ' . ucfirst($platform) . ' link.';
+            }
+        }
+        $contactEmailVal = $socialFields['contact_email'];
+        if ($contactEmailVal !== '' && !filter_var($contactEmailVal, FILTER_VALIDATE_EMAIL)) {
+            $socialErrors['contact_email'] = 'Invalid email address.';
+        }
+        if (!empty($socialErrors)) {
+            $errorMsg = implode(' ', $socialErrors);
+            $socialFacebook  = $socialFields['social_facebook_url'];
+            $socialInstagram = $socialFields['social_instagram_url'];
+            $socialYoutube   = $socialFields['social_youtube_url'];
+            $socialLinkedin  = $socialFields['social_linkedin_url'];
+            $socialTwitter   = $socialFields['social_twitter_url'];
+            $contactEmail    = $contactEmailVal;
         }
 
-        $adminId = $_SESSION['admin_id'];
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-        $logStmt = $pdo->prepare("INSERT INTO admin_logs (admin_id, action, target_type, details, ip_address, created_at) VALUES (:admin_id, 'update', 'settings', :details, :ip, NOW())");
-        $logStmt->execute([':admin_id' => $adminId, ':details' => json_encode(['message' => 'Settings updated']), ':ip' => $ip]);
+        if (empty($socialErrors)) {
+            foreach ($fields as $key => $value) {
+                $stmt = $pdo->prepare("INSERT INTO platform_settings (setting_key, setting_value) VALUES (:key, :value) ON DUPLICATE KEY UPDATE setting_value = :value2");
+                $stmt->execute([':key' => $key, ':value' => $value, ':value2' => $value]);
+            }
+            foreach ($socialFields as $key => $value) {
+                $stmt = $pdo->prepare("INSERT INTO platform_settings (setting_key, setting_value) VALUES (:key, :value) ON DUPLICATE KEY UPDATE setting_value = :value2");
+                $stmt->execute([':key' => $key, ':value' => $value, ':value2' => $value]);
+            }
 
-        $settings = $fields;
-        $platformName = $fields['platform_name'];
-        $commissionRate = $fields['platform_commission_rate'];
-        $subscriptionBasic = $fields['subscription_basic'];
-        $subscriptionPremium = $fields['subscription_premium'];
-        $subscriptionEnterprise = $fields['subscription_enterprise'];
-        $minBookingAmount = $fields['min_booking_amount'];
-        $platformEmail = $fields['platform_email'];
-        $platformPhone = $fields['platform_phone'];
+            $adminId = $_SESSION['admin_id'];
+            $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+            $logStmt = $pdo->prepare("INSERT INTO admin_logs (admin_id, action, target_type, details, ip_address, created_at) VALUES (:admin_id, 'update', 'settings', :details, :ip, NOW())");
+            $logStmt->execute([':admin_id' => $adminId, ':details' => json_encode(['message' => 'Settings updated']), ':ip' => $ip]);
 
-        $successMsg = 'Settings saved successfully!';
+            $settings = $fields;
+            $platformName = $fields['platform_name'];
+            $commissionRate = $fields['platform_commission_rate'];
+            $subscriptionBasic = $fields['subscription_basic'];
+            $subscriptionPremium = $fields['subscription_premium'];
+            $subscriptionEnterprise = $fields['subscription_enterprise'];
+            $minBookingAmount = $fields['min_booking_amount'];
+            $platformEmail = $fields['platform_email'];
+            $platformPhone = $fields['platform_phone'];
+
+            $socialFacebook  = $socialFields['social_facebook_url'];
+            $socialInstagram = $socialFields['social_instagram_url'];
+            $socialYoutube   = $socialFields['social_youtube_url'];
+            $socialLinkedin  = $socialFields['social_linkedin_url'];
+            $socialTwitter   = $socialFields['social_twitter_url'];
+            $contactEmail    = $contactEmailVal;
+
+            $successMsg = 'Settings saved successfully!';
+        }
     } catch (PDOException $e) {
         $errorMsg = 'Failed to save settings: ' . $e->getMessage();
     }
@@ -126,6 +178,35 @@ include __DIR__ . '/../includes/header.php';
                         <div class="col-md-4">
                             <label class="form-label fw-medium">Enterprise Plan (Rs/month)</label>
                             <input type="number" class="form-control" name="subscription_enterprise" value="<?= htmlspecialchars($subscriptionEnterprise) ?>" min="0" required>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-bold mb-3 text-muted"><i class="fas fa-share-alt me-2"></i>Social Media Links</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium"><i class="fab fa-facebook-f me-1"></i>Facebook URL</label>
+                            <input type="url" class="form-control" name="social_facebook_url" value="<?= htmlspecialchars($socialFacebook) ?>" placeholder="https://facebook.com/yourpage">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium"><i class="fab fa-instagram me-1"></i>Instagram URL</label>
+                            <input type="url" class="form-control" name="social_instagram_url" value="<?= htmlspecialchars($socialInstagram) ?>" placeholder="https://instagram.com/yourpage">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium"><i class="fab fa-youtube me-1"></i>YouTube URL</label>
+                            <input type="url" class="form-control" name="social_youtube_url" value="<?= htmlspecialchars($socialYoutube) ?>" placeholder="https://youtube.com/yourchannel">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium"><i class="fab fa-linkedin-in me-1"></i>LinkedIn URL</label>
+                            <input type="url" class="form-control" name="social_linkedin_url" value="<?= htmlspecialchars($socialLinkedin) ?>" placeholder="https://linkedin.com/company/yourpage">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium"><i class="fab fa-x-twitter me-1"></i>Twitter / X URL</label>
+                            <input type="url" class="form-control" name="social_twitter_url" value="<?= htmlspecialchars($socialTwitter) ?>" placeholder="https://x.com/yourhandle">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium"><i class="fas fa-envelope me-1"></i>Contact Email (for mail icon)</label>
+                            <input type="email" class="form-control" name="contact_email" value="<?= htmlspecialchars($contactEmail) ?>" placeholder="support@stayrent.com">
+                            <div class="form-text">Shown as a mail icon in the footer. Clicking opens the visitor's email client.</div>
                         </div>
                     </div>
 

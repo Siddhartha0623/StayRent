@@ -31,52 +31,66 @@ try {
     $db = db();
     $now = date('Y-m-d H:i:s');
 
+    // Validate service amount — must be a positive finite number with a floor.
+    $serviceAmount = (float) ($input['service_amount'] ?? 0);
+    if ($serviceAmount <= 0 || $serviceAmount > 1000000 || !is_finite($serviceAmount)) {
+        sendValidationErrors(['service_amount' => 'Service amount must be between 1 and 1,000,000']);
+    }
+
+    $db->beginTransaction();
+
     // Get provider profile
     $provStmt = $db->prepare("SELECT id, category_id, is_available, is_suspended FROM service_providers WHERE user_id = :uid");
     $provStmt->execute([':uid' => $user['id']]);
     $prov = $provStmt->fetch();
     if (!$prov) {
+        $db->rollBack();
         sendError('Provider profile not found');
     }
     if (!$prov['is_available']) {
+        $db->rollBack();
         sendForbidden('Your availability is turned off. Enable it to accept requests.');
     }
     if ($prov['is_suspended']) {
+        $db->rollBack();
         sendForbidden('Your account is suspended. Contact admin.');
     }
 
-    // Get request
-    $stmt = $db->prepare("SELECT * FROM service_requests WHERE id = :id");
+    // Lock the request row to prevent two providers accepting simultaneously.
+    $stmt = $db->prepare("SELECT * FROM service_requests WHERE id = :id FOR UPDATE");
     $stmt->execute([':id' => $input['id']]);
     $req = $stmt->fetch();
 
     if (!$req) {
+        $db->rollBack();
         sendNotFound('Service request not found');
     }
     if ($req['status'] !== 'pending') {
+        $db->rollBack();
         sendError('Only pending requests can be accepted');
     }
     // Must be unassigned or in provider's category
     if ($req['provider_id'] !== null && $req['provider_id'] != $prov['id']) {
+        $db->rollBack();
         sendForbidden('This request is assigned to another provider');
     }
     if ($req['provider_id'] === null && $req['category_id'] != $prov['category_id']) {
+        $db->rollBack();
         sendForbidden('This request is not in your service category');
     }
 
-    // Calculate commission
-    $serviceAmount = (float) ($input['service_amount'] ?? 0);
+    // Calculate commission from the server-validated amount
     $rate = commission_rate_for_category($db, (int) $req['category_id']);
     $commission = round($serviceAmount * $rate / 100, 2);
-    $payout = $serviceAmount - $commission;
+    $payout = round($serviceAmount - $commission, 2);
 
-    // Update
+    // Update — status guard ensures only pending requests are accepted
     $updStmt = $db->prepare("
         UPDATE service_requests
         SET provider_id = :pid, status = 'accepted',
             service_amount = :amount, platform_commission = :comm, provider_payout = :payout,
             updated_at = :now
-        WHERE id = :id
+        WHERE id = :id AND status = 'pending'
     ");
     $updStmt->execute([
         ':pid'     => $prov['id'],
@@ -86,6 +100,11 @@ try {
         ':now'     => $now,
         ':id'      => $input['id'],
     ]);
+
+    if ($updStmt->rowCount() === 0) {
+        $db->rollBack();
+        sendError('This request was already accepted by another provider.');
+    }
 
     // Notify student
     $notifStmt = $db->prepare("
@@ -100,6 +119,8 @@ try {
         ':now'     => $now,
     ]);
 
+    $db->commit();
+
     sendSuccess([
         'id'                => (int) $input['id'],
         'status'            => 'accepted',
@@ -109,6 +130,9 @@ try {
     ], 'Service request accepted.');
 
 } catch (PDOException $e) {
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
     if (APP_DEBUG) {
         sendServerError('Database error: ' . $e->getMessage());
     } else {

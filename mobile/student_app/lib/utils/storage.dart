@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/user.dart';
 
 class StorageService {
@@ -8,30 +8,27 @@ class StorageService {
   static const String _themeKey = 'theme_mode';
   static const String _onboardingKey = 'onboarding_done';
 
+  static final _storage = const FlutterSecureStorage();
+
   static Future<void> saveToken(String token) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_tokenKey, token);
+    await _storage.write(key: _tokenKey, value: token);
   }
 
   static Future<String?> getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_tokenKey);
+    return await _storage.read(key: _tokenKey);
   }
 
   static Future<void> clearToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_tokenKey);
+    await _storage.delete(key: _tokenKey);
   }
 
   static Future<void> saveUser(User user) async {
-    final prefs = await SharedPreferences.getInstance();
     final jsonStr = jsonEncode(user.toJson());
-    await prefs.setString(_userKey, jsonStr);
+    await _storage.write(key: _userKey, value: jsonStr);
   }
 
   static Future<User?> getUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    final jsonStr = prefs.getString(_userKey);
+    final jsonStr = await _storage.read(key: _userKey);
     if (jsonStr == null) return null;
     try {
       final map = jsonDecode(jsonStr) as Map<String, dynamic>;
@@ -42,32 +39,26 @@ class StorageService {
   }
 
   static Future<void> clearUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_userKey);
+    await _storage.delete(key: _userKey);
   }
 
   static Future<void> saveThemeMode(String mode) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_themeKey, mode);
+    await _storage.write(key: _themeKey, value: mode);
   }
 
   static Future<String> getThemeMode() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_themeKey) ?? 'system';
+    return await _storage.read(key: _themeKey) ?? 'system';
   }
 
   static Future<void> setOnboardingDone() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_onboardingKey, true);
+    await _storage.write(key: _onboardingKey, value: 'true');
   }
 
   static Future<bool> isOnboardingDone() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_onboardingKey) ?? false;
+    return (await _storage.read(key: _onboardingKey)) == 'true';
   }
 
   static Future<void> clearAll() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
+    await _storage.deleteAll();
   }
 }

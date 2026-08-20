@@ -1,3 +1,5 @@
+import '../config/constants.dart';
+
 class PropertyImage {
   final int id;
   final int propertyId;
@@ -31,5 +33,5 @@ class PropertyImage {
     'is_primary': isPrimary,
   };
 
-  String get fullUrl => 'http://10.0.2.2:8000/uploads/properties/$imagePath';
+  String get fullUrl => ApiConstants.baseUrl.replaceAll('/api', '') + '/uploads/properties/$imagePath';
 }

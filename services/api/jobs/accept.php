@@ -29,6 +29,7 @@ if ($requestId <= 0) {
 
 try {
     $db = db();
+    $db->beginTransaction();
 
     $stmt = $db->prepare("
         SELECT sr.* FROM service_requests sr
@@ -77,12 +78,22 @@ try {
     ");
     $upd->execute([':pid' => $pid, ':rid' => $requestId, ':amount' => $serviceAmount, ':comm' => $commission, ':payout' => $payout]);
 
+    if ($upd->rowCount() === 0) {
+        $db->rollBack();
+        sendError('This request was already accepted by another provider.', 409);
+    }
+
     svc_notify((int) $req['student_id'], 'Service request accepted',
         ucfirst($prov['business_name'] ?: ($user['full_name'] ?? 'Your provider')) . ' accepted your request "' . $req['title'] . '".',
         'booking', ['request_id' => $requestId]);
 
+    $db->commit();
+
     sendSuccess(['request_id' => $requestId], 'Request accepted.');
 
 } catch (PDOException $e) {
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
     sendError('Failed to accept request.', 500);
 }

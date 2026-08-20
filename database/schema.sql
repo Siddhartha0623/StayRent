@@ -940,7 +940,12 @@ INSERT INTO platform_settings (setting_key, setting_value, setting_type, descrip
 ('max_property_images', '3', 'int', 'Max images per property'),
 ('emergency_police_number', '100', 'string', 'Police emergency number'),
 ('emergency_ambulance_number', '108', 'string', 'Ambulance emergency number'),
-('emergency_fire_number', '101', 'string', 'Fire emergency number')
+('emergency_fire_number', '101', 'string', 'Fire emergency number'),
+('social_facebook_url', NULL, 'string', 'Facebook page URL'),
+('social_instagram_url', NULL, 'string', 'Instagram profile URL'),
+('social_youtube_url', NULL, 'string', 'YouTube channel URL'),
+('social_linkedin_url', NULL, 'string', 'LinkedIn company/profile URL'),
+('social_twitter_url', NULL, 'string', 'Twitter/X profile URL')
 ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value);
 
 -- ============================================================

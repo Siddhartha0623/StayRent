@@ -44,7 +44,7 @@
 
           // Show dev reset token if present (dev mode only)
           var data = res.body.data;
-          if (data && data.dev_reset_token) {
+          if (data && data.dev_reset_token && location.hostname === "localhost") {
             devTokenBox.style.display = 'block';
             devTokenBox.innerHTML =
               '<strong>DEV MODE:</strong> Reset token: <code>' + data.dev_reset_token + '</code><br>' +

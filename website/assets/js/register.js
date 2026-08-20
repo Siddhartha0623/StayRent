@@ -517,7 +517,7 @@
         if (res.body.success) {
           state.otpPhone = res.body.data.phone;
           q("#otpPhoneHolder").textContent = res.body.data.phone;
-          if (res.body.data.dev_otp) {
+          if (res.body.data.dev_otp && location.hostname === "localhost") {
             state.devOtp = res.body.data.dev_otp;
             var hint = q("#devOtpHint");
             if (hint) {

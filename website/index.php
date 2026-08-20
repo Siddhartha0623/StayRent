@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/assets/css/premium.css?v=6">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=9">
   <style>
     /* Critical inline styles - guarantees base look even if external CSS fails */
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
@@ -66,13 +66,31 @@
       <span>Stay<span class="brand-accent">Rent</span></span>
     </a>
     <ul class="nav-links">
+      <li><a href="/" class="active">Home</a></li>
       <li><a href="#features">Features</a></li>
       <li><a href="#properties">Properties</a></li>
       <li><a href="/services.php">Services</a></li>
       <li><a href="#how-it-works">How It Works</a></li>
       <li><a href="#reviews">Reviews</a></li>
+      <li><a href="#about">About</a></li>
+      <li><a href="#contact">Contact</a></li>
     </ul>
     <div class="nav-actions">
+      <a href="#" class="btn-glass btn-sm" data-modal="login">Sign In</a>
+      <a href="/register.php" class="btn-primary btn-sm">Get Started</a>
+    </div>
+    <button class="nav-toggle" id="navToggle" aria-label="Toggle menu"><i class="fas fa-bars"></i></button>
+  </div>
+  <div class="nav-menu-mobile" id="navMenuMobile">
+    <a href="/" class="active">Home</a>
+    <a href="#features">Features</a>
+    <a href="#properties">Properties</a>
+    <a href="/services.php">Services</a>
+    <a href="#how-it-works">How It Works</a>
+    <a href="#reviews">Reviews</a>
+    <a href="#about">About</a>
+    <a href="#contact">Contact</a>
+    <div class="nav-actions-mobile">
       <a href="#" class="btn-glass btn-sm" data-modal="login">Sign In</a>
       <a href="/register.php" class="btn-primary btn-sm">Get Started</a>
     </div>
@@ -316,15 +334,138 @@
   </div>
 </section>
 
-<section class="cta-section">
+<!-- ABOUT STAYRENT -->
+<section class="section" id="about">
   <div class="container">
-    <div class="cta-inner">
-      <div class="cta-glow"></div>
-      <h2>Ready to find your perfect stay?</h2>
-      <p>Join 10,000+ students who found their home through StayRent.</p>
-      <div class="cta-btns">
-        <a href="#" class="btn-primary btn-lg btn-glow" data-modal="search">Search Properties</a>
-        <a href="#" class="btn-glass btn-lg" data-modal="list-property">List Your Property</a>
+    <div class="about-layout">
+      <div class="about-left">
+        <span class="sec-badge">About Us</span>
+        <h2 class="about-title">India's Trusted Rental Platform for Students &amp; Young Professionals</h2>
+        <p class="about-text">StayRent is a student-first rental platform designed to make finding safe, affordable, and verified accommodation effortless. Whether you need a PG, hostel room, shared apartment, or a full flat near your college or workplace, StayRent connects you directly with verified owners — no brokers, no hidden fees.</p>
+        <p class="about-text">We believe every student deserves a home they can trust. That's why every property on StayRent goes through a rigorous verification process, and every owner is identity-checked before listing. Our transparent pricing model ensures you always know what you're paying for, with zero or low brokerage depending on the listing.</p>
+        <div class="about-highlights">
+          <div class="about-hl"><i class="fas fa-shield-check"></i> 100% Verified Properties</div>
+          <div class="about-hl"><i class="fas fa-money-bill-wave"></i> Zero Brokerage</div>
+          <div class="about-hl"><i class="fas fa-lock"></i> Secure Payments</div>
+          <div class="about-hl"><i class="fas fa-headset"></i> 24/7 Support</div>
+        </div>
+        <div class="about-btns">
+          <a href="/pages/about.php" class="btn-primary btn-lg"><i class="fas fa-arrow-right"></i> Learn More</a>
+        </div>
+      </div>
+      <div class="about-right">
+        <div class="about-stat-grid">
+          <div class="about-stat-card">
+            <div class="about-stat-icon" style="background:rgba(79,70,229,0.12);color:#4F46E5"><i class="fas fa-building"></i></div>
+            <div class="about-stat-num">10,000+</div>
+            <div class="about-stat-lbl">Verified Properties</div>
+          </div>
+          <div class="about-stat-card">
+            <div class="about-stat-icon" style="background:rgba(45,212,191,0.12);color:#2DD4BF"><i class="fas fa-user-graduate"></i></div>
+            <div class="about-stat-num">5,000+</div>
+            <div class="about-stat-lbl">Happy Students</div>
+          </div>
+          <div class="about-stat-card">
+            <div class="about-stat-icon" style="background:rgba(255,176,32,0.12);color:#FFB020"><i class="fas fa-city"></i></div>
+            <div class="about-stat-num">50+</div>
+            <div class="about-stat-lbl">Cities Covered</div>
+          </div>
+          <div class="about-stat-card">
+            <div class="about-stat-icon" style="background:rgba(255,107,107,0.12);color:#FF6B6B"><i class="fas fa-star"></i></div>
+            <div class="about-stat-num">4.9</div>
+            <div class="about-stat-lbl">Average Rating</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT US -->
+<section class="section" id="contact">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-badge">Get in Touch</span>
+      <h2>Contact Us</h2>
+      <p>Have a question or need help finding your next home? We're here to help.</p>
+    </div>
+    <div class="contact-layout">
+      <div class="contact-info-col">
+        <div class="contact-info-card">
+          <div class="contact-info-icon"><i class="fas fa-envelope"></i></div>
+          <h4>Email Us</h4>
+          <p id="contactInfoEmail">support@stayrent.com</p>
+          <a href="mailto:support@stayrent.com" class="contact-quick-link"><i class="fas fa-paper-plane"></i> Send Email</a>
+        </div>
+        <div class="contact-info-card">
+          <div class="contact-info-icon"><i class="fas fa-phone-alt"></i></div>
+          <h4>Call Us</h4>
+          <p id="contactInfoPhone">+91-9999999999</p>
+          <a href="tel:+919999999999" class="contact-quick-link"><i class="fas fa-phone"></i> Call Now</a>
+        </div>
+        <div class="contact-info-card">
+          <div class="contact-info-icon"><i class="fas fa-map-marker-alt"></i></div>
+          <h4>Visit Us</h4>
+          <p>StayRent Technologies Pvt. Ltd.</p>
+          <p>Koramangala, Bangalore 560034, India</p>
+        </div>
+        <div class="contact-info-card">
+          <div class="contact-info-icon"><i class="fas fa-clock"></i></div>
+          <h4>Support Availability</h4>
+          <p>Mon - Fri: 9 AM - 7 PM</p>
+          <p>Sat: 10 AM - 5 PM</p>
+          <p style="color:#2DD4BF;font-weight:600;">Emergency: 24/7</p>
+        </div>
+        <div class="contact-social-row" id="contactSocialLinks"></div>
+      </div>
+      <div class="contact-form-col">
+        <div class="contact-form-card">
+          <h3><i class="fas fa-headset" style="color:#818CF8"></i> Send Us a Message</h3>
+          <form id="contactHomeForm" autocomplete="off">
+            <div class="contact-form-row">
+              <div class="form-group">
+                <label for="contactName">Full Name *</label>
+                <input type="text" id="contactName" class="form-input" placeholder="Your full name" required minlength="2">
+              </div>
+              <div class="form-group">
+                <label for="contactEmail">Email Address *</label>
+                <input type="email" id="contactEmail" class="form-input" placeholder="you@example.com" required>
+              </div>
+            </div>
+            <div class="contact-form-row">
+              <div class="form-group">
+                <label for="contactPhone">Phone (Optional)</label>
+                <input type="tel" id="contactPhone" class="form-input" placeholder="+91 98765 43210">
+              </div>
+              <div class="form-group">
+                <label for="contactSubject">Subject *</label>
+                <select id="contactSubject" class="form-input" required>
+                  <option value="">Select a subject</option>
+                  <option value="general">General Inquiry</option>
+                  <option value="support">Technical Support</option>
+                  <option value="billing">Billing Question</option>
+                  <option value="partnership">Partnership</option>
+                  <option value="feedback">Feedback</option>
+                  <option value="report">Report an Issue</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="contactMessage">Your Message *</label>
+              <textarea id="contactMessage" class="form-input contact-textarea" placeholder="Tell us how we can help..." required minlength="10" rows="5"></textarea>
+            </div>
+            <div class="form-error" id="contactFormError"></div>
+            <button type="submit" class="btn-primary btn-full" id="contactSubmitBtn">
+              <i class="fas fa-paper-plane"></i> Send Message
+            </button>
+          </form>
+          <div class="contact-form-success" id="contactFormSuccess" style="display:none;">
+            <i class="fas fa-check-circle"></i>
+            <h4>Message Sent!</h4>
+            <p>Thank you for reaching out. We'll get back to you within 24 hours.</p>
+            <button type="button" class="btn-glass" id="contactSendAnother">Send Another Message</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -337,18 +478,13 @@
         <h3><i class="fas fa-house-chimney" style="color:#4F46E5"></i> Stay<span style="color:#4F46E5">Rent</span></h3>
         <p>India's most trusted rental platform for students. Verified properties, zero brokerage.</p>
       </div>
-      <div class="footer-col"><h4>Product</h4><ul><li><a href="#" data-modal="search">Search</a></li><li><a href="#features">Features</a></li><li><a href="#how-it-works">Pricing</a></li><li><a href="/pages/contact.php">FAQ</a></li></ul></div>
+      <div class="footer-col"><h4>Product</h4><ul><li><a href="#" data-modal="search">Search</a></li><li><a href="#features">Features</a></li><li><a href="#about">About</a></li><li><a href="#contact">Contact Us</a></li></ul></div>
       <div class="footer-col"><h4>Company</h4><ul><li><a href="/pages/about.php">About</a></li><li><a href="/pages/about.php">Blog</a></li><li><a href="/pages/contact.php">Careers</a></li><li><a href="/pages/contact.php">Contact</a></li></ul></div>
       <div class="footer-col"><h4>Legal</h4><ul><li><a href="/pages/privacy.php">Privacy</a></li><li><a href="/pages/terms.php">Terms</a></li><li><a href="/pages/contact.php">Refund</a></li><li><a href="/pages/privacy.php">Cookie Policy</a></li></ul></div>
     </div>
     <div class="footer-bottom">
       <span>&copy; 2026 StayRent Technologies. All rights reserved.</span>
-      <div class="footer-social">
-        <a href="#"><i class="fab fa-twitter"></i></a>
-        <a href="#"><i class="fab fa-instagram"></i></a>
-        <a href="#"><i class="fab fa-linkedin-in"></i></a>
-        <a href="#"><i class="fab fa-youtube"></i></a>
-      </div>
+      <div class="footer-social" id="footerSocial"></div>
     </div>
   </div>
 </footer>
@@ -404,5 +540,48 @@
 <script src="/assets/js/premium.js"></script>
 <script src="/assets/js/profile-card.js?v=1"></script>
 <script src="/assets/js/bg-animation.js"></script>
+<script src="/assets/js/social-links.js?v=2"></script>
+<script src="/assets/js/contact-form.js?v=1"></script>
+<script>
+(function(){
+  var btn=document.getElementById('navToggle'),menu=document.getElementById('navMenuMobile');
+  if(btn&&menu){
+    btn.addEventListener('click',function(){
+      var open=menu.classList.toggle('open');
+      btn.innerHTML=open?'<i class="fas fa-times"></i>':'<i class="fas fa-bars"></i>';
+    });
+    menu.querySelectorAll('a').forEach(function(a){
+      a.addEventListener('click',function(){
+        menu.classList.remove('open');
+        btn.innerHTML='<i class="fas fa-bars"></i>';
+      });
+    });
+  }
+
+  var sections=document.querySelectorAll('section[id]');
+  var navLinks=document.querySelectorAll('.nav-links a[href^="#"]');
+  var mobileLinks=document.querySelectorAll('.nav-menu-mobile a[href^="#"]');
+  if(!sections.length||!navLinks.length)return;
+
+  function setActive(id){
+    var map={};navLinks.forEach(function(a){var h=a.getAttribute('href').substring(1);map[h]=a;});
+    var mmap={};mobileLinks.forEach(function(a){var h=a.getAttribute('href').substring(1);mmap[h]=a;});
+    navLinks.forEach(function(a){a.classList.remove('active');});
+    mobileLinks.forEach(function(a){a.classList.remove('active');});
+    if(map[id])map[id].classList.add('active');
+    if(mmap[id])mmap[id].classList.add('active');
+  }
+
+  var observer=new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if(entry.isIntersecting){
+        setActive(entry.target.id);
+      }
+    });
+  },{rootMargin:'-50% 0px -50% 0px',threshold:0});
+
+  sections.forEach(function(s){observer.observe(s);});
+})();
+</script>
 </body>
 </html>

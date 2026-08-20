@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../config/constants.dart';
+import '../utils/storage.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -41,8 +41,7 @@ class ApiService {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final prefs = await SharedPreferences.getInstance();
-          final token = prefs.getString('auth_token');
+          final token = await Storage.getToken();
           if (token != null) {
             options.headers['Authorization'] = 'Bearer $token';
           }
@@ -62,9 +61,8 @@ class ApiService {
             debugPrint('ERROR[${error.response?.statusCode}] => ${error.requestOptions.uri}');
           }
           if (error.response?.statusCode == 401) {
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.remove('auth_token');
-            await prefs.remove('user_data');
+            await Storage.removeToken();
+            await Storage.removeUser();
           }
           handler.next(error);
         },

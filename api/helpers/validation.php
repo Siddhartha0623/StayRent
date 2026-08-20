@@ -103,6 +103,42 @@ function validateUrl(string $url): bool
 }
 
 /**
+ * Validate a social media URL.
+ * Empty = allowed (disabled). Rejects unsafe schemes.
+ * Validates hostname against known social platforms.
+ */
+function validateSocialUrl(string $url, string $platform): bool
+{
+    $url = trim($url);
+    if ($url === '') return true;
+
+    $scheme = parse_url($url, PHP_URL_SCHEME);
+    if ($scheme === null || !in_array(strtolower($scheme), ['http', 'https'], true)) {
+        return false;
+    }
+    if (!validateUrl($url)) return false;
+
+    $host = strtolower(parse_url($url, PHP_URL_HOST) ?? '');
+    if ($host === '') return false;
+
+    $allowed = [
+        'facebook'  => ['facebook.com'],
+        'instagram' => ['instagram.com'],
+        'youtube'   => ['youtube.com', 'youtu.be'],
+        'linkedin'  => ['linkedin.com'],
+        'twitter'   => ['twitter.com', 'x.com'],
+    ];
+
+    $validHosts = $allowed[$platform] ?? [];
+    foreach ($validHosts as $vh) {
+        if ($host === $vh || substr($host, -strlen($vh) - 1) === '.' . $vh) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Sanitize a string input: trim, strip tags, remove extra whitespace.
  */
 function sanitize(string $input): string

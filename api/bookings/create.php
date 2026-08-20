@@ -34,24 +34,30 @@ try {
     $db = db();
     $now = date('Y-m-d H:i:s');
 
-    // 1. Validate property exists and is active
+    $db->beginTransaction();
+
+    // 1. Validate property exists and is active — lock the row to serialize bookings.
     $stmt = $db->prepare("
         SELECT id, owner_id, rent_amount, status, is_available
-        FROM properties WHERE id = :pid
+        FROM properties WHERE id = :pid FOR UPDATE
     ");
     $stmt->execute([':pid' => $input['property_id']]);
     $property = $stmt->fetch();
 
     if (!$property) {
+        $db->rollBack();
         sendNotFound('Property not found');
     }
     if ($property['status'] !== 'active') {
+        $db->rollBack();
         sendError('Property is not available for booking');
     }
     if (!$property['is_available']) {
+        $db->rollBack();
         sendError('Property is not currently available');
     }
     if ($property['owner_id'] == $user['id']) {
+        $db->rollBack();
         sendError('You cannot book your own property');
     }
 
@@ -75,6 +81,7 @@ try {
     $overlaps = (int) $overlapStmt->fetch()['cnt'];
 
     if ($overlaps > 0) {
+        $db->rollBack();
         sendError('Property is already booked for the selected dates');
     }
 
@@ -86,6 +93,7 @@ try {
     ");
     $dupStmt->execute([':sid' => $user['id'], ':pid' => $input['property_id']]);
     if ((int) $dupStmt->fetch()['cnt'] > 0) {
+        $db->rollBack();
         sendError('You already have an active booking for this property');
     }
 
@@ -98,7 +106,7 @@ try {
         $totalAmount = $property['rent_amount'] * $months;
     }
 
-    // 5. Insert booking
+    // 5. Insert booking — atomic with the overlap check above
     $stmt = $db->prepare("
         INSERT INTO bookings (property_id, student_id, owner_id, start_date, end_date,
             total_amount, status, notes, created_at, updated_at)
@@ -132,6 +140,8 @@ try {
         ':now'     => $now,
     ]);
 
+    $db->commit();
+
     sendCreated([
         'id'             => $bookingId,
         'property_id'    => (int) $input['property_id'],
@@ -142,6 +152,9 @@ try {
     ], 'Booking created successfully. Waiting for owner approval.');
 
 } catch (PDOException $e) {
+    if ($db->inTransaction()) {
+        $db->rollBack();
+    }
     if (APP_DEBUG) {
         sendServerError('Database error: ' . $e->getMessage());
     } else {

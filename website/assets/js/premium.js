@@ -73,9 +73,8 @@
     closeAllModals();
   }
 
-  /* Root routing: signed-in users at "/" are sent to their own dashboard
-   * (only known roles bounce; guests always see the landing page). */
-  if (window.StayRentRoute) StayRentRoute.landingGuard();
+  /* Homepage is always a public landing page — never auto-redirect logged-in
+   * users away from it.  Dashboards have their own guard for auth. */
 
   /* ─── Logged-in nav chip (avatar + profile link + logout) ─── */
   function renderNavUser() {

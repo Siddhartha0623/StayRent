@@ -1,7 +1,6 @@
-import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../config/constants.dart';
 import '../models/user.dart';
+import '../utils/storage.dart';
 import 'api_service.dart';
 
 class AuthService {
@@ -43,9 +42,9 @@ class AuthService {
 
     final data = _api.extractData(response);
     if (data != null && data['token'] != null) {
-      await _saveToken(data['token']);
+      await Storage.saveToken(data['token']);
       if (data['user'] != null) {
-        await _saveUser(User.fromJson(data['user']));
+        await Storage.saveUser(User.fromJson(data['user']).toJson());
       }
     }
     return data ?? {};
@@ -62,9 +61,9 @@ class AuthService {
 
     final data = _api.extractData(response);
     if (data != null && data['token'] != null) {
-      await _saveToken(data['token']);
+      await Storage.saveToken(data['token']);
       if (data['user'] != null) {
-        await _saveUser(User.fromJson(data['user']));
+        await Storage.saveUser(User.fromJson(data['user']).toJson());
       }
     }
     return data ?? {};
@@ -74,7 +73,7 @@ class AuthService {
     try {
       await _api.post(ApiConstants.logout);
     } catch (_) {}
-    await _clearAuth();
+    await Storage.clearAll();
   }
 
   Future<void> forgotPassword(String email) async {
@@ -83,7 +82,7 @@ class AuthService {
 
   Future<User?> getCurrentUser() async {
     try {
-      final token = await getToken();
+      final token = await Storage.getToken();
       if (token == null) return null;
 
       final response = await _api.get(ApiConstants.me);
@@ -91,50 +90,32 @@ class AuthService {
 
       if (data != null && data['user'] != null) {
         final user = User.fromJson(data['user']);
-        await _saveUser(user);
+        await Storage.saveUser(user.toJson());
         return user;
       }
       return null;
     } on ApiException catch (e) {
       if (e.statusCode == 401) {
-        await _clearAuth();
+        await Storage.clearAll();
       }
       return null;
     }
   }
 
-  Future<void> _saveToken(String token) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('auth_token', token);
-  }
-
-  Future<void> _saveUser(User user) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_data', jsonEncode(user.toJson()));
-  }
-
-  Future<void> _clearAuth() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('auth_token');
-    await prefs.remove('user_data');
-  }
-
   Future<String?> getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('auth_token');
+    return await Storage.getToken();
   }
 
   Future<User?> getStoredUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString('user_data');
+    final data = await Storage.getUser();
     if (data != null) {
-      return User.fromJson(jsonDecode(data));
+      return User.fromJson(data);
     }
     return null;
   }
 
   Future<bool> isLoggedIn() async {
-    final token = await getToken();
+    final token = await Storage.getToken();
     return token != null && token.isNotEmpty;
   }
 }

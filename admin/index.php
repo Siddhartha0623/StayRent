@@ -1,6 +1,6 @@
 <?php
-// Open to all (dashboard preview); other admin pages keep check_auth.php.
-require_once __DIR__ . '/auth/optional_auth.php';
+// Require admin authentication — no public dashboard preview.
+require_once __DIR__ . '/auth/check_auth.php';
 require_once __DIR__ . '/config/database.php';
 
 $pdo = db();

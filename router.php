@@ -44,9 +44,7 @@ if ($uri === '/dashboard.php') {
 if ($uri === '/services/dashboard.php') {
     sr_redirect('/service/dashboard');
 }
-if ($uri === '/services' || $uri === '/services/') {
-    sr_redirect('/service/dashboard');
-}
+// /services now serves the public website services page (see public routes below)
 if ($uri === '/admin' || $uri === '/admin/') {
     sr_redirect('/admin/dashboard');
 }
@@ -59,6 +57,26 @@ if ($uri === '/forgot-password') {
 if ($uri === '/reset-password') {
     chdir(__DIR__ . '/website');
     return require __DIR__ . '/website/reset-password.php';
+}
+
+// ─── Public website routes (NEVER redirect to admin) ─────
+$publicRoutes = [
+    '/services' => '/website/services.php',
+    '/about'    => '/website/pages/about.php',
+    '/contact'  => '/website/pages/contact.php',
+    '/privacy'  => '/website/pages/privacy.php',
+    '/terms'    => '/website/pages/terms.php',
+];
+if (isset($publicRoutes[$uri])) {
+    $file = __DIR__ . $publicRoutes[$uri];
+    if (is_file($file)) {
+        chdir(dirname($file));
+        require $file;
+        return;
+    }
+    http_response_code(404);
+    echo 'Not Found';
+    return;
 }
 
 // Path-style property image routes:
@@ -193,32 +211,19 @@ if (preg_match('#^/services(/.*)$#', $uri, $matches)) {
     return;
 }
 
+// Redirect direct /website/... file access to clean URLs
+if (strpos($uri, '/website/') === 0) {
+    $sub = substr($uri, 9); // strip '/website/'
+    if ($sub === 'index.php' || $sub === '') {
+        sr_redirect('/', 301);
+    }
+    // Other website files: strip the /website/ prefix and serve from root
+    sr_redirect('/' . $sub, 301);
+}
+
 // Website routes — serve from website/ folder
 $websiteFile = __DIR__ . '/website' . $uri;
 if ($uri === '/' || $uri === '') {
-    // Role-aware root: portal sessions (provider/admin) are redirected to
-    // their dashboard server-side; web customers (student/citizen/owner) are
-    // handled client-side by route.js landingGuard via their JWT in localStorage.
-    // Guests always get the public landing. Only KNOWN portal roles redirect —
-    // a missing/invalid session role is never assumed to be a provider.
-    if (isset($_COOKIE[session_name()])) {
-        require_once __DIR__ . '/api/helpers/env.php';
-        ini_set('session.cookie_httponly', 1);
-        ini_set('session.cookie_samesite', 'Lax');
-        if (env('APP_ENV', 'development') === 'production') {
-            ini_set('session.cookie_secure', 1);
-        }
-        ini_set('session.use_strict_mode', 1);
-        session_start();
-        $srSvcRole = $_SESSION['svc_user']['role'] ?? '';
-        $srAdmin   = $_SESSION['admin_id'] ?? null;
-        if (($srSvcRole === 'service_provider' || $srSvcRole === 'service') && isset($_SESSION['svc_user'])) {
-            sr_redirect('/service/dashboard');
-        }
-        if ($srAdmin !== null && ($_SESSION['admin_role'] ?? '') === 'admin') {
-            sr_redirect('/admin/dashboard');
-        }
-    }
     $websiteFile = __DIR__ . '/website/index.php';
 }
 
@@ -250,13 +255,7 @@ if (is_file($websiteFile)) {
     return;
 }
 
-// Fallback to website index
-$indexFile = __DIR__ . '/website/index.php';
-if (is_file($indexFile)) {
-    chdir(__DIR__ . '/website');
-    require $indexFile;
-    return;
-}
-
+// Fallback: unknown routes return 404 instead of serving the homepage.
+// This prevents any future accidental route overlap with admin/API.
 http_response_code(404);
 echo 'Not Found';
