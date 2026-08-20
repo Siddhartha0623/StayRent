@@ -79,7 +79,12 @@ define('OTP_EXPIRY_SECONDS',       (int) env('OTP_EXPIRY_SECONDS', 300));      /
 define('OTP_MAX_ATTEMPTS',         (int) env('OTP_MAX_ATTEMPTS', 5));          // per OTP row
 define('OTP_RESEND_COOLDOWN',      (int) env('OTP_RESEND_COOLDOWN', 30));      // seconds
 define('OTP_MAX_SENDS_PER_PHONE',  (int) env('OTP_MAX_SENDS_PER_PHONE', 10)); // per 24h
-define('OTP_DEV_MODE',             env('OTP_DEV_MODE', APP_ENV === 'production' ? 'false' : 'true'));
+// Coerce OTP_DEV_MODE to a boolean so that the string "false" from .env is
+// correctly treated as false (not truthy).  The env() helper already coerces
+// "true"/"false" strings, but the inline default here may bypass env() when
+// the variable is not set at all, so we normalise explicitly.
+$otpDevRaw = env('OTP_DEV_MODE', APP_ENV === 'production' ? false : true);
+define('OTP_DEV_MODE', filter_var($otpDevRaw, FILTER_VALIDATE_BOOLEAN));
 
 // Never run in production with mock SMS or missing credentials. A production
 // deploy with mock driver would silently drop every OTP, breaking registration
@@ -117,7 +122,7 @@ define('MAIL_PASSWORD',    env('MAIL_PASSWORD', ''));
 define('MAIL_ENCRYPTION',  env('MAIL_ENCRYPTION', 'tls'));
 define('MAIL_FROM_ADDRESS', env('MAIL_FROM_ADDRESS', 'noreply@stayrent.com'));
 define('MAIL_FROM_NAME',    env('MAIL_FROM_NAME', 'StayRent'));
-define('MAIL_DEV_MODE',     env('MAIL_DEV_MODE', APP_ENV === 'production' ? 'false' : 'true'));
+define('MAIL_DEV_MODE',     filter_var(env('MAIL_DEV_MODE', APP_ENV === 'production' ? false : true), FILTER_VALIDATE_BOOLEAN));
 
 // Password reset token expiry (seconds). Default 1 hour.
 define('RESET_TOKEN_EXPIRY', (int) env('RESET_TOKEN_EXPIRY', 3600));
@@ -137,6 +142,13 @@ if (APP_ENV === 'production') {
         exit;
     }
 }
+
+// ─── Google Maps ─────────────────────────────────────────────
+// Server key (GOOGLE_MAPS_API_KEY): IP-restricted, used for server-side geocoding.
+// Browser key (GOOGLE_MAPS_BROWSER_KEY): referrer-restricted, injected into HTML
+//   for Google Places autocomplete on the registration/profile pages.
+define('GOOGLE_MAPS_API_KEY',       env('GOOGLE_MAPS_API_KEY', ''));
+define('GOOGLE_MAPS_BROWSER_KEY',   env('GOOGLE_MAPS_BROWSER_KEY', ''));
 
 // ─── Upload Configuration ───────────────────────────────────
 define('UPLOAD_PATH',   env('UPLOAD_PATH', __DIR__ . '/../uploads'));

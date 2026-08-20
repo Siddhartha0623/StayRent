@@ -100,6 +100,12 @@ function emailSmtpSend(string $to, string $subject, string $html): bool
     }
 
     // Fallback: PHP native mail()
+    // In production, missing vendor/autoload.php is a deployment error —
+    // silent unauthenticated mail would lose password resets.
+    if (defined('APP_ENV') && APP_ENV === 'production') {
+        error_log("[email:smtp] FATAL: vendor/autoload.php not found. PHPMailer unavailable in production. Email cannot be sent.");
+        return false;
+    }
     $headers  = "MIME-Version: 1.0\r\n";
     $headers .= "Content-type: text/html; charset=UTF-8\r\n";
     $from     = env('MAIL_FROM_ADDRESS', 'noreply@stayrent.com');

@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="/assets/css/page.css?v=1">
   <link rel="stylesheet" href="/assets/css/profile.css?v=1">
   <link rel="stylesheet" href="/assets/css/college.css?v=1">
-  <script>window.STAYRENT_KEYS = { googleMaps: <?php echo json_encode(env('GOOGLE_MAPS_API_KEY', '')); ?> };</script>
+  <script>window.STAYRENT_KEYS = { googleMaps: <?php echo json_encode(GOOGLE_MAPS_BROWSER_KEY); ?> };</script>
 </head>
 <body>
 

@@ -215,14 +215,27 @@ Update `api/config/database.php` with production credentials.
 
 #### Step 8: Apply Incremental Migrations
 
-Existing deployments built from an older `database/schema.sql` must apply the
-migration files in `api/database/migrations/` in order (each is idempotent):
+**Fresh installs** — importing `database/schema.sql` gives you the complete
+schema (including all changes from migrations 001–016). No additional migration
+step is needed.
+
+```bash
+mysql -u root -p stayrent < database/schema.sql
+```
+
+**Existing deployments** built from an older `database/schema.sql` must apply
+the migration files in `api/database/migrations/` in order:
 
 ```bash
 for m in api/database/migrations/*.sql; do mysql -u root -p stayrent < "$m"; done
 ```
 
-Fresh installs (schema.sql import above) already include these changes.
+> **Note:** Migration 009 uses MariaDB-specific DDL (`ADD COLUMN IF NOT EXISTS`).
+> If running MySQL 8.0, skip 009 — `database/schema.sql` already includes the
+> required columns. Migrations 001 and 008 are idempotent and can be skipped
+> on fresh installs.
+
+Update `api/config/database.php` with production credentials.
 
 #### Step 9: Configure Payments (Razorpay)
 

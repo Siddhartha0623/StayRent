@@ -1,6 +1,11 @@
 -- ============================================================
--- StayRent - Complete Database Schema
--- MySQL 8.0+ | InnoDB | utf8mb4_unicode_ci
+-- StayRent - Complete Database Schema (Fresh Install)
+-- MySQL 8.0+ / MariaDB 11.4+ | InnoDB | utf8mb4_unicode_ci
+--
+-- This is the canonical schema for new production installations.
+-- It includes all changes from migrations 001–016.
+-- For existing databases, apply incremental migrations from
+-- api/database/migrations/ instead.
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS stayrent
@@ -21,7 +26,7 @@ CREATE TABLE IF NOT EXISTS users (
     email           VARCHAR(255) NOT NULL,
     phone           VARCHAR(20) DEFAULT NULL,
     password_hash   VARCHAR(255) NOT NULL,
-    role            ENUM('student','owner','service_provider','admin') NOT NULL DEFAULT 'student',
+    role            ENUM('student','citizen','owner','service_provider','admin') NOT NULL DEFAULT 'student',
     profile_photo   VARCHAR(500) DEFAULT NULL,
     location        VARCHAR(255) DEFAULT NULL,
     city            VARCHAR(100) DEFAULT NULL,
@@ -57,6 +62,13 @@ CREATE TABLE IF NOT EXISTS user_profiles (
     bio             TEXT DEFAULT NULL,
     occupation      VARCHAR(150) DEFAULT NULL,
     college_name    VARCHAR(255) DEFAULT NULL,
+    college_place_id VARCHAR(255) DEFAULT NULL,
+    college_address VARCHAR(255) DEFAULT NULL,
+    college_latitude DECIMAL(10,7) DEFAULT NULL,
+    college_longitude DECIMAL(10,7) DEFAULT NULL,
+    college_city    VARCHAR(100) DEFAULT NULL,
+    college_state   VARCHAR(100) DEFAULT NULL,
+    college_country VARCHAR(100) DEFAULT NULL,
     emergency_name  VARCHAR(150) DEFAULT NULL,
     emergency_phone VARCHAR(20) DEFAULT NULL,
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

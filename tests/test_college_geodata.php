@@ -202,7 +202,7 @@ check('Places call carries a session token', strpos($js, 'sessionToken') !== fal
 check('no legacy places classes referenced', strpos($js, 'PlacesService') === false && strpos($js, 'AutocompleteService') === false, 'legacy API still referenced');
 check('no hardcoded Google API key in module', preg_match('/AIza[0-9A-Za-z_\\-]{20,}/', $js) !== 1);
 $regPage = file_get_contents(__DIR__ . '/../website/register.php');
-check('register.php injects key from env only', preg_match('/STAYRENT_KEYS\s*=\s*\{\s*googleMaps:\s*<\?php\s+echo\s+json_encode\(env\(\'GOOGLE_MAPS_API_KEY\',\s*\'\'\)\);\s*\?\>/', $regPage) === 1);
+check('register.php injects key from env only', preg_match('/STAYRENT_KEYS\s*=\s*\{\s*googleMaps:\s*<\?php\s+echo\s+json_encode\(GOOGLE_MAPS_BROWSER_KEY\);\s*\?\>/', $regPage) === 1);
 
 /* ══════════════════ 10. Nearby rooms & services reuse stored college coords ══════════════════ */
 // Use the coordinates of a real seeded property so the nearby-rooms API

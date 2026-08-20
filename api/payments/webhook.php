@@ -99,12 +99,15 @@ try {
                 ackWebhook(); // not an order we created - ignore quietly
             }
 
-            // Reject events that do not represent a successful capture.
+            // Reject events that do not represent a genuinely captured/paid
+            // state.  "authorized" is deliberately excluded: authorization
+            // means the card is blocked but money has not moved.  Only
+            // captured/paid events trigger the financial ledger.
             $paymentStatus  = (string) ($payment['status'] ?? ($order['status'] ?? ''));
             $paymentCaptured = $payment
                 ? (bool) ($payment['captured'] ?? false)
                 : (int) ($order['amount_paid'] ?? 0) > 0;
-            if (!in_array($paymentStatus, ['captured', 'authorized', 'paid'], true) || !$paymentCaptured) {
+            if (!in_array($paymentStatus, ['captured', 'paid'], true) || !$paymentCaptured) {
                 payment_set_status($poId, 'failed');
                 ackWebhook();
             }
