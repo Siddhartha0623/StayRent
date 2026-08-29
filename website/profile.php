@@ -1,4 +1,4 @@
-<?php require_once __DIR__ . '/../api/helpers/env.php'; ?>
+<?php require_once __DIR__ . '/../api/helpers/env.php'; if (!defined('GOOGLE_MAPS_BROWSER_KEY')) define('GOOGLE_MAPS_BROWSER_KEY', env('GOOGLE_MAPS_BROWSER_KEY', '')); ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>

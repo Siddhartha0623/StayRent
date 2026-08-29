@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../config/constants.dart';
 import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/verification_provider.dart';
@@ -85,6 +87,9 @@ class ProfileScreen extends ConsumerWidget {
             _menuTile(context, Icons.business_outlined, 'My Properties', () => context.go('/home')),
             _menuTile(context, Icons.chat_bubble_outline, 'Messages', () => context.go('/messages')),
             _menuTile(context, Icons.help_outline, 'Help & Support', () => context.push('/help')),
+            _menuTile(context, Icons.language, 'Web Page', () {
+              _openWebPage();
+            }),
             _menuTile(context, Icons.info_outline, 'About StayRent', () {
               showAboutDialog(
                 context: context,
@@ -121,6 +126,13 @@ class ProfileScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openWebPage() async {
+    final uri = Uri.parse(ApiConstants.websiteUrl);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 
   Widget _menuTile(BuildContext context, IconData icon, String title, VoidCallback onTap, {bool isDestructive = false}) {

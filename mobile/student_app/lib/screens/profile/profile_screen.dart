@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../config/constants.dart';
 import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/avatar_widget.dart';
@@ -161,6 +163,12 @@ class ProfileScreen extends ConsumerWidget {
               title: 'Help & Support',
               onTap: () => context.push('/help-support'),
             ),
+            _buildMenuItem(
+              context,
+              icon: Icons.language,
+              title: 'Web Page',
+              onTap: () => _openWebPage(),
+            ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -205,6 +213,13 @@ class ProfileScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openWebPage() async {
+    final uri = Uri.parse(ApiConstants.websiteUrl);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 
   Widget _buildMenuItem(

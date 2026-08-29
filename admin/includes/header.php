@@ -44,10 +44,17 @@ if ($scriptName === 'index') {
                         <i class="fas fa-sun icon-sun"></i>
                         <i class="fas fa-moon icon-moon"></i>
                     </button>
-                    <button class="btn btn-link position-relative notification-btn" id="notifBtn">
-                        <i class="fas fa-bell"></i>
-                        <span class="notification-badge" id="notifBadge">0</span>
-                    </button>
+                    <div class="dropdown">
+                        <button class="btn btn-link position-relative notification-btn" id="notifBtn"
+                                data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                            <i class="fas fa-bell"></i>
+                            <span class="notification-badge" id="notifBadge">0</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end notification-dropdown" id="notifDropdown">
+                            <li><h6 class="dropdown-header">Notifications</h6></li>
+                            <li><span class="dropdown-item-text text-muted small">No notifications</span></li>
+                        </ul>
+                    </div>
                     <div class="dropdown">
                         <button class="btn btn-link dropdown-toggle admin-dropdown" data-bs-toggle="dropdown">
                             <div class="admin-avatar-sm">

@@ -67,7 +67,7 @@
 
   /* ─── Helpers ─── */
   function money(n) {
-    return "&#x20B9;" + Number(n || 0).toLocaleString("en-IN");
+    return "\u20B9" + Number(n || 0).toLocaleString("en-IN");
   }
 
   function fmtDate(d) {

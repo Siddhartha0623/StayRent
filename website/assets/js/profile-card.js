@@ -24,6 +24,20 @@
 
   function renderCard(host, data) {
     var pct = data.progress;
+
+    if (pct >= 100) return;
+
+    var dismissKey = "pc_dismissed";
+    var dismissed = {};
+    try { dismissed = JSON.parse(localStorage.getItem(dismissKey) || "{}"); } catch (e) {}
+    var uid = "u";
+    try {
+      var u = JSON.parse(localStorage.getItem("stayrent_user") || "{}");
+      uid = u.id || "u";
+    } catch (e) {}
+    var userDismissed = dismissed[uid];
+    if (userDismissed && userDismissed.pct === pct) return;
+
     var total = data.missing.length + data.completed.length;
     var html = "";
 
@@ -59,7 +73,15 @@
     host.classList.add("pc-open");
 
     var close = q(".pc-close", host);
-    if (close) close.addEventListener("click", function () { host.classList.remove("pc-open"); });
+    if (close) close.addEventListener("click", function () {
+      host.classList.remove("pc-open");
+      try {
+        var d = {};
+        try { d = JSON.parse(localStorage.getItem(dismissKey) || "{}"); } catch (e) {}
+        d[uid] = { pct: pct, ts: Date.now() };
+        localStorage.setItem(dismissKey, JSON.stringify(d));
+      } catch (e) {}
+    });
   }
 
   function initProfileCard() {

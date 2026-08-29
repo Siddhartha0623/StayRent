@@ -231,12 +231,23 @@ function loadNotifications() {
     fetch('/admin/api/notifications.php')
         .then(r => r.json())
         .then(data => {
-            if (data.success && data.count > 0) {
-                const badge = document.getElementById('notifBadge');
-                if (badge) {
-                    badge.textContent = data.count;
-                    badge.style.display = 'block';
+            const badge = document.getElementById('notifBadge');
+            const list = document.getElementById('notifDropdown');
+            if (badge) {
+                badge.textContent = data.count || 0;
+                badge.style.display = (data.count > 0) ? 'block' : 'none';
+            }
+            if (list && data.success) {
+                let rows = '';
+                if (data.items && data.items.length > 0) {
+                    data.items.forEach(n => {
+                        rows += '<li><a class="dropdown-item small text-wrap" href="/admin/pages/verifications.php">' +
+                            escapeHtml(n.text) + '<br><span class="text-muted">' + escapeHtml(n.time) + '</span></a></li>';
+                    });
+                } else {
+                    rows = '<li><span class="dropdown-item-text text-muted small">No notifications</span></li>';
                 }
+                list.innerHTML = '<li><h6 class="dropdown-header">Notifications</h6></li>' + rows;
             }
         })
         .catch(() => {});

@@ -17,6 +17,20 @@ class ApiConstants {
     }
   }
 
+  /// Public StayRent website root (no trailing path — the landing/home page).
+  /// Strips the trailing `/api` from the API base to derive the site origin.
+  static String get websiteUrl {
+    const env = String.fromEnvironment('API_ENV', defaultValue: 'emulator');
+    switch (env) {
+      case 'prod':
+        return 'https://stayrent.com/';
+      case 'local':
+        return 'http://localhost:8000/';
+      default:
+        return 'http://10.0.2.2:8000/';
+    }
+  }
+
   /// Google Maps keys are supplied per platform at build time — never
   /// hardcoded here.
   ///

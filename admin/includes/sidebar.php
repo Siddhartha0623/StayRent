@@ -59,6 +59,14 @@ $adminEmail = $_SESSION['admin_email'] ?? 'admin@stayrent.com';
                     </a>
                 </li>
             <?php endforeach; ?>
+            <li class="nav-item">
+                <a href="<?= (function_exists('env') ? env('APP_URL', 'http://localhost:8000') : 'http://localhost:8000') ?>/"
+                   target="_blank" rel="noopener"
+                   class="nav-link">
+                    <i class="fas fa-globe nav-icon"></i>
+                    <span>Web Page</span>
+                </a>
+            </li>
         </ul>
     </nav>
     <div class="sidebar-footer">

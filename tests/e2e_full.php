@@ -364,9 +364,14 @@ $orderj = jsonBody($order['body']);
 $foodOrderId = $orderj['data']['id'] ?? 0;
 record(($order['status'] === 201) && $foodOrderId > 0, 'P1 food order placed', "id=$foodOrderId amount=" . ($orderj['data']['amount'] ?? ''));
 
-$sub = http('POST', "$BASE/api/food/subscribe.php", ['json' => ['plan_id' => 6, 'address' => 'E2E Hostel Room 1, Koramangala', 'latitude' => 12.9352, 'longitude' => 77.6245], 'headers' => ['Authorization: Bearer ' . $sTok]]);
+// Subscribe to a live plan of provider 17 (plan ids churn across seeds/runs)
+$p17 = http('GET', "$BASE/api/providers/detail.php?id=17");
+$p17j = jsonBody($p17['body']);
+$p17PlanId = $p17j['data']['food']['plans'][0]['id'] ?? 0;
+
+$sub = http('POST', "$BASE/api/food/subscribe.php", ['json' => ['plan_id' => $p17PlanId, 'address' => 'E2E Hostel Room 1, Koramangala', 'latitude' => 12.9352, 'longitude' => 77.6245], 'headers' => ['Authorization: Bearer ' . $sTok]]);
 $subj = jsonBody($sub['body']);
-record(($sub['status'] === 201), 'P1 food subscription started', 'plan=' . ($subj['data']['plan_name'] ?? ''));
+record(($sub['status'] === 201) && !empty($subj['data']['plan_name']), 'P1 food subscription started', 'plan=' . ($subj['data']['plan_name'] ?? ''));
 
 $myFood = http('GET', "$BASE/api/food/my.php", ['headers' => ['Authorization: Bearer ' . $sTok]]);
 $myFoodj = jsonBody($myFood['body']);
@@ -907,7 +912,7 @@ $gated = [
 ];
 foreach ($gated as $u) {
     $r = http('GET', "$BASE$u", ['follow' => false]);
-    pageOk("P6 anon direct URL $u (200 = page loads, or 3xx redirect)", $r, 200);
+    expectStatus("P6 anon direct URL $u (200 = page loads, or 3xx redirect)", $r, [200, 301, 302, 303, 307, 308]);
 }
 
 /* ═══════════════════════════════════════════════════════════

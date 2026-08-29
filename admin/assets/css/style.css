@@ -635,6 +635,12 @@ body.theme-loaded .theme-toggle .icon-moon {
     line-height: 1.4;
 }
 
+.notification-dropdown {
+    max-height: 320px;
+    overflow-y: auto;
+    min-width: 280px;
+}
+
 .admin-avatar-sm {
     width: 34px;
     height: 34px;
