@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/assets/css/premium.css?v=9">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=11">
   <style>
     /* Critical inline styles - guarantees base look even if external CSS fails */
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
@@ -182,7 +182,7 @@
               <div class="ps-heart"><i class="fas fa-heart" style="font-size:2.5rem;color:#FF6B6B"></i><strong>Saved to Favorites</strong><span>3 properties shortlisted</span></div>
             </div>
             <div class="ps-overlay" data-screen="profile">
-              <div class="ps-profile"><div class="ps-avatar">AP</div><strong>Ananya Patel</strong><span>Student - B.Tech CSE</span><div class="ps-badge"><i class="fas fa-shield-check"></i> Verified Account</div></div>
+              <div class="ps-profile"><div class="ps-avatar">AP</div><strong>Ananya Patel</strong><span>Student - B.Tech CSE</span><div class="ps-badge"><i class="fas fa-shield-halved"></i> Verified Account</div></div>
             </div>
           </div>
         </div>
@@ -195,7 +195,7 @@
           <div class="fc-meta"><span class="fc-price">&#x20B9;8,500<span>/mo</span></span><span class="fc-rating"><i class="fas fa-star"></i> 4.8</span></div>
           <span class="fc-dist"><i class="fas fa-location-dot"></i> 2.3 km away</span>
         </div>
-        <span class="fc-verify"><i class="fas fa-shield-check"></i></span>
+        <span class="fc-verify"><i class="fas fa-shield-halved"></i></span>
       </div>
       <div class="float-card fc-bl">
         <div class="fc-img" style="background:linear-gradient(135deg,#2DD4BF,#0D9488)"><i class="fas fa-building"></i></div>
@@ -204,7 +204,7 @@
           <div class="fc-meta"><span class="fc-price">&#x20B9;12,000<span>/mo</span></span><span class="fc-rating"><i class="fas fa-star"></i> 4.6</span></div>
           <span class="fc-dist"><i class="fas fa-location-dot"></i> 1.1 km away</span>
         </div>
-        <span class="fc-verify"><i class="fas fa-shield-check"></i></span>
+        <span class="fc-verify"><i class="fas fa-shield-halved"></i></span>
       </div>
       <div class="float-card fc-tr">
         <div class="fc-img" style="background:linear-gradient(135deg,#FF6B6B,#DC2626)"><i class="fas fa-hotel"></i></div>
@@ -213,9 +213,9 @@
           <div class="fc-meta"><span class="fc-price">&#x20B9;5,200<span>/mo</span></span><span class="fc-rating"><i class="fas fa-star"></i> 4.9</span></div>
           <span class="fc-dist"><i class="fas fa-location-dot"></i> 0.8 km away</span>
         </div>
-        <span class="fc-verify"><i class="fas fa-shield-check"></i></span>
+        <span class="fc-verify"><i class="fas fa-shield-halved"></i></span>
       </div>
-      <div class="float-badge fc-br"><i class="fas fa-shield-check"></i> 100% Verified</div>
+      <div class="float-badge fc-br"><i class="fas fa-shield-halved"></i> 100% Verified</div>
     </div>
   </div>
 </section>
@@ -224,9 +224,20 @@
   <div class="trusted-inner">
     <p class="trusted-label">Trusted by students at</p>
     <div class="trusted-logos">
-      <span>IIT Delhi</span><span>DU</span><span>RVCE</span><span>Pune Uni</span><span>VIT</span>
-      <span>NIT</span><span>BITS</span><span>Christ</span><span>SRM</span><span>LPU</span>
-      <span>IIT Delhi</span><span>DU</span><span>RVCE</span><span>Pune Uni</span><span>VIT</span>
+      <div class="trusted-track">
+        <div class="trusted-group">
+          <span>IIT Delhi</span><span>DU</span><span>RVCE</span><span>Pune Uni</span><span>VIT</span>
+          <span>NIT</span><span>BITS</span><span>Christ</span><span>SRM</span><span>LPU</span>
+          <span>IIT Delhi</span><span>DU</span><span>RVCE</span><span>Pune Uni</span><span>VIT</span>
+          <span>NIT</span><span>BITS</span><span>Christ</span><span>SRM</span><span>LPU</span>
+        </div>
+        <div class="trusted-group" aria-hidden="true">
+          <span>IIT Delhi</span><span>DU</span><span>RVCE</span><span>Pune Uni</span><span>VIT</span>
+          <span>NIT</span><span>BITS</span><span>Christ</span><span>SRM</span><span>LPU</span>
+          <span>IIT Delhi</span><span>DU</span><span>RVCE</span><span>Pune Uni</span><span>VIT</span>
+          <span>NIT</span><span>BITS</span><span>Christ</span><span>SRM</span><span>LPU</span>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -245,7 +256,7 @@
         <p>Find rooms near your college with intelligent filters. Price, type, amenities, distance.</p>
       </div>
       <div class="f-card">
-        <div class="f-icon" style="background:rgba(45,212,191,0.12);color:#2DD4BF"><i class="fas fa-shield-check"></i></div>
+        <div class="f-icon" style="background:rgba(45,212,191,0.12);color:#2DD4BF"><i class="fas fa-shield-halved"></i></div>
         <h3>Safe and Verified</h3>
         <p>Every property and owner is verified. Browse with complete confidence.</p>
       </div>
@@ -344,7 +355,7 @@
         <p class="about-text">StayRent is a student-first rental platform designed to make finding safe, affordable, and verified accommodation effortless. Whether you need a PG, hostel room, shared apartment, or a full flat near your college or workplace, StayRent connects you directly with verified owners — no brokers, no hidden fees.</p>
         <p class="about-text">We believe every student deserves a home they can trust. That's why every property on StayRent goes through a rigorous verification process, and every owner is identity-checked before listing. Our transparent pricing model ensures you always know what you're paying for, with zero or low brokerage depending on the listing.</p>
         <div class="about-highlights">
-          <div class="about-hl"><i class="fas fa-shield-check"></i> 100% Verified Properties</div>
+          <div class="about-hl"><i class="fas fa-shield-halved"></i> 100% Verified Properties</div>
           <div class="about-hl"><i class="fas fa-money-bill-wave"></i> Zero Brokerage</div>
           <div class="about-hl"><i class="fas fa-lock"></i> Secure Payments</div>
           <div class="about-hl"><i class="fas fa-headset"></i> 24/7 Support</div>
@@ -537,7 +548,7 @@
 
 <script src="/assets/js/avatar.js?v=1"></script>
 <script src="/assets/js/route.js?v=1"></script>
-<script src="/assets/js/premium.js"></script>
+<script src="/assets/js/premium.js?v=2"></script>
 <script src="/assets/js/profile-card.js?v=1"></script>
 <script src="/assets/js/bg-animation.js"></script>
 <script src="/assets/js/social-links.js?v=2"></script>

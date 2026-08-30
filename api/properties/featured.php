@@ -42,16 +42,22 @@ try {
     $stmt->execute();
     $properties = $stmt->fetchAll();
 
-    // Fetch primary images
+    // Fetch one primary image per property (cover first, then oldest)
     $ids = array_column($properties, 'id');
     $images = [];
     if (!empty($ids)) {
         $ph = implode(',', array_fill(0, count($ids), '?'));
         $imgStmt = $db->prepare("
-            SELECT property_id, image_path
-            FROM property_images
-            WHERE property_id IN ($ph) AND is_cover = 1
-            LIMIT 1
+            SELECT pi.property_id, pi.image_path
+            FROM property_images pi
+            WHERE pi.property_id IN ($ph)
+              AND pi.id = (
+                  SELECT sub.id
+                  FROM property_images sub
+                  WHERE sub.property_id = pi.property_id
+                  ORDER BY sub.is_cover DESC, sub.id ASC
+                  LIMIT 1
+              )
         ");
         $imgStmt->execute($ids);
         while ($row = $imgStmt->fetch()) {

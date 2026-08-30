@@ -191,6 +191,19 @@
     studio: "fa-city", independent_house: "fa-home", room: "fa-door-open"
   };
 
+  function escapeAttr(val) {
+    return String(val).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  }
+
+  window.__srPropImgFail = function (img) {
+    var icon = img.getAttribute && img.getAttribute("data-fallback-icon") || "fa-bed";
+    var el = document.createElement("i");
+    el.className = "fas " + icon;
+    el.setAttribute("aria-hidden", "true");
+    if (img.replaceWith) { img.replaceWith(el); }
+    else { img.parentNode.replaceChild(el, img); }
+  };
+
   function renderPropertyCard(p) {
     var imgColor = "#4F46E5";
     var key = (p.property_type || "").toLowerCase().replace(/\s+/g, "_");
@@ -199,11 +212,14 @@
     else if (key === "studio") imgColor = "#FFB020";
     else if (key === "independent_house") imgColor = "#8B5CF6";
 
-    var media = "";
+    var iconCls = propertyTypeIcon[key] || "fa-bed";
+    var media;
     if (p.primary_image) {
-      media = '<img src="' + p.primary_image + '" alt="' + (p.title || "Property") + '" loading="lazy" onerror="this.style.display=\'none\'">';
+      media = '<img src="' + escapeAttr(p.primary_image) + '" alt="' + escapeAttr(p.title || "Property") +
+        '" loading="lazy" draggable="false" data-fallback-icon="' + iconCls + '"' +
+        ' onerror="window.__srPropImgFail && window.__srPropImgFail(this)">';
     } else {
-      media = '<i class="fas ' + (propertyTypeIcon[key] || "fa-bed") + '"></i>';
+      media = '<i class="fas ' + iconCls + '"></i>';
     }
 
     var rating = p.average_rating || 0;
@@ -243,13 +259,108 @@
         var items = res.body.data;
         var html = "";
         for (var i = 0; i < items.length; i++) html += renderPropertyCard(items[i]);
-        // Duplicate once for the seamless -50% marquee loop
-        carouselTrack.innerHTML = html + html;
+        // Two identical copies wrapped in .prop-set for the exact -50% seamless loop
+        carouselTrack.innerHTML = '<div class="prop-set">' + html + '</div><div class="prop-set" aria-hidden="true">' + html + "</div>";
       })
       .catch(function (err) {
         console.warn("[StayRent] Featured carousel fetch failed; keeping static cards.", err);
       });
   }
+
+  /* ─── Draggable marquee / carousel (pointer drag + touch swipe) ─── */
+  function installDraggableMarquee(container, track, dur) {
+    if (!container || !track) return;
+    var OPEN = "is-dragging";
+    var REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var pressed = false, moved = false, suppressClick = false;
+    var startX = 0, baseX = 0, seam = 0;
+
+    function getSeam() {
+      seam = track.scrollWidth / 2;
+      if (!isFinite(seam) || seam <= 0) seam = track.getBoundingClientRect().width * 2;
+      return seam;
+    }
+
+    function getX() {
+      var t = getComputedStyle(track).transform;
+      if (!t || t === "none") return 0;
+      var m = t.match(/matrix\(([^)]+)\)/);
+      if (!m) return 0;
+      var parts = m[1].split(",");
+      return parseFloat(parts[4]) || 0;
+    }
+
+    function applyX(x) { track.style.transform = "translate3d(" + x + "px,0,0)"; }
+
+    function inRange(x) {
+      if (!(seam > 0)) return x;
+      while (x < -seam) x += seam;
+      while (x > 0) x -= seam;
+      return x;
+    }
+
+    container.addEventListener("pointerdown", function (e) {
+      if (pressed) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (e.pointerType === "touch" && e.isPrimary === false) return;
+      getSeam();
+      pressed = true; moved = false; suppressClick = false;
+      startX = e.clientX;
+      baseX = getX();
+      track.style.animation = "none";   // freeze CSS animation; manual transform takes over
+      track.style.animationDelay = "";
+      applyX(baseX);
+      container.classList.add(OPEN);
+      track.classList.add(OPEN);
+    });
+
+    window.addEventListener("pointermove", function (e) {
+      if (!pressed) return;
+      var dx = e.clientX - startX;
+      if (Math.abs(dx) > 8) moved = true;
+      applyX(inRange(baseX + dx));
+    });
+
+    function finish() {
+      if (!pressed) return;
+      pressed = false;
+      container.classList.remove(OPEN);
+      track.classList.remove(OPEN);
+      if (moved) suppressClick = true;
+      if (!moved) {
+        track.style.animation = "";
+        track.style.animationDelay = "";
+        track.style.transform = "";
+        return;
+      }
+      var x = getX();
+      if (REDUCED || !(seam > 0)) {
+        track.style.animation = "";
+        track.style.animationDelay = "";
+        applyX(x);
+        return;
+      }
+      var p = -x / seam;               // 0..1 into the loop
+      if (p > 1) p = 1; if (p < 0) p = 0;
+      track.style.transform = "";
+      track.style.animation = "";
+      track.style.animationDelay = (-(dur * p)).toFixed(4) + "s";
+    }
+
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+
+    container.addEventListener("click", function (e) {
+      if (suppressClick) {
+        suppressClick = false;
+        e.stopImmediatePropagation();
+        if (e.cancelable) e.preventDefault();
+      }
+    }, true);
+  }
+
+  installDraggableMarquee(q(".carousel-wrap"), carouselTrack, 25);
+  installDraggableMarquee(q(".trusted-logos"), q(".trusted-track"), 20);
 
   /* ─── Stats counter ─── */
   var statNums = qa(".stat-num[data-to]");
