@@ -19,6 +19,10 @@ $limit = min(20, max(1, (int) ($_GET['limit'] ?? 10)));
 try {
     $db = db();
 
+    // Showcase (dev-seeded) records are visible only in development.
+    // In production, genuine registered owners/properties only.
+    $showcaseFilter = (APP_ENV === 'development') ? '' : ' AND u.is_showcase = FALSE';
+
     $stmt = $db->prepare("
         SELECT p.*,
                u.full_name AS owner_name,
@@ -34,8 +38,10 @@ try {
         LEFT JOIN property_types pt ON pt.id = p.property_type_id
         LEFT JOIN room_types rt ON rt.id = p.room_type_id
         WHERE p.status = 'active'
-          AND p.is_available = 1
-        ORDER BY p.is_featured DESC, p.average_rating DESC, p.view_count DESC
+          AND p.is_available = TRUE
+          AND u.is_demo = FALSE
+          AND u.email NOT ILIKE '%@e2e.test'$showcaseFilter
+        ORDER BY p.is_featured DESC, p.created_at DESC, p.average_rating DESC
         LIMIT :limit
     ");
     $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);

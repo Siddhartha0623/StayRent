@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS users (
     longitude       DECIMAL(10,7) DEFAULT NULL,
     is_verified     TINYINT(1) NOT NULL DEFAULT 0,
     is_active       TINYINT(1) NOT NULL DEFAULT 1,
+    is_demo         TINYINT(1) NOT NULL DEFAULT 0,
+    is_showcase     TINYINT(1) NOT NULL DEFAULT 0,
     email_verified_at   TIMESTAMP NULL DEFAULT NULL,
     phone_verified_at   TIMESTAMP NULL DEFAULT NULL,
     last_login_at       TIMESTAMP NULL DEFAULT NULL,
@@ -992,9 +994,15 @@ CREATE TABLE IF NOT EXISTS contact_messages (
     phone       VARCHAR(30)  DEFAULT NULL,
     subject     VARCHAR(255) NOT NULL,
     message     TEXT NOT NULL,
+    status      ENUM('unread','read','replied','archived') NOT NULL DEFAULT 'unread',
+    admin_reply TEXT NULL,
+    replied_at  TIMESTAMP NULL DEFAULT NULL,
+    read_at     TIMESTAMP NULL DEFAULT NULL,
+    updated_at  TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
     ip_address  VARCHAR(45)  DEFAULT NULL,
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_cm_created (created_at)
+    INDEX idx_cm_created (created_at),
+    INDEX idx_cm_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 33. NEWSLETTER SUBSCRIBERS
