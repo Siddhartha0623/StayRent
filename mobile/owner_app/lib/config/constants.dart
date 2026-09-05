@@ -59,17 +59,29 @@ class ApiConstants {
   // Properties
   static const String properties = '/properties/list.php';
   static String propertyById(String id) => '/properties/detail.php?id=$id';
+  static String updateProperty(String id) => '/properties/update.php?id=$id';
+  static String deleteProperty(String id) => '/properties/delete.php?id=$id';
   static const String createProperty = '/properties/create.php';
-  static const String updateProperty = '/properties/update.php';
-  static const String deleteProperty = '/properties/delete.php';
   static String propertyImages(String id) => '/properties/$id/images';
   static String propertyImage(String id, String imageId) => '/properties/$id/images/$imageId';
+
+  // Rent reminders (per-property owner config)
+  static String reminderConfig(int propertyId) => '/reminders/config.php?property_id=$propertyId';
+  static const String saveReminderConfig = '/reminders/config.php';
 
   // Bookings
   static const String bookings = '/bookings/list.php';
   static String bookingById(String id) => '/bookings/detail.php?id=$id';
   static const String approveBooking = '/bookings/approve.php';
   static const String rejectBooking = '/bookings/reject.php';
+
+  // Tenancies & rent
+  static const String tenancies = '/tenancies/list.php';
+  static String tenancyDetail(int id) => '/tenancies/detail.php?id=$id';
+  static String tenancySchedule(int id) => '/rent/schedule.php?tenancy_id=$id';
+  static const String completeTenancy = '/tenancies/complete.php';
+  static const String reviewExtension = '/extensions/review.php';
+  static const String createSettlement = '/settlements/create.php';
 
   // Reviews
   static const String reviews = '/reviews/owner.php';

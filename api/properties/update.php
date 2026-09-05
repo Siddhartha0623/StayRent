@@ -74,7 +74,15 @@ try {
     foreach ($allowed as $field) {
         if (array_key_exists($field, $input)) {
             $sets[]     = "$field = :$field";
-            $params[":$field"] = $input[$field];
+            $value      = $input[$field];
+            // PDO emulated prepares convert PHP false to '' which Postgres
+            // rejects for boolean columns; bind a boolean-safe literal.
+            if ($field === 'is_available') {
+                $value = is_bool($value)
+                    ? ($value ? 'true' : 'false')
+                    : (in_array($value, ['1', 'true', 't', 1, true], true) ? 'true' : 'false');
+            }
+            $params[":$field"] = $value;
         }
     }
 
@@ -114,9 +122,9 @@ try {
         if (!$own->fetch()) {
             sendValidationErrors(['cover_image_id' => 'Cover photo does not belong to this property']);
         }
-        $db->prepare("UPDATE property_images SET is_cover = 0 WHERE property_id = :pid")
+        $db->prepare("UPDATE property_images SET is_cover = FALSE WHERE property_id = :pid")
            ->execute([':pid' => $propertyId]);
-        $db->prepare("UPDATE property_images SET is_cover = 1 WHERE id = :iid")
+        $db->prepare("UPDATE property_images SET is_cover = TRUE WHERE id = :iid")
            ->execute([':iid' => $coverId]);
     }
 
@@ -162,12 +170,12 @@ try {
                 $db->prepare("DELETE FROM property_images WHERE id = :iid")
                    ->execute([':iid' => (int) $rid]);
 
-                if ((int) $row['is_cover'] === 1) {
+                    if ((int) $row['is_cover'] === 1) {
                     $promote = $db->prepare("SELECT id FROM property_images WHERE property_id = :pid ORDER BY (category = 'building') DESC, display_order ASC LIMIT 1");
                     $promote->execute([':pid' => $propertyId]);
                     $next = $promote->fetch();
                     if ($next) {
-                        $db->prepare("UPDATE property_images SET is_cover = 1 WHERE id = :iid")
+                        $db->prepare("UPDATE property_images SET is_cover = TRUE WHERE id = :iid")
                            ->execute([':iid' => $next['id']]);
                     }
                 }
@@ -216,7 +224,7 @@ try {
 
             $imgStmt = $db->prepare("
                 INSERT INTO property_images (property_id, image_path, category, is_cover, display_order)
-                VALUES (:pid, :path, :category, 0, :order)
+                VALUES (:pid, :path, :category, FALSE, :order)
             ");
             $imgStmt->execute([
                 ':pid'      => $propertyId,
@@ -233,7 +241,7 @@ try {
         if ($coverIndex >= 0 && isset($insertedIds[$coverIndex])) {
             $coverId = $insertedIds[$coverIndex];
         } else {
-            $hasCover = (int) $db->query("SELECT COUNT(*) FROM property_images WHERE property_id = $propertyId AND is_cover = 1")->fetchColumn();
+            $hasCover = (int) $db->query("SELECT COUNT(*) FROM property_images WHERE property_id = $propertyId AND is_cover = TRUE")->fetchColumn();
             if ($hasCover === 0) {
                 $first = $db->query("SELECT id FROM property_images WHERE property_id = $propertyId ORDER BY (category = 'building') DESC, display_order ASC LIMIT 1")->fetch();
                 if ($first) {
@@ -242,7 +250,7 @@ try {
             }
         }
         if ($coverId !== null) {
-            $db->prepare("UPDATE property_images SET is_cover = 1 WHERE id = :iid")
+            $db->prepare("UPDATE property_images SET is_cover = TRUE WHERE id = :iid")
                ->execute([':iid' => $coverId]);
         }
     }

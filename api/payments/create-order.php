@@ -5,7 +5,7 @@
  * POST /api/payments/create-order.php
  *
  * Body: {
- *   "kind": "booking" | "food_order" | "food_subscription",
+ *   "kind": "booking" | "food_order" | "food_subscription" | "tenancy" | "rent_installment",
  *   "id": 123
  * }
  *
@@ -39,8 +39,8 @@ if ($input === null) {
 $kind = (string) ($input['kind'] ?? '');
 $refId = (int) ($input['id'] ?? 0);
 
-if (!in_array($kind, ['booking', 'food_order', 'food_subscription'], true)) {
-    sendValidationErrors(['kind' => 'kind must be "booking", "food_order" or "food_subscription"']);
+if (!in_array($kind, ['booking', 'food_order', 'food_subscription', 'tenancy', 'rent_installment'], true)) {
+    sendValidationErrors(['kind' => 'kind must be "booking", "food_order", "food_subscription", "tenancy" or "rent_installment"']);
 }
 if ($refId <= 0) {
     sendValidationErrors(['id' => 'A valid entity id is required']);
@@ -51,7 +51,58 @@ try {
     $userId = (int) $user['id'];
     $amount = null;
 
-    if ($kind === 'booking') {
+    if ($kind === 'tenancy') {
+        // A tenancy checkout is bound to a confirmed booking. The amount is the
+        // rent covered at move-in (full_upfront = whole rent, monthly = first
+        // month) PLUS the refundable security deposit.
+        if ($user['role'] !== 'student') {
+            sendForbidden('Only students can pay for a tenancy');
+        }
+        $stmt = $db->prepare("SELECT * FROM bookings WHERE id = :id FOR UPDATE");
+        $stmt->execute([':id' => $refId]);
+        $bk = $stmt->fetch();
+        if (!$bk) {
+            sendNotFound('Booking not found');
+        }
+        if ((int) $bk['student_id'] !== $userId) {
+            sendForbidden('Access denied');
+        }
+        if ($bk['status'] !== 'confirmed') {
+            sendError('Only confirmed bookings can start a tenancy', 422);
+        }
+        $plan        = (string) ($bk['payment_plan'] ?? 'full_upfront');
+        $rent        = (float) ($bk['rent_per_month'] ?? 0.0);
+        $numMonths   = max(1, (int) ($bk['num_months'] ?? 1));
+        $deposit     = (float) ($bk['deposit_amount'] ?? 0.0);
+        $rentCovered = $plan === 'full_upfront' ? round($rent * $numMonths, 2) : $rent;
+        $amount = round($rentCovered + $deposit, 2);
+
+    } elseif ($kind === 'rent_installment') {
+        // A monthly rent payment; amount = installment rent + any late fee.
+        if ($user['role'] !== 'student') {
+            sendForbidden('Only students can pay rent installments');
+        }
+        $stmt = $db->prepare("SELECT * FROM rent_installments WHERE id = :id FOR UPDATE");
+        $stmt->execute([':id' => $refId]);
+        $inst = $stmt->fetch();
+        if (!$inst) {
+            sendNotFound('Rent installment not found');
+        }
+        $tStmt = $db->prepare("SELECT * FROM tenancies WHERE id = :id");
+        $tStmt->execute([':id' => (int) $inst['tenancy_id']]);
+        $tenancy = $tStmt->fetch();
+        if (!$tenancy || (int) $tenancy['student_id'] !== $userId) {
+            sendForbidden('Access denied');
+        }
+        if (!in_array($inst['status'], ['pending', 'overdue'], true)) {
+            sendError('This installment is not payable', 422);
+        }
+        if ($tenancy['status'] !== 'active') {
+            sendError('Tenancy is not active', 422);
+        }
+        $amount = round((float) $inst['amount'] + (float) $inst['late_fee'], 2);
+
+    } elseif ($kind === 'booking') {
         if ($user['role'] !== 'student') {
             sendForbidden('Only students can pay for bookings');
         }

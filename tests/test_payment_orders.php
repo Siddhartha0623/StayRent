@@ -65,9 +65,9 @@ function check($label, $ok, $detail = '') {
 }
 
 /* ─── Direct DB access for setup / assertions / cleanup ─── */
-$host = '127.0.0.1'; $dbname = 'stayrent'; $dbuser = 'root'; $dbpass = '';
+$host = '127.0.0.1'; $dbname = 'stayrent'; $dbuser = 'stayrent_app'; $dbpass = 'stayrent_app_pw';
 try {
-    $pdo = new PDO("mysql:host=$host;port=3306;dbname=$dbname;charset=utf8mb4", $dbuser, $dbpass, [
+    $pdo = new PDO("pgsql:host=$host;port=5432;dbname=$dbname", $dbuser, $dbpass, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
     ]);
 } catch (Throwable $e) {

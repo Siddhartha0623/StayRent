@@ -24,6 +24,8 @@ import '../screens/profile/profile_screen.dart';
 import '../screens/profile/edit_profile_screen.dart';
 import '../screens/notifications/notifications_screen.dart';
 import '../screens/help/help_support_screen.dart';
+import '../screens/tenancy/tenancies_screen.dart';
+import '../screens/tenancy/tenancy_detail_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _shellNavigatorKey = GlobalKey<NavigatorState>();
@@ -50,6 +52,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(path: '/home', builder: (context, state) => const PropertyListScreen()),
           GoRoute(path: '/bookings', builder: (context, state) => const BookingsScreen()),
+          GoRoute(path: '/tenancies', builder: (context, state) => const TenanciesScreen()),
           GoRoute(path: '/messages', builder: (context, state) => const ConversationsScreen()),
           GoRoute(path: '/profile-tab', builder: (context, state) => const ProfileScreen()),
         ],
@@ -58,6 +61,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/property/:id', builder: (context, state) => PropertyDetailScreen(id: state.pathParameters['id']!)),
       GoRoute(path: '/edit-property/:id', builder: (context, state) => EditPropertyScreen(id: state.pathParameters['id']!)),
       GoRoute(path: '/booking/:id', builder: (context, state) => BookingDetailScreen(id: state.pathParameters['id']!)),
+      GoRoute(path: '/tenancy/:id', builder: (context, state) => TenancyDetailScreen(id: int.parse(state.pathParameters['id']!))),
       GoRoute(path: '/reviews', builder: (context, state) => const ReviewsScreen()),
       GoRoute(path: '/subscription', builder: (context, state) => const SubscriptionScreen()),
       GoRoute(path: '/verification', builder: (context, state) => const VerificationScreen()),

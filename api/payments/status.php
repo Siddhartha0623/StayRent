@@ -28,7 +28,7 @@ if ($poId > 0) {
     $stmt->execute([':id' => $poId]);
     $po = $stmt->fetch();
 } elseif ($kind !== '' && $refId > 0) {
-    if (!in_array($kind, ['booking', 'subscription', 'food_order', 'food_subscription'], true)) {
+    if (!in_array($kind, ['booking', 'subscription', 'food_order', 'food_subscription', 'tenancy', 'rent_installment'], true)) {
         sendValidationErrors(['kind' => 'Invalid payment kind']);
     }
     $stmt = db()->prepare("SELECT * FROM payment_orders WHERE kind = :kind AND ref_id = :ref ORDER BY id DESC LIMIT 1");

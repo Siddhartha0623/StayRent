@@ -18,6 +18,10 @@ class AppColors {
   static const Color surface = Colors.white;
   static const Color textPrimary = Color(0xFF111827);
   static const Color textSecondary = Color(0xFF6B7280);
+  static const Color success = Color(0xFF10B981);
+  static const Color textPrimaryLight = Color(0xFF1E293B);
+  static const Color textHintLight = Color(0xFF94A3B8);
+  static const Color borderLight = Color(0xFFE2E8F0);
 }
 
 class AppTheme {

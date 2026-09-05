@@ -363,6 +363,154 @@ function payment_process_capture(int $poId, string $gatewayPaymentId, string $pa
  * or double-credit. Food payouts remain in services/api/food/orders/status.php
  * which itself refuses to pay out unless payment_status='paid'.
  */
+/**
+ * Add months to a date (Y-m-d) and return Y-m-d, clamping short months to the
+ * last day (e.g. Jan 31 + 1 month = Feb 28/29).
+ */
+function rent_date_add_months(string $date, int $months): string
+{
+    $d = new DateTime($date);
+    $day = (int) $d->format('d');
+    $d->modify('+1 month');
+    $d->modify('-' . ($day - 1) . ' days');
+    $d->modify("+{$months} months");
+    $last = (int) $d->format('t');
+    if ($day > $last) {
+        $d->setDate((int) $d->format('Y'), (int) $d->format('n'), $last);
+    } else {
+        $d->setDate((int) $d->format('Y'), (int) $d->format('n'), $day);
+    }
+    return $d->format('Y-m-d');
+}
+
+/**
+ * Generate the monthly rent schedule for a tenancy. Called inside the
+ * payment_apply_ledger transaction for the 'tenancy' kind.
+ *
+ * For full_upfront all installments are already covered by the upfront rent
+ * and are marked 'paid'. For monthly, month 1 is covered by the checkout
+ * (first month rent) and months 2..N stay pending with monthly due dates.
+ *
+ * Returns the updated installment summary.
+ */
+function rent_generate_schedule(PDO $db, array $tenancy, array $booking, int $poId, string $paymentMethod, string $gatewayPaymentId): array
+{
+    $plan      = (string) ($tenancy['payment_plan'] ?? 'full_upfront');
+    $months    = max(1, (int) $tenancy['num_months']);
+    $rent      = (float) $tenancy['rent_per_month'];
+    $startDate = (string) $tenancy['start_date'];
+    $firstDue  = $startDate;
+
+    $upfront  = $plan === 'full_upfront';
+    $lastId   = null;
+    $rentPaid = 0.0;
+
+    for ($m = 1; $m <= $months; $m++) {
+        $dueDate = $m === 1 ? $firstDue : rent_date_add_months($firstDue, $m - 1);
+        $status  = $upfront ? 'paid' : ($m === 1 ? 'paid' : 'pending');
+        $paidAt  = $status === 'paid' ? date('Y-m-d H:i:s') : null;
+        $paidAmt = $status === 'paid' ? $rent : null;
+
+        $stmt = $db->prepare("
+            INSERT INTO rent_installments
+                (tenancy_id, month_number, due_date, amount, status, payment_order_id, paid_amount, paid_at, created_at, updated_at)
+            VALUES
+                (:tid, :mo, :due, :amount, :status, :po, :paid_amt, :paid_at, :now, :now)
+        ");
+        $stmt->execute([
+            ':tid'       => (int) $tenancy['id'],
+            ':mo'        => $m,
+            ':due'       => $dueDate,
+            ':amount'    => $rent,
+            ':status'    => $status,
+            ':po'        => $status === 'paid' ? $poId : null,
+            ':paid_amt'  => $paidAmt,
+            ':paid_at'   => $paidAt,
+            ':now'       => date('Y-m-d H:i:s'),
+        ]);
+        $lastId = (int) $db->lastInsertId();
+        if ($status === 'paid') {
+            $rentPaid += $rent;
+        }
+    }
+
+    // The next payable installment (only relevant for monthly plans).
+    $next = $upfront ? null : $lastId; // last installment is the furthest; corrected below
+    if (!$upfront && $months >= 2) {
+        $nxt = $db->prepare("SELECT id FROM rent_installments WHERE tenancy_id = :tid AND month_number = 2");
+        $nxt->execute([':tid' => (int) $tenancy['id']]);
+        $next = (int) $nxt->fetchColumn();
+    }
+
+    $upd = $db->prepare("UPDATE tenancies SET rent_paid = :rp, current_installment_id = :cid, updated_at = :now WHERE id = :id");
+    $upd->execute([
+        ':rp'   => round($rentPaid, 2),
+        ':cid'  => $next ?: null,
+        ':now'  => date('Y-m-d H:i:s'),
+        ':id'   => (int) $tenancy['id'],
+    ]);
+
+    return [
+        'plan'      => $plan,
+        'months'    => $months,
+        'rent_paid' => round($rentPaid, 2),
+    ];
+}
+
+/**
+ * Grant a rent payment's ledger consequence. Shared by the 'tenancy' checkout
+ * (which only covers the first month for monthly plans) and monthly
+ * 'rent_installment' payments.
+ */
+function rent_apply_paid(PDO $db, int $tenancyId, int $installmentId, int $poId, float $paidAmount, string $paymentMethod, string $gatewayPaymentId): void
+{
+    $now    = date('Y-m-d H:i:s');
+    $stmt = $db->prepare("SELECT * FROM tenancies WHERE id = :id FOR UPDATE");
+    $stmt->execute([':id' => $tenancyId]);
+    $tenancy = $stmt->fetch();
+    if (!$tenancy) {
+        throw new RuntimeException('Tenancy not found');
+    }
+
+    $stmt = $db->prepare("SELECT * FROM rent_installments WHERE id = :id FOR UPDATE");
+    $stmt->execute([':id' => $installmentId]);
+    $inst = $stmt->fetch();
+    if (!$inst || (int) $inst['tenancy_id'] !== (int) $tenancyId) {
+        throw new RuntimeException('Installment not found for this tenancy');
+    }
+    if (!in_array($inst['status'], ['pending', 'overdue'], true)) {
+        throw new RuntimeException('Installment is not payable');
+    }
+
+    $upd = $db->prepare("
+        UPDATE rent_installments
+        SET status = 'paid', paid_amount = :amt, payment_order_id = :po, paid_at = :now, updated_at = :now
+        WHERE id = :id AND status IN ('pending','overdue')
+    ");
+    $upd->execute([':amt' => $paidAmount, ':po' => $poId, ':now' => $now, ':id' => $installmentId]);
+    if ($upd->rowCount() === 0) {
+        throw new RuntimeException('Installment already paid');
+    }
+
+    $newPaid = round((float) $tenancy['rent_paid'] + $paidAmount, 2);
+
+    // Advance current_installment_id to the next not-yet-paid installment.
+    $nextId = null;
+    $nxt = $db->prepare("
+        SELECT id FROM rent_installments
+        WHERE tenancy_id = :tid AND status IN ('pending','overdue')
+        ORDER BY month_number ASC LIMIT 1
+    ");
+    $nxt->execute([':tid' => $tenancyId]);
+    $fetched = $nxt->fetchColumn();
+    if ($fetched) {
+        $nextId = (int) $fetched;
+    }
+
+    $upd = $db->prepare("UPDATE tenancies SET rent_paid = :rp, current_installment_id = :cid, updated_at = :now WHERE id = :id");
+    $upd->execute([':rp' => $newPaid, ':cid' => $nextId, ':now' => $now, ':id' => $tenancyId]);
+}
+
 function payment_apply_ledger(PDO $db, array $po, string $gatewayPaymentId, string $paymentMethod): array
 {
     $now    = date('Y-m-d H:i:s');
@@ -483,6 +631,117 @@ function payment_apply_ledger(PDO $db, array $po, string $gatewayPaymentId, stri
             }
             return ['kind' => $kind, 'ref_id' => $refId, 'status' => 'paid'];
 
+        case 'tenancy':
+            // ref_id = booking_id (the binding agreement). The tenancy record is
+            // created here when the checkout is verified, and property + booking
+            // are activated. For monthly plans only the first month rent (plus the
+            // deposit the owner already received) is covered; full_upfront covers
+            // the entire rent.
+            $stmt = $db->prepare("SELECT * FROM bookings WHERE id = :id FOR UPDATE");
+            $stmt->execute([':id' => $refId]);
+            $bk = $stmt->fetch();
+            if (!$bk) {
+                throw new RuntimeException('Booking not found for tenancy');
+            }
+            if ($bk['status'] !== 'confirmed') {
+                throw new RuntimeException('Booking is not in a payable state');
+            }
+
+            $plan      = (string) ($bk['payment_plan'] ?? 'full_upfront');
+            $numMonths = max(1, (int) ($bk['num_months'] ?? 1));
+            $rent      = (float) ($bk['rent_per_month'] ?? 0.0);
+            $deposit   = (float) ($bk['deposit_amount'] ?? 0.0);
+            $totalRent = round($rent * $numMonths, 2);
+            $startDate = (string) $bk['start_date'];
+            $endDate   = (string) ($bk['end_date'] ?: rent_date_add_months($startDate, $numMonths - 1));
+
+            // Rent component actually covered by THIS checkout payment.
+            $coveredRent = $plan === 'full_upfront' ? $totalRent : $rent;
+
+            $ins = $db->prepare("
+                INSERT INTO tenancies
+                    (booking_id, property_id, student_id, owner_id, payment_plan,
+                     start_date, end_date, num_months, rent_per_month, deposit_amount,
+                     total_rent, status, created_at, updated_at)
+                VALUES
+                    (:bid, :pid, :sid, :oid, :plan,
+                     :start, :end, :months, :rent, :dep,
+                     :total, 'active', :now, :now)
+            ");
+            $ins->execute([
+                ':bid'    => $refId,
+                ':pid'    => (int) $bk['property_id'],
+                ':sid'    => (int) $bk['student_id'],
+                ':oid'    => (int) $bk['owner_id'],
+                ':plan'   => $plan,
+                ':start'  => $startDate,
+                ':end'    => $endDate,
+                ':months' => $numMonths,
+                ':rent'   => round($rent, 2),
+                ':dep'    => round($deposit, 2),
+                ':total'  => $totalRent,
+                ':now'    => $now,
+            ]);
+            $tenancyId = (int) $db->lastInsertId();
+
+            // Activate the booking and mark the property unavailable.
+            $upd = $db->prepare("UPDATE bookings SET status = 'active', updated_at = :now WHERE id = :id AND status = 'confirmed'");
+            $upd->execute([':now' => $now, ':id' => $refId]);
+            if ($upd->rowCount() === 0) {
+                throw new RuntimeException('Booking already active');
+            }
+            $upd = $db->prepare("UPDATE properties SET is_available = false, updated_at = :now WHERE id = :id");
+            $upd->execute([':now' => $now, ':id' => (int) $bk['property_id']]);
+
+            $tenancy = [
+                'id'            => $tenancyId,
+                'payment_plan'  => $plan,
+                'num_months'    => $numMonths,
+                'rent_per_month'=> $rent,
+                'start_date'    => $startDate,
+            ];
+            rent_generate_schedule($db, $tenancy, $bk, (int) $po['id'], $paymentMethod, $gatewayPaymentId);
+
+            payment_insert_ledger_row($db, $userId, [
+                'booking_id' => $refId,
+                'tenancy_id' => $tenancyId,
+            ], (int) $po['id'], $amount, $method, $gatewayPaymentId, "Rent+/deposit for tenancy start (booking #{$refId})");
+
+            payment_notify($db, (int) $bk['owner_id'], 'Tenancy Started',
+                "Tenancy for property #{$bk['property_id']} is active. First installment and deposit of ₹" . number_format($amount, 2) . " received.",
+                'tenancy', ['tenancy_id' => $tenancyId, 'booking_id' => $refId]);
+            payment_notify($db, $userId, 'Tenancy Active',
+                "Your tenancy is now active. Welcome to your new home!", 'tenancy', ['tenancy_id' => $tenancyId]);
+
+            return ['kind' => 'tenancy', 'ref_id' => $refId, 'tenancy_id' => $tenancyId, 'status' => 'active'];
+
+        case 'rent_installment':
+            // ref_id = rent_installment_id (a monthly rent payment).
+            $stmt = $db->prepare("SELECT * FROM rent_installments WHERE id = :id FOR UPDATE");
+            $stmt->execute([':id' => $refId]);
+            $inst = $stmt->fetch();
+            if (!$inst) {
+                throw new RuntimeException('Rent installment not found');
+            }
+            rent_apply_paid($db, (int) $inst['tenancy_id'], $refId, (int) $po['id'], $amount, $paymentMethod, $gatewayPaymentId);
+
+            $tStmt = $db->prepare("SELECT owner_id, property_id FROM tenancies WHERE id = :id");
+            $tStmt->execute([':id' => (int) $inst['tenancy_id']]);
+            $tenantRow = $tStmt->fetch();
+
+            payment_insert_ledger_row($db, $userId, [
+                'tenancy_id'          => (int) $inst['tenancy_id'],
+                'rent_installment_id' => $refId,
+            ], (int) $po['id'], $amount, $method, $gatewayPaymentId, "Rent for month {$inst['month_number']} (tenancy #{$inst['tenancy_id']})");
+
+            if ($tenantRow) {
+                payment_notify($db, (int) $tenantRow['owner_id'], 'Rent Received',
+                    "Rent of ₹" . number_format($amount, 2) . " received for month {$inst['month_number']} of tenancy #{$inst['tenancy_id']}.",
+                    'rent', ['tenancy_id' => (int) $inst['tenancy_id'], 'installment_id' => $refId]);
+            }
+
+            return ['kind' => 'rent_installment', 'ref_id' => $refId, 'status' => 'paid'];
+
         default:
             throw new RuntimeException('Unsupported payment kind');
     }
@@ -496,19 +755,23 @@ function payment_insert_ledger_row(PDO $db, int $userId, array $entityIds, int $
 {
     $stmt = $db->prepare("
         INSERT INTO payments
-            (user_id, subscription_id, booking_id, food_order_id, food_subscription_id, payment_order_id,
+            (user_id, subscription_id, booking_id, food_order_id, food_subscription_id,
+             tenancy_id, rent_installment_id, payment_order_id,
              amount, payment_method, payment_gateway, transaction_id, status, description, metadata, created_at, updated_at)
         VALUES
-            (:uid, :sub_id, :booking_id, :fo_id, :fs_id, :po_id,
+            (:uid, :sub_id, :booking_id, :fo_id, :fs_id,
+             :tenancy_id, :rent_inst_id, :po_id,
              :amount, :method, 'razorpay', :txn, 'completed', :desc, :meta, :created, :updated)
     ");
     $stmt->execute([
-        ':uid'        => $userId,
-        ':sub_id'     => $entityIds['subscription_id'] ?? null,
-        ':booking_id' => $entityIds['booking_id'] ?? null,
-        ':fo_id'      => $entityIds['food_order_id'] ?? null,
-        ':fs_id'      => $entityIds['food_subscription_id'] ?? null,
-        ':po_id'      => $poId,
+        ':uid'          => $userId,
+        ':sub_id'       => $entityIds['subscription_id'] ?? null,
+        ':booking_id'   => $entityIds['booking_id'] ?? null,
+        ':fo_id'        => $entityIds['food_order_id'] ?? null,
+        ':fs_id'        => $entityIds['food_subscription_id'] ?? null,
+        ':tenancy_id'   => $entityIds['tenancy_id'] ?? null,
+        ':rent_inst_id' => $entityIds['rent_installment_id'] ?? null,
+        ':po_id'        => $poId,
         ':amount'     => $amount,
         ':method'     => $method,
         ':txn'        => $gatewayPaymentId,
@@ -596,7 +859,7 @@ function payment_wallet_credit(PDO $db, int $providerId, float $amount, string $
 {
     $amount = round($amount, 2);
 
-    $stmt = $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON DUPLICATE KEY UPDATE provider_id = provider_id");
+    $stmt = $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON CONFLICT (provider_id) DO NOTHING");
     $stmt->execute([':pid' => $providerId]);
 
     $stmt = $db->prepare("SELECT balance FROM provider_wallets WHERE provider_id = :pid FOR UPDATE");
@@ -624,7 +887,7 @@ function payment_wallet_debit(PDO $db, int $providerId, float $amount, string $s
 {
     $amount = round($amount, 2);
 
-    $stmt = $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON DUPLICATE KEY UPDATE provider_id = provider_id");
+    $stmt = $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON CONFLICT (provider_id) DO NOTHING");
     $stmt->execute([':pid' => $providerId]);
 
     $stmt = $db->prepare("SELECT balance FROM provider_wallets WHERE provider_id = :pid FOR UPDATE");
@@ -778,6 +1041,43 @@ function payment_process_refund(string $gatewayRefundId, string $gatewayPaymentI
                 // A refunded plan must not remain active.
                 $upd = $db->prepare("UPDATE owner_subscriptions SET status = 'cancelled', updated_at = :now WHERE id = :sid AND status = 'active'");
                 $upd->execute([':now' => $now, ':sid' => (int) $po['ref_id']]);
+            } elseif ($kind === 'tenancy') {
+                // A fully refunded tenancy checkout reverses the newly-started
+                // tenancy: booking + tenancy cancelled, property released.
+                $bkStmt = $db->prepare("SELECT * FROM bookings WHERE id = :id FOR UPDATE");
+                $bkStmt->execute([':id' => (int) $po['ref_id']]);
+                $bk = $bkStmt->fetch();
+                if ($bk) {
+                    $upd = $db->prepare("UPDATE bookings SET status = 'cancelled', cancellation_reason = 'Rent payment refunded', updated_at = :now WHERE id = :id AND status = 'active'");
+                    $upd->execute([':now' => $now, ':id' => (int) $po['ref_id']]);
+                    $tenStmt = $db->prepare("SELECT * FROM tenancies WHERE booking_id = :bid LIMIT 1 FOR UPDATE");
+                    $tenStmt->execute([':bid' => (int) $po['ref_id']]);
+                    $ten = $tenStmt->fetch();
+                    if ($ten) {
+                        $upd = $db->prepare("UPDATE tenancies SET status = 'cancelled', cancelled_at = :now, updated_at = :now WHERE id = :id AND status = 'active'");
+                        $upd->execute([':now' => $now, ':id' => (int) $ten['id']]);
+                        $upd = $db->prepare("UPDATE properties SET is_available = true, updated_at = :now WHERE id = :id");
+                        $upd->execute([':now' => $now, ':id' => (int) $ten['property_id']]);
+                    }
+                }
+            } elseif ($kind === 'rent_installment') {
+                // A fully refunded monthly rent reverses the installment back to
+                // payable and reduces the tenancy's paid rent.
+                $iStmt = $db->prepare("SELECT * FROM rent_installments WHERE id = :id FOR UPDATE");
+                $iStmt->execute([':id' => (int) $po['ref_id']]);
+                $inst = $iStmt->fetch();
+                if ($inst && $inst['status'] === 'paid') {
+                    $tStmt = $db->prepare("SELECT * FROM tenancies WHERE id = :id FOR UPDATE");
+                    $tStmt->execute([':id' => (int) $inst['tenancy_id']]);
+                    $ten = $tStmt->fetch();
+                    $newPaid = $ten ? round(max(0, (float) $ten['rent_paid'] - (float) $inst['paid_amount']), 2) : 0;
+                    $upd = $db->prepare("UPDATE rent_installments SET status = 'pending', paid_amount = NULL, payment_order_id = NULL, paid_at = NULL, updated_at = :now WHERE id = :id AND status = 'paid'");
+                    $upd->execute([':now' => $now, ':id' => (int) $po['ref_id']]);
+                    if ($ten) {
+                        $upd = $db->prepare("UPDATE tenancies SET rent_paid = :rp, current_installment_id = :cid, updated_at = :now WHERE id = :id");
+                        $upd->execute([':rp' => $newPaid, ':cid' => (int) $po['ref_id'], ':now' => $now, ':id' => (int) $ten['id']]);
+                    }
+                }
             }
         }
 

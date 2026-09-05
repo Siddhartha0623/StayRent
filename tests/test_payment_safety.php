@@ -67,7 +67,7 @@ function check($label, $ok, $detail = '') {
     else { $failed++; echo "FAIL: $label — " . ($detail !== '' ? $detail : '') . "\n"; }
 }
 
-$pdo = new PDO('mysql:host=localhost;port=3306;dbname=stayrent;charset=utf8mb4', 'root', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
+$pdo = new PDO('pgsql:host=127.0.0.1;port=5432;dbname=stayrent', 'stayrent_app', 'stayrent_app_pw', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
 function dbq($sql, $params = array()) {
     global $pdo;
     $st = $pdo->prepare($sql);
@@ -365,7 +365,7 @@ track('refunds', $rfD['id'] ?? 0);
 /* ══════════════ E. Withdrawal hold + admin reject reconciliation ══════════════ */
 echo "\n=== E. Withdrawal hold + admin reject reconciliation ===\n";
 // Give provider B (spBid) a real balance by crediting the wallet directly.
-dbq("INSERT INTO provider_wallets (provider_id, balance, total_earned, total_withdrawn) VALUES (:p, 500.00, 500.00, 0) ON DUPLICATE KEY UPDATE balance = 500.00", array(':p' => $spBid));
+dbq("INSERT INTO provider_wallets (provider_id, balance, total_earned, total_withdrawn) VALUES (:p, 500.00, 500.00, 0) ON CONFLICT (provider_id) DO UPDATE SET balance = 500.00", array(':p' => $spBid));
 
 $jarE = "$tmp/sfy_e.jar"; $jars[] = $jarE;
 $pLogE = api_call("$base/services/api/login.php", array('email' => "sfy.provb.$RUN@e2e.test", 'password' => 'Secret@123'), null, 'POST', $jarE);
