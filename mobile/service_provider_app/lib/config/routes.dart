@@ -12,6 +12,9 @@ import '../screens/requests/my_requests_screen.dart';
 import '../screens/requests/request_detail_screen.dart';
 import '../screens/earnings/earnings_screen.dart';
 import '../screens/earnings/earnings_history_screen.dart';
+import '../screens/wallet/withdrawal_screen.dart';
+import '../screens/wallet/withdrawal_history_screen.dart';
+import '../screens/wallet/withdrawal_detail_screen.dart';
 import '../screens/reviews/reviews_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/profile/edit_profile_screen.dart';
@@ -116,6 +119,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/earnings-history',
         builder: (context, state) => const EarningsHistoryScreen(),
+      ),
+      GoRoute(
+        path: '/withdraw',
+        builder: (context, state) => const WithdrawalScreen(),
+      ),
+      GoRoute(
+        path: '/withdrawal-history',
+        builder: (context, state) => const WithdrawalHistoryScreen(),
+      ),
+      GoRoute(
+        path: '/withdrawal-detail/:id',
+        builder: (context, state) => WithdrawalDetailScreen(
+          withdrawalId: state.pathParameters['id']!,
+        ),
       ),
       GoRoute(
         path: '/reviews',

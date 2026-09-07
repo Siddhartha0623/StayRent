@@ -4,18 +4,17 @@
  *
  * GET  /api/admin/withdrawals.php?status=pending&page=1   -> list requests
  * POST /api/admin/withdrawals.php
- *      { "id": 123, "action": "approve" | "reject", "remark": "..." }
+ *      { "id": 123, "action": "approve"|"reject"|"process"|"complete"|"fail"|"cancel",
+ *        "remark": "...", "reference_id": "..." }
  *
  * Auth: Admin only.
  *
- * Withdrawal money is held (debited) at request time
- * (services/api/wallet/withdraw.php). This endpoint is the reconcile side:
- *   * approve -> marks the request 'processed' (money stays with the provider,
- *     flagged as withdrawn).
- *   * reject  -> restores the held balance to the provider wallet in the SAME
- *     transaction, records a 'release' audit row in wallet_transactions, and
- *     flips the request to 'rejected'. Idempotent: an already processed or
- *     rejected request can never be acted on twice (status guard + FOR UPDATE).
+ * Lifecycle:
+ *   pending   -> approve    = processing (held money continues)
+ *   processing-> complete   = completed  (requires reference_id)
+ *   pending   -> reject     = rejected   (balance restored)
+ *   pending|processing -> fail     = failed      (balance restored)
+ *   pending|processing -> cancel   = cancelled   (balance restored)
  */
 
 require_once __DIR__ . '/../bootstrap.php';
@@ -33,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
         $where = [];
         $params = [];
-        if ($status && in_array($status, ['pending', 'processed', 'rejected'], true)) {
+        if ($status && in_array($status, ['pending', 'processing', 'completed', 'failed', 'cancelled', 'processed', 'rejected'], true)) {
             $where[] = 'wd.status = :status';
             $params[':status'] = $status;
         }
@@ -60,6 +59,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $stmt->execute();
 
         $formatted = array_map(function ($w) {
+            $bankAcc = $w['account_number'] ?? '';
+            $maskLen = strlen($bankAcc);
+            $maskedAcc = $maskLen > 4 ? str_repeat('*', $maskLen - 4) . substr($bankAcc, -4) : $bankAcc;
+            $upiDisplay = '';
+            if (!empty($w['upi_id'])) {
+                $upiDisplay = $w['upi_id'];
+            }
             return [
                 'id'              => (int) $w['id'],
                 'provider_id'     => (int) $w['provider_id'],
@@ -67,10 +73,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 'business_name'   => $w['business_name'],
                 'amount'          => (float) $w['amount'],
                 'status'          => $w['status'],
+                'method'          => $w['method'] ?? 'bank',
+                'upi_id'          => $upiDisplay,
                 'bank_name'       => $w['bank_name'],
                 'account_holder'  => $w['account_holder'],
-                'account_number'  => $w['account_number'],
+                'account_number'  => $maskedAcc,
                 'ifsc_code'       => $w['ifsc_code'],
+                'reference_id'    => $w['reference_id'],
                 'admin_remark'    => $w['admin_remark'],
                 'requested_at'    => $w['requested_at'],
                 'processed_at'    => $w['processed_at'],
@@ -97,15 +106,20 @@ if ($input === null) {
     sendError('Invalid JSON body');
 }
 
-$id     = (int) ($input['id'] ?? 0);
-$action = (string) ($input['action'] ?? '');
-$remark = trim((string) ($input['remark'] ?? ''));
+$id          = (int) ($input['id'] ?? 0);
+$action      = (string) ($input['action'] ?? '');
+$remark      = trim((string) ($input['remark'] ?? ''));
+$referenceId = trim((string) ($input['reference_id'] ?? ''));
 
-if ($id <= 0 || !in_array($action, ['approve', 'reject'], true)) {
+$validActions = ['approve', 'reject', 'process', 'complete', 'fail', 'cancel'];
+if ($id <= 0 || !in_array($action, $validActions, true)) {
     sendValidationErrors(['id' => 'A valid withdrawal id and action are required']);
 }
-if ($action === 'reject' && $remark === '') {
-    sendValidationErrors(['remark' => 'A remark is required when rejecting a withdrawal']);
+if (in_array($action, ['reject', 'fail', 'cancel'], true) && $remark === '') {
+    sendValidationErrors(['remark' => 'A remark is required for this action']);
+}
+if ($action === 'complete' && $referenceId === '') {
+    sendValidationErrors(['reference_id' => 'A reference/transaction ID is required when completing a withdrawal']);
 }
 
 try {
@@ -120,17 +134,30 @@ try {
         $db->rollBack();
         sendNotFound('Withdrawal request not found');
     }
-    if ($wd['status'] !== 'pending') {
+
+    // Valid from-state per action
+    $validFrom = [
+        'approve'  => ['pending'],
+        'process'  => ['pending', 'processing'],
+        'complete' => ['processing'],
+        'reject'   => ['pending'],
+        'fail'     => ['pending', 'processing'],
+        'cancel'   => ['pending', 'processing'],
+    ];
+    if (!in_array($wd['status'], $validFrom[$action] ?? [], true)) {
         $db->rollBack();
-        sendError("This withdrawal was already {$wd['status']}.", 409);
+        sendError("Cannot {$action}: this withdrawal is already {$wd['status']}.", 409);
     }
 
     $providerId = (int) $wd['provider_id'];
     $amount     = (float) $wd['amount'];
 
-    if ($action === 'reject') {
-        // Restore the held balance in the same transaction as the status flip.
-        $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON DUPLICATE KEY UPDATE provider_id = provider_id")
+    // Actions that restore the held balance: reject, fail, cancel
+    $needsRestore = in_array($action, ['reject', 'fail', 'cancel'], true);
+    $balanceAfter = (float) $amount;
+
+    if ($needsRestore) {
+        $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON CONFLICT (provider_id) DO NOTHING")
             ->execute([':pid' => $providerId]);
 
         $walletStmt = $db->prepare("SELECT balance FROM provider_wallets WHERE provider_id = :pid FOR UPDATE");
@@ -147,46 +174,74 @@ try {
     }
 
     $now = date('Y-m-d H:i:s');
-    $status = $action === 'approve' ? 'processed' : 'rejected';
-    $upd = $db->prepare("
-        UPDATE provider_withdrawals
-        SET status = :status, admin_remark = :remark, processed_at = :now
-        WHERE id = :id AND status = 'pending'
-    ");
-    $upd->execute([':status' => $status, ':remark' => $remark, ':now' => $now, ':id' => $id]);
+
+    // Map action to new status
+    $statusMap = [
+        'approve'  => 'processing',
+        'process'  => 'processing',
+        'complete' => 'completed',
+        'reject'   => 'rejected',
+        'fail'     => 'failed',
+        'cancel'   => 'cancelled',
+    ];
+    $newStatus = $statusMap[$action];
+
+    if ($action === 'complete') {
+        $upd = $db->prepare("
+            UPDATE provider_withdrawals
+            SET status = :status, reference_id = :ref, admin_remark = :remark, processed_at = :now
+            WHERE id = :id
+        ");
+        $upd->execute([':status' => $newStatus, ':ref' => $referenceId, ':remark' => $remark ?: null, ':now' => $now, ':id' => $id]);
+    } else {
+        $upd = $db->prepare("
+            UPDATE provider_withdrawals
+            SET status = :status, admin_remark = :remark, processed_at = :now
+            WHERE id = :id
+        ");
+        $upd->execute([':status' => $newStatus, ':remark' => $remark ?: null, ':now' => $now, ':id' => $id]);
+    }
     if ($upd->rowCount() === 0) {
         $db->rollBack();
         sendError('This withdrawal was already processed.', 409);
     }
 
-    if ($action === 'reject') {
-        // Immutable 'release' audit row (uk_wt_credit allows one per withdrawal).
+    if ($needsRestore) {
         payment_wallet_log($db, $providerId, 'release', $amount, $balanceAfter, 'withdrawal', $id, [
             'withdrawal_id' => $id,
-            'description'   => 'Withdrawal #' . $id . ' rejected - balance restored',
+            'description'   => 'Withdrawal #' . $id . ' ' . $action . ' - balance restored',
             'metadata'      => ['remark' => $remark],
         ]);
+    }
 
-        try {
-            $uStmt = $db->prepare("SELECT sp.user_id FROM service_providers sp WHERE sp.id = :pid LIMIT 1");
-            $uStmt->execute([':pid' => $providerId]);
-            $provUserId = (int) ($uStmt->fetchColumn() ?: 0);
-            if ($provUserId > 0) {
-                payment_notify($db, $provUserId, 'Withdrawal Rejected',
-                    'Your withdrawal request of ₹' . number_format($amount, 2) . ' was rejected. The amount has been credited back to your wallet.',
-                    'wallet', ['withdrawal_id' => $id]);
-            }
-        } catch (Throwable $e) {
-            // best effort
+    // Notify provider
+    try {
+        $uStmt = $db->prepare("SELECT sp.user_id FROM service_providers sp WHERE sp.id = :pid LIMIT 1");
+        $uStmt->execute([':pid' => $providerId]);
+        $provUserId = (int) ($uStmt->fetchColumn() ?: 0);
+        if ($provUserId > 0) {
+            $notifyMessages = [
+                'approve'  => 'Your withdrawal request of ₹' . number_format($amount, 2) . ' is now being processed.',
+                'process'  => 'Your withdrawal request of ₹' . number_format($amount, 2) . ' is being processed.',
+                'complete' => 'Your withdrawal of ₹' . number_format($amount, 2) . ' has been completed. Ref: ' . $referenceId,
+                'reject'   => 'Your withdrawal request of ₹' . number_format($amount, 2) . ' was rejected. The amount has been credited back to your wallet.',
+                'fail'     => 'Your withdrawal of ₹' . number_format($amount, 2) . ' has failed. The amount has been credited back to your wallet.',
+                'cancel'   => 'Your withdrawal of ₹' . number_format($amount, 2) . ' has been cancelled. The amount has been credited back to your wallet.',
+            ];
+            payment_notify($db, $provUserId, 'Withdrawal ' . ucfirst($newStatus),
+                $notifyMessages[$action] ?? "Your withdrawal status has been updated to {$newStatus}.",
+                'wallet', ['withdrawal_id' => $id]);
         }
+    } catch (Throwable $e) {
+        // best effort
     }
 
     $db->commit();
 
     sendSuccess([
         'id'     => $id,
-        'status' => $status,
-    ], 'Withdrawal request ' . ($action === 'approve' ? 'approved' : 'rejected') . '.');
+        'status' => $newStatus,
+    ], 'Withdrawal request ' . $action . 'd successfully.');
 
 } catch (PDOException $e) {
     if ($db->inTransaction()) {

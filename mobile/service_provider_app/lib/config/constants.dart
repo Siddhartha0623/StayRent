@@ -86,6 +86,13 @@ class ApiConstants {
   // Reviews
   static const String reviews = '/providers/detail.php';
 
+  // Wallet
+  static const String walletOverview = '/wallet/overview.php';
+  static const String walletWithdraw = '/wallet/withdraw.php';
+  static const String walletHistory = '/wallet/history.php';
+  static const String walletDetail = '/wallet/detail.php';
+  static const String walletCancel = '/wallet/cancel.php';
+
   // Health
   static const String health = '/health.php';
 }

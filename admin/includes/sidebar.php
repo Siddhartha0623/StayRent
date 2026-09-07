@@ -17,6 +17,7 @@ $navItems = [
     ['page' => 'bookings', 'label' => 'Bookings', 'icon' => 'fa-calendar-check'],
     ['page' => 'services', 'label' => 'Services', 'icon' => 'fa-tools'],
     ['page' => 'commissions', 'label' => 'Commissions', 'icon' => 'fa-dollar-sign'],
+    ['page' => 'withdrawals', 'label' => 'Withdrawals', 'icon' => 'fa-money-bill-wave'],
     ['page' => 'subscriptions', 'label' => 'Subscriptions', 'icon' => 'fa-credit-card'],
     ['page' => 'complaints', 'label' => 'Complaints', 'icon' => 'fa-exclamation-triangle'],
     ['page' => 'messages', 'label' => 'Messages', 'icon' => 'fa-envelope'],

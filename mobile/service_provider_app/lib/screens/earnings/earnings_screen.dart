@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
+import '../../models/wallet.dart';
 import '../../providers/earnings_provider.dart';
+import '../../providers/wallet_provider.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/earnings_card.dart';
 import '../../widgets/loading_shimmer.dart';
@@ -20,8 +22,12 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(earningsProvider.notifier).fetchSummary();
-    ref.read(earningsProvider.notifier).fetchHistory(refresh: true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(earningsProvider.notifier).fetchSummary();
+      ref.read(earningsProvider.notifier).fetchHistory(refresh: true);
+      ref.read(walletProvider.notifier).fetchSummary();
+      ref.read(walletProvider.notifier).fetchHistory(refresh: true);
+    });
   }
 
   @override
@@ -60,6 +66,10 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildSummaryCard(earningsState),
+              const SizedBox(height: 16),
+              _buildWalletSection(),
+              const SizedBox(height: 24),
+              _buildRecentWithdrawals(),
               const SizedBox(height: 24),
               Text(
                 'Recent Earnings',
@@ -198,6 +208,356 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildWalletSection() {
+    final walletState = ref.watch(walletProvider);
+    final summary = walletState.summary;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.account_balance_wallet,
+                  color: AppColors.primary, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'Wallet',
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Available to Withdraw',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    Text(
+                      formatCurrency(summary.balance),
+                      style: GoogleFonts.poppins(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (summary.pendingAmount > 0) ...[
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.pending.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '₹${summary.pendingAmount.toStringAsFixed(0)} pending',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.pending,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              ElevatedButton.icon(
+                onPressed: () => context.push('/withdraw'),
+                icon: const Icon(Icons.send, size: 16),
+                label: Text(
+                  'Withdraw Money',
+                  style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.w600, fontSize: 13),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildWalletMiniStat(
+                  'Total Earned',
+                  formatCurrency(summary.totalEarned),
+                  AppColors.success,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildWalletMiniStat(
+                  'Total Withdrawn',
+                  formatCurrency(summary.totalWithdrawn),
+                  AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          GestureDetector(
+            onTap: () => context.push('/withdrawal-history'),
+            child: Row(
+              children: [
+                Text(
+                  'View Withdrawal History',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right, size: 18, color: AppColors.primary),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecentWithdrawals() {
+    final walletState = ref.watch(walletProvider);
+    final withdrawals = walletState.history;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Recent Withdrawals',
+              style: GoogleFonts.poppins(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            if (withdrawals.isNotEmpty)
+              GestureDetector(
+                onTap: () => context.push('/withdrawal-history'),
+                child: Text(
+                  'View All',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (walletState.status == WalletStatus.loading && withdrawals.isEmpty)
+          const LoadingShimmer(height: 80, count: 3)
+        else if (withdrawals.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.receipt_long_outlined,
+                  color: AppColors.textHint,
+                  size: 20,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  'No withdrawals yet',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: withdrawals.length.clamp(0, 5),
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) =>
+                _buildRecentWithdrawalItem(withdrawals[index]),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildRecentWithdrawalItem(Withdrawal wd) {
+    final statusColor = _statusColor(wd.status);
+    final isNegative = ['completed', 'processed'].contains(wd.status);
+    final methodLabel =
+        wd.method == 'upi' ? 'UPI' : (wd.bankName ?? 'Bank').toUpperCase();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: statusColor.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              wd.method == 'upi' ? Icons.phone_android : Icons.account_balance,
+              color: statusColor,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: statusColor.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        wd.statusLabel,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: statusColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      methodLabel,
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        color: AppColors.textHint,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                if (wd.requestedAt != null)
+                  Text(
+                    formatTimeAgo(wd.requestedAt!),
+                    style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      color: AppColors.textHint,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            '${isNegative ? '-' : ''}${formatCurrency(wd.amount)}',
+            style: GoogleFonts.poppins(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: statusColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _statusColor(String status) {
+    switch (status) {
+      case 'pending':
+        return AppColors.pending;
+      case 'processing':
+        return AppColors.info;
+      case 'completed':
+      case 'processed':
+        return AppColors.success;
+      case 'failed':
+        return AppColors.error;
+      case 'cancelled':
+      case 'rejected':
+        return AppColors.cancelled;
+      default:
+        return AppColors.textSecondary;
+    }
+  }
+
+  Widget _buildWalletMiniStat(String label, String value, Color color) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.poppins(
+            fontSize: 12,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        Text(
+          value,
+          style: GoogleFonts.poppins(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: color,
+          ),
+        ),
+      ],
     );
   }
 }
