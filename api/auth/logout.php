@@ -36,8 +36,8 @@ try {
     // Mark token as revoked in database
     $stmt = $db->prepare("
         UPDATE jwt_tokens
-        SET is_revoked = 1
-        WHERE user_id = :user_id AND is_revoked = 0
+        SET is_revoked = TRUE
+        WHERE user_id = :user_id AND is_revoked = FALSE
     ");
     $stmt->execute([':user_id' => $user['user_id']]);
 

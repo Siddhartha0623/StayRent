@@ -15,22 +15,21 @@ class ServicePortalDatabase
     private function __construct()
     {
         $host     = env('DB_HOST', 'localhost');
-        $port     = (int) env('DB_PORT', 3306);
+        $port     = (int) env('DB_PORT', 5432);
         $dbname   = env('DB_NAME', 'stayrent');
-        $username = env('DB_USERNAME', 'root');
+        $username = env('DB_USERNAME', 'stayrent_app');
         $password = env('DB_PASSWORD', '');
         $charset  = env('DB_CHARSET', 'utf8mb4');
 
         try {
             $dsn = sprintf(
-                'mysql:host=%s;port=%d;dbname=%s;charset=%s',
-                $host, $port, $dbname, $charset
+                'pgsql:host=%s;port=%d;dbname=%s',
+                $host, $port, $dbname
             );
             $this->connection = new PDO($dsn, $username, $password, [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES   => false,
-                PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES {$charset} COLLATE utf8mb4_unicode_ci",
             ]);
         } catch (PDOException $e) {
             http_response_code(500);

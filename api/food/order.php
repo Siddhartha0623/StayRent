@@ -62,7 +62,7 @@ try {
         FROM service_providers sp
         JOIN service_categories sc ON sc.id = sp.category_id
         JOIN users u ON u.id = sp.user_id
-        WHERE sp.id = :pid AND sp.is_available = 1
+        WHERE sp.id = :pid AND sp.is_available = TRUE
     ");
     $provStmt->execute([':pid' => $input['provider_id']]);
     $provider = $provStmt->fetch();

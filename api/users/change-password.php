@@ -54,7 +54,7 @@ try {
 
     // Revoke all other tokens
     $revStmt = $db->prepare("
-        UPDATE jwt_tokens SET is_revoked = 1 WHERE user_id = :uid AND token != :current
+        UPDATE jwt_tokens SET is_revoked = TRUE WHERE user_id = :uid AND token != :current
     ");
     $currentToken = Auth::getTokenFromHeader();
     if ($currentToken) {

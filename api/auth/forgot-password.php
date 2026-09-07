@@ -38,7 +38,7 @@ try {
     $now = date('Y-m-d H:i:s');
 
     // Look up user — only active accounts
-    $stmt = $db->prepare("SELECT id, full_name, email FROM users WHERE email = :email AND is_active = 1 LIMIT 1");
+    $stmt = $db->prepare("SELECT id, full_name, email FROM users WHERE email = :email AND is_active = TRUE LIMIT 1");
     $stmt->execute([':email' => $input['email']]);
     $user = $stmt->fetch();
 

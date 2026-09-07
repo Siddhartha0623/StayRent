@@ -201,7 +201,7 @@ class Auth
             $db = db();
             $stmt = $db->prepare("
                 SELECT id FROM jwt_tokens
-                WHERE token = :token AND is_revoked = 1
+                WHERE token = :token AND is_revoked = TRUE
                 LIMIT 1
             ");
             $stmt->execute([':token' => $token]);

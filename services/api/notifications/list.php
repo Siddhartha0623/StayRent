@@ -17,7 +17,7 @@ $unreadOnly = !empty($_GET['unread_only']);
 try {
     $sql = "SELECT * FROM notifications WHERE user_id = :uid";
     if ($unreadOnly) {
-        $sql .= " AND is_read = 0";
+        $sql .= " AND is_read = FALSE";
     }
     $sql .= " ORDER BY created_at DESC LIMIT 60";
 

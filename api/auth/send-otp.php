@@ -74,7 +74,7 @@ try {
     // ─── Per-phone daily send cap ──────────────────────────────────────────
     $capStmt = $db->prepare("
         SELECT COUNT(*) AS cnt FROM otp_sends
-        WHERE phone = :phone AND sent_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)
+        WHERE phone = :phone AND sent_at > NOW() - INTERVAL '24 hours'
     ");
     $capStmt->execute([':phone' => $phone]);
     $sendCount = (int) $capStmt->fetch()['cnt'];
@@ -111,7 +111,7 @@ try {
     // ─── Store new OTP ────────────────────────────────────────────────────
     $ins = $db->prepare("
         INSERT INTO phone_verifications (phone, ip_address, device_info, otp_hash, attempts, is_verified, expires_at, created_at)
-        VALUES (:phone, :ip, :device, :hash, 0, 0, :expires, NOW())
+        VALUES (:phone, :ip, :device, :hash, 0, FALSE, :expires, NOW())
     ");
     $ins->execute([
         ':phone'   => $phone,

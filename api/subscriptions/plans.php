@@ -19,7 +19,7 @@ try {
     $stmt = $db->prepare("
         SELECT id, name, slug, description, price, duration_days, max_properties, features, is_active
         FROM subscription_plans
-        WHERE is_active = 1
+        WHERE is_active = TRUE
         ORDER BY price ASC
     ");
     $stmt->execute();

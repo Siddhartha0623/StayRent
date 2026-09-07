@@ -91,7 +91,7 @@ switch ($action) {
                 $stmt->execute([':status' => $status, ':admin_id' => $adminId, ':id' => $ver['id']]);
             }
             if ($status === 'verified') {
-                $u = $pdo->prepare("UPDATE users SET is_verified = 1, updated_at = NOW() WHERE id = :id");
+                $u = $pdo->prepare("UPDATE users SET is_verified = TRUE, updated_at = NOW() WHERE id = :id");
                 $u->execute([':id' => $userId]);
             }
             logAction($pdo, $adminId, 'verify', 'owner', $userId, "Owner #{$userId} {$status}", $ip);
@@ -104,7 +104,7 @@ switch ($action) {
     case 'verify_service_provider':
         $spId = (int)($_POST['provider_id'] ?? 0);
         if ($spId > 0) {
-            $stmt = $pdo->prepare("UPDATE service_providers SET is_verified = 1, updated_at = NOW() WHERE id = :id");
+            $stmt = $pdo->prepare("UPDATE service_providers SET is_verified = TRUE, updated_at = NOW() WHERE id = :id");
             $stmt->execute([':id' => $spId]);
             logAction($pdo, $adminId, 'verify', 'service_provider', $spId, "Provider #{$spId} verified", $ip);
             echo json_encode(['success' => true, 'message' => 'Provider verified']);
@@ -178,7 +178,7 @@ switch ($action) {
         $settings = $_POST['settings'] ?? [];
         if (!empty($settings)) {
             foreach ($settings as $key => $value) {
-                $stmt = $pdo->prepare("INSERT INTO platform_settings (setting_key, setting_value) VALUES (:key, :value) ON DUPLICATE KEY UPDATE setting_value = :value2");
+                $stmt = $pdo->prepare("INSERT INTO platform_settings (setting_key, setting_value) VALUES (:key, :value) ON CONFLICT (setting_key) DO UPDATE SET setting_value = :value2");
                 $stmt->execute([':key' => $key, ':value' => $value, ':value2' => $value]);
             }
             logAction($pdo, $adminId, 'update', 'settings', null, 'Settings updated', $ip);

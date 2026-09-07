@@ -18,7 +18,7 @@ $user = Auth::authenticate();
 try {
     $db = db();
 
-    $stmt = $db->prepare("SELECT COUNT(*) AS unread FROM notifications WHERE user_id = :uid AND is_read = 0");
+    $stmt = $db->prepare("SELECT COUNT(*) AS unread FROM notifications WHERE user_id = :uid AND is_read = FALSE");
     $stmt->execute([':uid' => $user['id']]);
     $count = (int) $stmt->fetch()['unread'];
 

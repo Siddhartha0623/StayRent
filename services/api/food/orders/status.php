@@ -111,10 +111,10 @@ try {
     $comm = $db->prepare("
         INSERT INTO commissions ($idColumn, provider_id, service_amount, commission_rate, commission_amount, status, source, created_at, updated_at)
         VALUES (:item_id, :pid, :amount, :rate, :comm, 'deducted', :source, :created_at, :updated_at)
-        ON DUPLICATE KEY UPDATE
-            commission_amount = VALUES(commission_amount),
+        ON CONFLICT ($idColumn) DO UPDATE SET
+            commission_amount = EXCLUDED.commission_amount,
             status = 'deducted',
-            updated_at = VALUES(updated_at)
+            updated_at = EXCLUDED.updated_at
     ");
     $comm->execute([
         ':item_id'    => $itemId,

@@ -20,7 +20,7 @@ $cookieJar = sys_get_temp_dir() . '/svc_hk_' . getmypid() . '.jar';
 $TEST_EMAIL = 'hk.tiffin@test.stayrent';
 $TEST_PHONE = '+919876501010';
 
-$pdo = new PDO('mysql:host=localhost;port=3306;dbname=stayrent;charset=utf8mb4', 'root', '', array(
+$pdo = new PDO('pgsql:host=127.0.0.1;port=5432;dbname=stayrent', 'stayrent_app', 'stayrent_app_pw', array(
     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
 ));
 
@@ -51,23 +51,23 @@ function check($label, $ok, $detail = '') {
 /* ══════════════════ SEED ══════════════════ */
 
 // Remove any leftovers from a previous interrupted run
-$pdo->exec("DELETE o FROM food_orders o JOIN service_providers sp ON sp.id = o.provider_id JOIN users u ON u.id = sp.user_id WHERE u.email = '$TEST_EMAIL'");
-$pdo->exec("DELETE s FROM food_subscriptions s JOIN service_providers sp ON sp.id = s.provider_id JOIN users u ON u.id = sp.user_id WHERE u.email = '$TEST_EMAIL'");
+$pdo->exec("DELETE FROM food_orders WHERE provider_id IN (SELECT sp.id FROM service_providers sp JOIN users u ON u.id = sp.user_id WHERE u.email = '$TEST_EMAIL')");
+$pdo->exec("DELETE FROM food_subscriptions WHERE provider_id IN (SELECT sp.id FROM service_providers sp JOIN users u ON u.id = sp.user_id WHERE u.email = '$TEST_EMAIL')");
 $pdo->exec("DELETE FROM meal_plans WHERE provider_id IN (SELECT id FROM service_providers WHERE user_id IN (SELECT id FROM users WHERE email = '$TEST_EMAIL'))");
 $pdo->exec("DELETE FROM weekly_menu WHERE provider_id IN (SELECT id FROM service_providers WHERE user_id IN (SELECT id FROM users WHERE email = '$TEST_EMAIL'))");
 $pdo->exec("DELETE FROM food_media WHERE provider_id IN (SELECT id FROM service_providers WHERE user_id IN (SELECT id FROM users WHERE email = '$TEST_EMAIL'))");
-$pdo->exec("DELETE pfs FROM provider_food_settings pfs JOIN service_providers sp ON sp.id = pfs.provider_id JOIN users u ON u.id = sp.user_id WHERE u.email = '$TEST_EMAIL'");
-$pdo->exec("DELETE sp FROM service_providers sp JOIN users u ON u.id = sp.user_id WHERE u.email = '$TEST_EMAIL'");
+$pdo->exec("DELETE FROM provider_food_settings WHERE provider_id IN (SELECT sp.id FROM service_providers sp JOIN users u ON u.id = sp.user_id WHERE u.email = '$TEST_EMAIL')");
+$pdo->exec("DELETE FROM service_providers WHERE id IN (SELECT sp.id FROM service_providers sp JOIN users u ON u.id = sp.user_id WHERE u.email = '$TEST_EMAIL')");
 $pdo->exec("DELETE FROM users WHERE email = '$TEST_EMAIL'");
 
 // Home Kitchen category must exist
-$catRow = $pdo->query("SELECT id FROM service_categories WHERE slug = 'home-kitchen' AND is_active = 1")->fetch(PDO::FETCH_ASSOC);
+$catRow = $pdo->query("SELECT id FROM service_categories WHERE slug = 'home-kitchen' AND is_active = TRUE")->fetch(PDO::FETCH_ASSOC);
 check('home-kitchen category seeded', $catRow !== false, 'home-kitchen category row missing');
 $hkCatId = (int) ($catRow['id'] ?? 0);
 
 $hash = password_hash('Secret@123', PASSWORD_BCRYPT, array('cost' => 12));
 $pdo->prepare("INSERT INTO users (uuid, full_name, email, phone, password_hash, role, city, is_active, phone_verified_at, created_at, updated_at)
-    VALUES (:u, :fn, :em, :ph, :h, 'service_provider', 'Bengaluru', 1, NOW(), NOW(), NOW())")
+    VALUES (:u, :fn, :em, :ph, :h, 'service_provider', 'Bengaluru', TRUE, NOW(), NOW(), NOW())")
     ->execute(array(':u' => sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x', mt_rand(0,0xffff), mt_rand(0,0xffff), mt_rand(0,0xffff), mt_rand(0,0x0fff)|0x4000, mt_rand(0,0x3fff)|0x8000, mt_rand(0,0xffff), mt_rand(0,0xffff), mt_rand(0,0xffff)), ':fn' => 'Meera Test', ':em' => $TEST_EMAIL, ':ph' => $TEST_PHONE, ':h' => $hash));
 $userId = (int) $pdo->lastInsertId();
 
@@ -75,7 +75,7 @@ $pdo->prepare("INSERT INTO service_providers (user_id, category_id, business_nam
     latitude, longitude, service_radius_km, base_price, price_unit, is_verified, is_available, is_suspended,
     rating, total_reviews, total_services_completed, police_verification_status, created_at, updated_at)
     VALUES (:uid, :cat, 'Meera''s Home Kitchen', 'Fresh homestyle meals from a verified home kitchen', 'Koramangala, Bengaluru',
-    12.9680, 77.5960, 10.0, 150.00, 'per meal', 1, 1, 0, 4.8, 12, 34, 'verified', NOW(), NOW())")
+    12.9680, 77.5960, 10.0, 150.00, 'per meal', TRUE, TRUE, FALSE, 4.8, 12, 34, 'verified', NOW(), NOW())")
     ->execute(array(':uid' => $userId, ':cat' => $hkCatId));
 $providerId = (int) $pdo->lastInsertId();
 
@@ -83,7 +83,7 @@ $providerId = (int) $pdo->lastInsertId();
 // flow below must derive food_type from the Home Kitchen category default.
 
 $pdo->prepare("INSERT INTO meal_plans (provider_id, plan_name, description, price, duration, included_meals, delivery_time, available_days, is_active, created_at, updated_at)
-    VALUES (:pid, 'Weekly Lunch + Dinner', '6 days lunch and dinner, weekly cycle', 900.00, 'weekly', 'lunch,dinner', '13:00:00', 'mon,tue,wed,thu,fri,sat', 1, NOW(), NOW())")
+    VALUES (:pid, 'Weekly Lunch + Dinner', '6 days lunch and dinner, weekly cycle', 900.00, 'weekly', '{lunch,dinner}', '13:00:00', '{mon,tue,wed,thu,fri,sat}', TRUE, NOW(), NOW())")
     ->execute(array(':pid' => $providerId));
 $planId = (int) $pdo->lastInsertId();
 

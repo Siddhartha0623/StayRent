@@ -23,25 +23,23 @@ class Database
     private function __construct()
     {
         $this->host     = env('DB_HOST', 'localhost');
-        $this->port     = (int) env('DB_PORT', 3306);
+        $this->port     = (int) env('DB_PORT', 5432);
         $this->dbname   = env('DB_NAME', 'stayrent');
-        $this->username = env('DB_USERNAME', 'root');
+        $this->username = env('DB_USERNAME', 'stayrent_app');
         $this->password = env('DB_PASSWORD', '');
         $this->charset  = env('DB_CHARSET', 'utf8mb4');
 
         try {
             $dsn = sprintf(
-                'mysql:host=%s;port=%d;dbname=%s;charset=%s',
+                'pgsql:host=%s;port=%d;dbname=%s',
                 $this->host,
                 $this->port,
-                $this->dbname,
-                $this->charset
+                $this->dbname
             );
             $this->connection = new PDO($dsn, $this->username, $this->password, [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES   => false,
-                PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES {$this->charset} COLLATE utf8mb4_unicode_ci",
             ]);
         } catch (PDOException $e) {
             http_response_code(500);

@@ -19,7 +19,7 @@ try {
     $stmt = $db->prepare("
         SELECT id, name, slug, description, icon, commission_rate, is_active
         FROM service_categories
-        WHERE is_active = 1
+        WHERE is_active = TRUE
         ORDER BY name ASC
     ");
     $stmt->execute();

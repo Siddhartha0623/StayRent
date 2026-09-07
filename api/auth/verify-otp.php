@@ -74,7 +74,7 @@ try {
     }
 
     // Mark verified — single-use enforced by register's DELETE.
-    $mark = $db->prepare("UPDATE phone_verifications SET is_verified = 1, attempts = 0 WHERE id = :id");
+    $mark = $db->prepare("UPDATE phone_verifications SET is_verified = TRUE, attempts = 0 WHERE id = :id");
     $mark->execute([':id' => $row['id']]);
 
     sendSuccess(['phone' => $phone, 'verified' => true], 'Phone verified successfully');

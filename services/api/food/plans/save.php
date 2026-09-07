@@ -90,9 +90,9 @@ if ($planId) {
             ':desc'   => trim((string) ($raw['description'] ?? '')) ?: null,
             ':price'  => $price,
             ':dur'    => $duration,
-            ':meals'  => implode(',', $meals),
+            ':meals'  => '{' . implode(',', $meals) . '}',
             ':time'   => $timeDb,
-            ':days'   => implode(',', $days),
+            ':days'   => '{' . implode(',', $days) . '}',
             ':active' => $active ? 1 : 0,
             ':id'     => $planId,
         ]);
@@ -108,9 +108,9 @@ if ($planId) {
             ':desc'   => trim((string) ($raw['description'] ?? '')) ?: null,
             ':price'  => $price,
             ':dur'    => $duration,
-            ':meals'  => implode(',', $meals),
+            ':meals'  => '{' . implode(',', $meals) . '}',
             ':time'   => $timeDb,
-            ':days'   => implode(',', $days),
+            ':days'   => '{' . implode(',', $days) . '}',
             ':active' => $active ? 1 : 0,
         ]);
     $savedId = (int) db()->lastInsertId();

@@ -91,7 +91,7 @@ function findNearbyEmergencyServices($db, float $lat, float $lng): array
         FROM service_providers sp
         JOIN users u ON u.id = sp.user_id
         JOIN service_categories sc ON sc.id = sp.category_id
-        WHERE sp.is_available = 1
+        WHERE sp.is_available = TRUE
           AND sp.latitude IS NOT NULL AND sp.longitude IS NOT NULL
     ");
     $stmt->execute();

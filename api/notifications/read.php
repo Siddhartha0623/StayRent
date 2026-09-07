@@ -27,7 +27,7 @@ try {
 
     if (!empty($input['all'])) {
         // Mark all read
-        $stmt = $db->prepare("UPDATE notifications SET is_read = 1 WHERE user_id = :uid AND is_read = 0");
+        $stmt = $db->prepare("UPDATE notifications SET is_read = TRUE WHERE user_id = :uid AND is_read = FALSE");
         $stmt->execute([':uid' => $user['id']]);
         $count = $stmt->rowCount();
         sendSuccess(['updated' => $count], "$count notifications marked as read.");
@@ -37,8 +37,8 @@ try {
         $ids = array_map('intval', $input['ids']);
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $db->prepare("
-            UPDATE notifications SET is_read = 1
-            WHERE user_id = ? AND id IN ($placeholders) AND is_read = 0
+            UPDATE notifications SET is_read = TRUE
+            WHERE user_id = ? AND id IN ($placeholders) AND is_read = FALSE
         ");
         $stmt->execute(array_merge([$user['id']], $ids));
         $count = $stmt->rowCount();
@@ -47,8 +47,8 @@ try {
     } elseif (!empty($input['id'])) {
         // Mark single
         $stmt = $db->prepare("
-            UPDATE notifications SET is_read = 1
-            WHERE user_id = :uid AND id = :nid AND is_read = 0
+            UPDATE notifications SET is_read = TRUE
+            WHERE user_id = :uid AND id = :nid AND is_read = FALSE
         ");
         $stmt->execute([':uid' => $user['id'], ':nid' => $input['id']]);
         $count = $stmt->rowCount();

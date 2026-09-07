@@ -41,7 +41,7 @@ try {
     $today = date('Y-m-d');
 
     // Get plan
-    $planStmt = $db->prepare("SELECT * FROM subscription_plans WHERE id = :pid AND is_active = 1");
+    $planStmt = $db->prepare("SELECT * FROM subscription_plans WHERE id = :pid AND is_active = TRUE");
     $planStmt->execute([':pid' => $input['plan_id']]);
     $plan = $planStmt->fetch();
     if (!$plan) {

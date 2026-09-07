@@ -18,7 +18,7 @@ if (!svc_is_food_provider()) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    $rows = db()->query("SELECT * FROM weekly_menu WHERE provider_id = " . (int) $pid . " ORDER BY FIELD(day, 'mon','tue','wed','thu','fri','sat','sun'), FIELD(meal, 'breakfast','lunch','dinner','four_meals')")->fetchAll();
+    $rows = db()->query("SELECT * FROM weekly_menu WHERE provider_id = " . (int) $pid . " ORDER BY CASE day WHEN 'mon' THEN 1 WHEN 'tue' THEN 2 WHEN 'wed' THEN 3 WHEN 'thu' THEN 4 WHEN 'fri' THEN 5 WHEN 'sat' THEN 6 WHEN 'sun' THEN 7 END, CASE meal WHEN 'breakfast' THEN 1 WHEN 'lunch' THEN 2 WHEN 'dinner' THEN 3 WHEN 'four_meals' THEN 4 END")->fetchAll();
 
     $grid = [];
     foreach ($rows as $r) {

@@ -22,9 +22,9 @@ try {
     // Properties
     $propStmt = $db->prepare("
         SELECT COUNT(*) AS total,
-               SUM(status = 'active') AS active,
-               SUM(status = 'pending') AS pending,
-               SUM(status = 'inactive') AS inactive
+               SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
+               SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+               SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) AS inactive
         FROM properties WHERE owner_id = :uid
     ");
     $propStmt->execute([':uid' => $uid]);
@@ -33,10 +33,10 @@ try {
     // Bookings
     $bookStmt = $db->prepare("
         SELECT COUNT(*) AS total,
-               SUM(status = 'pending') AS pending,
-               SUM(status = 'active') AS active,
-               SUM(status = 'completed') AS completed,
-               SUM(status = 'cancelled') AS cancelled,
+               SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+               SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
+               SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed,
+               SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled,
                COALESCE(SUM(total_amount), 0) AS total_revenue
         FROM bookings WHERE owner_id = :uid
     ");
@@ -76,7 +76,7 @@ try {
     $recentBookings = $recentStmt->fetchAll();
 
     // Unread notifications
-    $notifStmt = $db->prepare("SELECT COUNT(*) AS unread FROM notifications WHERE user_id = :uid AND is_read = 0");
+    $notifStmt = $db->prepare("SELECT COUNT(*) AS unread FROM notifications WHERE user_id = :uid AND is_read = FALSE");
     $notifStmt->execute([':uid' => $uid]);
     $unread = (int) $notifStmt->fetch()['unread'];
 

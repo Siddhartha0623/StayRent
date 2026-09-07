@@ -83,9 +83,9 @@ try {
         $comm = $db->prepare("
             INSERT INTO commissions (service_request_id, provider_id, service_amount, commission_rate, commission_amount, status, source)
             VALUES (:rid, :pid, :amount, :rate, :comm, 'deducted', 'service')
-            ON DUPLICATE KEY UPDATE
-                commission_amount = VALUES(commission_amount),
-                commission_rate   = VALUES(commission_rate)
+            ON CONFLICT (service_request_id) DO UPDATE SET
+                commission_amount = EXCLUDED.commission_amount,
+                commission_rate   = EXCLUDED.commission_rate
         ");
         $comm->execute([
             ':rid' => $requestId, ':pid' => $pid,

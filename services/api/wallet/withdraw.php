@@ -44,7 +44,7 @@ try {
     $db->beginTransaction();
 
     // Ensure wallet exists, then check balance
-    $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON DUPLICATE KEY UPDATE provider_id = provider_id")
+    $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON CONFLICT (provider_id) DO NOTHING")
         ->execute([':pid' => $pid]);
 
     // Lock the wallet row for the duration of the transaction so concurrent

@@ -55,17 +55,14 @@ echo "============================================================\n\n";
 
 // ── TEST 1-5: Admin saves social URLs → DB stores correctly ──
 echo "=== 1. Admin Save → DB Verification ===\n";
-$conn = new mysqli('localhost', 'root', '', 'stayrent', 3306);
-if ($conn->connect_error) die("DB connection failed: " . $conn->connect_error);
+$conn = new PDO('pgsql:host=127.0.0.1;port=5432;dbname=stayrent', 'stayrent_app', 'stayrent_app_pw', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 
 foreach ($TARGET as $key => $val) {
-    $stmt = $conn->prepare("INSERT INTO platform_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
-    $stmt->bind_param('sss', $key, $val, $val);
-    $stmt->execute();
-    $stmt->close();
+    $stmt = $conn->prepare("INSERT INTO platform_settings (setting_key, setting_value) VALUES (?, ?) ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value");
+    $stmt->execute([$key, $val]);
 
     $r = $conn->query("SELECT setting_value FROM platform_settings WHERE setting_key = '$key'");
-    $row = $r->fetch_assoc();
+    $row = $r->fetch();
     $actual = $row ? $row['setting_value'] : null;
     $name = str_replace(['social_', '_url'], ['', ''], $key);
     ok("$name saved to DB", $actual === $val, "expected='$val' got='" . ($actual ?? 'NULL') . "'");
@@ -75,7 +72,7 @@ foreach ($TARGET as $key => $val) {
 echo "\n=== 2. Remove URL → DB Stores Empty ===\n";
 $conn->query("UPDATE platform_settings SET setting_value = '' WHERE setting_key = 'social_twitter_url'");
 $r = $conn->query("SELECT setting_value FROM platform_settings WHERE setting_key = 'social_twitter_url'");
-$row = $r->fetch_assoc();
+$row = $r->fetch();
 ok("twitter removed (empty in DB)", $row['setting_value'] === '', "got='" . ($row['setting_value'] ?? 'NULL') . "'");
 
 // ── TEST 7-8: Public API returns correct URLs ──
@@ -167,7 +164,7 @@ foreach ($publicPages as $pg) {
 }
 
 // Cleanup
-$conn->close();
+$conn = null;
 @unlink($tmpFile);
 
 echo "\n" . str_repeat('=', 60) . "\n";

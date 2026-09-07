@@ -39,7 +39,7 @@ function check($label, $ok, $detail = '') {
     else { $failed++; echo "  FAIL: $label — " . ($detail ?: '') . "\n"; }
 }
 
-$pdo = new PDO('mysql:host=localhost;port=3306;dbname=stayrent;charset=utf8mb4', 'root', '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$pdo = new PDO('pgsql:host=127.0.0.1;port=5432;dbname=stayrent', 'stayrent_app', 'stayrent_app_pw', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 
 echo "StayRent Social Links + Scroll-Spy Fix Tests — " . date('Y-m-d H:i:s') . "\n";
 echo str_repeat('=', 72) . "\n";

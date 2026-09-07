@@ -42,7 +42,7 @@ try {
     // Resolve the selected category slug so food filters only apply on food.
     $selectedIsFood = false;
     if ($categoryId) {
-        $catStmt = $db->prepare("SELECT slug FROM service_categories WHERE id = :cid AND is_active = 1");
+        $catStmt = $db->prepare("SELECT slug FROM service_categories WHERE id = :cid AND is_active = TRUE");
         $catStmt->execute([':cid' => $categoryId]);
         $catRow = $catStmt->fetch();
         $selectedIsFood = $catRow && foodIsFoodSlug($catRow['slug']);
@@ -50,9 +50,9 @@ try {
     $applyFoodFilters = $selectedIsFood && ($vegFilter !== '' || $foodTypeFilter !== '');
 
     $where = [
-        "sp.is_available = 1",
-        "sp.is_suspended = 0",
-        "sp.is_verified = 1",
+        "sp.is_available = TRUE",
+        "sp.is_suspended = FALSE",
+        "sp.is_verified = TRUE",
         "sp.latitude IS NOT NULL",
         "sp.longitude IS NOT NULL",
     ];
@@ -76,13 +76,13 @@ try {
     if ($applyFoodFilters) {
         if ($foodTypeFilter !== '') {
             // NULL settings fall back to the category default (Home Kitchen -> home_kitchen)
-            $where[] = "COALESCE(pfs.food_type, IF(sc.slug = 'home-kitchen', 'home_kitchen', 'home_cook')) = :food_type";
+            $where[] = "COALESCE(pfs.food_type::text, CASE WHEN sc.slug = 'home-kitchen' THEN 'home_kitchen' ELSE 'home_cook' END) = :food_type";
             $params[':food_type'] = $foodTypeFilter;
         }
         if ($vegFilter === 'veg') {
-            $where[] = "COALESCE(pfs.meal_preference, 'both') IN ('veg', 'both')";
+            $where[] = "COALESCE(pfs.meal_preference::text, 'both') IN ('veg', 'both')";
         } elseif ($vegFilter === 'non_veg') {
-            $where[] = "COALESCE(pfs.meal_preference, 'both') IN ('non_veg', 'both')";
+            $where[] = "COALESCE(pfs.meal_preference::text, 'both') IN ('non_veg', 'both')";
         }
     }
 
@@ -116,7 +116,8 @@ try {
                u.full_name, u.profile_photo, u.phone,
                u.location AS user_location, u.city AS user_city, u.area AS user_area,
                u.pincode AS user_pincode, u.state AS user_state,
-               pfs.food_type, pfs.meal_preference, pfs.package_types,
+               pfs.food_type, pfs.meal_preference,
+               array_to_string(pfs.package_types, ',') AS package_types,
                pfs.delivery_radius_km, pfs.cover_photo
         FROM service_providers sp
         JOIN users u ON u.id = sp.user_id

@@ -119,7 +119,7 @@ try {
     // ─── Check owner subscription ───────────────────────────
     $subStmt = $db->prepare("
         SELECT id FROM owner_subscriptions
-        WHERE owner_id = :owner_id AND status = 'active' AND end_date >= CURDATE()
+        WHERE owner_id = :owner_id AND status = 'active' AND end_date >= CURRENT_DATE
         LIMIT 1
     ");
     $subStmt->execute([':owner_id' => $user['id']]);
@@ -140,7 +140,7 @@ try {
             :owner_id, :title, :description, :type_id, :room_id,
             :address, :city, :state, :lat, :lng,
             :rent, :deposit, :available_from,
-            1, 'pending', :total_rooms, :total_bathrooms,
+            TRUE, 'pending', :total_rooms, :total_bathrooms,
             :floor_number, :total_floors, :furnishing,
             :created_at, :updated_at
         )
@@ -194,7 +194,7 @@ try {
 
         $imgStmt = $db->prepare("
             INSERT INTO property_images (property_id, image_path, category, is_cover, display_order)
-            VALUES (:pid, :path, :category, 0, :order)
+            VALUES (:pid, :path, :category, FALSE, :order)
         ");
         $imgStmt->execute([
             ':pid'      => $propertyId,
@@ -230,7 +230,7 @@ try {
         }
     }
     if ($coverId !== null) {
-        $db->prepare("UPDATE property_images SET is_cover = 1 WHERE id = :id")
+        $db->prepare("UPDATE property_images SET is_cover = TRUE WHERE id = :id")
            ->execute([':id' => $coverId]);
         foreach ($uploadedImages as $idx => $img) {
             if ($img['id'] === $coverId) {

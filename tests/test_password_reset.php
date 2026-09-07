@@ -57,7 +57,7 @@ function check($label, $ok, $detail = '') {
     else { $failed++; echo "  FAIL: $label — " . ($detail !== '' ? $detail : '') . "\n"; }
 }
 
-$pdo = new PDO('mysql:host=localhost;port=3306;dbname=stayrent;charset=utf8mb4', 'root', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
+$pdo = new PDO('pgsql:host=127.0.0.1;port=5432;dbname=stayrent', 'stayrent_app', 'stayrent_app_pw', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
 function dbq($sql, $params = array()) {
     global $pdo;
     $st = $pdo->prepare($sql);
@@ -200,7 +200,7 @@ $token8 = requestResetToken($user8['email']);
 check('8a got token', $token8 !== null);
 // Manually expire the token
 $token8Hash = hash('sha256', $token8);
-dbq("UPDATE password_resets SET expires_at = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE token = :tok", array(':tok' => $token8Hash));
+dbq("UPDATE password_resets SET expires_at = NOW() - INTERVAL '1 hours' WHERE token = :tok", array(':tok' => $token8Hash));
 $r8 = api_call("$base/api/auth/reset-password.php", array(
     'token' => $token8,
     'password' => 'NewSecure@123',
@@ -338,7 +338,7 @@ $user18 = createTestUser('18', 'OldPass@123');
 $preToken18 = loginUser($user18['email'], 'OldPass@123');
 check('18a logged in before reset', $preToken18 !== null);
 // Count active sessions before
-$sessionsBefore = dbq("SELECT COUNT(*) FROM jwt_tokens WHERE user_id = :uid AND is_revoked = 0", array(':uid' => $user18['id']))->fetchColumn();
+$sessionsBefore = dbq("SELECT COUNT(*) FROM jwt_tokens WHERE user_id = :uid AND is_revoked = FALSE", array(':uid' => $user18['id']))->fetchColumn();
 check('18b has active session', (int)$sessionsBefore >= 1, 'count=' . $sessionsBefore);
 $token18 = requestResetToken($user18['email']);
 $r18 = api_call("$base/api/auth/reset-password.php", array(
@@ -348,7 +348,7 @@ $r18 = api_call("$base/api/auth/reset-password.php", array(
 ));
 check('18c reset succeeds', $r18['http'] === 200, $r18['raw']);
 check('18d revoked_sessions >= 1', ($r18['json']['data']['revoked_sessions'] ?? 0) >= 1);
-$sessionsAfter = dbq("SELECT COUNT(*) FROM jwt_tokens WHERE user_id = :uid AND is_revoked = 0", array(':uid' => $user18['id']))->fetchColumn();
+$sessionsAfter = dbq("SELECT COUNT(*) FROM jwt_tokens WHERE user_id = :uid AND is_revoked = FALSE", array(':uid' => $user18['id']))->fetchColumn();
 check('18e no active sessions after reset', (int)$sessionsAfter === 0, 'count=' . $sessionsAfter);
 
 // ═══════════════════════════════════════════════════════════════

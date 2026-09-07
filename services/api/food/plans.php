@@ -18,7 +18,12 @@ if (!svc_is_food_provider()) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    $plans = db()->query("SELECT * FROM meal_plans WHERE provider_id = " . (int) $pid . " ORDER BY is_active DESC, duration, price")->fetchAll();
+    $plans = db()->query("SELECT id, plan_name, description, price, duration,
+        array_to_string(included_meals, ',') AS included_meals,
+        delivery_time,
+        array_to_string(available_days, ',') AS available_days,
+        is_active
+        FROM meal_plans WHERE provider_id = " . (int) $pid . " ORDER BY is_active DESC, duration, price")->fetchAll();
 
     $formatted = array_map(function ($p) {
         return [

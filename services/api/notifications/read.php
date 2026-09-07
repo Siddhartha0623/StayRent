@@ -24,10 +24,10 @@ $id = (int) ($raw['id'] ?? 0);
 try {
     $db = db();
     if ($id > 0) {
-        $db->prepare("UPDATE notifications SET is_read = 1 WHERE id = :id AND user_id = :uid")
+        $db->prepare("UPDATE notifications SET is_read = TRUE WHERE id = :id AND user_id = :uid")
             ->execute([':id' => $id, ':uid' => $user['id']]);
     } else {
-        $db->prepare("UPDATE notifications SET is_read = 1 WHERE user_id = :uid")
+        $db->prepare("UPDATE notifications SET is_read = TRUE WHERE user_id = :uid")
             ->execute([':uid' => $user['id']]);
     }
 

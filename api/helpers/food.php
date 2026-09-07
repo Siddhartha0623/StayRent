@@ -55,7 +55,10 @@ function foodIsFoodSlug(?string $slug): bool
  */
 function foodSettingsRow(PDO $db, int $providerId): ?array
 {
-    $stmt = $db->prepare("SELECT * FROM provider_food_settings WHERE provider_id = :pid LIMIT 1");
+    $stmt = $db->prepare("SELECT provider_id, food_type, meal_preference,
+        array_to_string(package_types, ',') AS package_types,
+        delivery_radius_km, cover_photo
+        FROM provider_food_settings WHERE provider_id = :pid LIMIT 1");
     $stmt->execute([':pid' => $providerId]);
     $row = $stmt->fetch();
     return $row ?: null;
@@ -88,7 +91,11 @@ function foodDefaultSettings(?string $categorySlug = null): array
  */
 function foodPlans(PDO $db, int $providerId): array
 {
-    $stmt = $db->prepare("SELECT * FROM meal_plans WHERE provider_id = :pid AND is_active = 1 ORDER BY duration, price");
+    $stmt = $db->prepare("SELECT id, plan_name, description, price, duration,
+        array_to_string(included_meals, ',') AS included_meals,
+        delivery_time,
+        array_to_string(available_days, ',') AS available_days
+        FROM meal_plans WHERE provider_id = :pid AND is_active = TRUE ORDER BY duration, price");
     $stmt->execute([':pid' => $providerId]);
     $rows = $stmt->fetchAll();
     return array_map(function ($p) {

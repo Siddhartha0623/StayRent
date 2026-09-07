@@ -31,11 +31,11 @@ try {
     // Request stats
     $req = $db->prepare("
         SELECT COUNT(*) AS total,
-               SUM(status = 'pending') AS pending,
-               SUM(status = 'accepted') AS accepted,
-               SUM(status = 'in_progress') AS in_progress,
-               SUM(status = 'completed') AS completed,
-               SUM(status = 'cancelled') AS cancelled
+               SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+               SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END) AS accepted,
+               SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) AS in_progress,
+               SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed,
+               SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled
         FROM service_requests WHERE provider_id = :pid
     ");
     $req->execute([':pid' => $pid]);

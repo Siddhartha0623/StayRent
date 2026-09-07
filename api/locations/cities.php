@@ -23,13 +23,13 @@ try {
     $like = $q !== '' ? '%' . $q . '%' : '%';
 
     $stmt = $db->prepare("
-        SELECT c.name COLLATE utf8mb4_unicode_ci AS name,
-               c.state COLLATE utf8mb4_unicode_ci AS state
+        SELECT c.name AS name,
+               c.state AS state
         FROM cities c
-        WHERE c.is_active = 1 AND (c.name LIKE :q OR c.state LIKE :q2)
+        WHERE c.is_active = TRUE AND (c.name LIKE :q OR c.state LIKE :q2)
         UNION
-        SELECT DISTINCT p.city COLLATE utf8mb4_unicode_ci AS name,
-               p.state COLLATE utf8mb4_unicode_ci AS state
+        SELECT DISTINCT p.city AS name,
+               p.state AS state
         FROM properties p
         WHERE p.status = 'active' AND p.city <> '' AND p.city LIKE :q3
         ORDER BY name ASC

@@ -47,7 +47,7 @@ if (!empty($errors)) {
 
 db()->prepare("INSERT INTO weekly_menu (provider_id, day, meal, item_name, description)
     VALUES (:pid, :day, :meal, :item, :desc)
-    ON DUPLICATE KEY UPDATE item_name = :item2, description = :desc2, updated_at = NOW()")
+    ON CONFLICT (provider_id, day, meal) DO UPDATE SET item_name = :item2, description = :desc2, updated_at = NOW()")
     ->execute([
         ':pid'   => $pid,
         ':day'   => $day,

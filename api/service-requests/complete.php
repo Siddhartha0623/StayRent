@@ -78,11 +78,11 @@ try {
     $commStmt = $db->prepare("
         INSERT INTO commissions (service_request_id, provider_id, service_amount, commission_rate, commission_amount, status, source, created_at, updated_at)
         VALUES (:sr_id, :prov_id, :amount, :rate, :comm_amount, 'deducted', 'service', :created_at, :updated_at)
-        ON DUPLICATE KEY UPDATE
-            commission_amount = VALUES(commission_amount),
-            commission_rate   = VALUES(commission_rate),
+        ON CONFLICT (service_request_id) DO UPDATE SET
+            commission_amount = EXCLUDED.commission_amount,
+            commission_rate   = EXCLUDED.commission_rate,
             status            = 'deducted',
-            updated_at        = VALUES(updated_at)
+            updated_at        = EXCLUDED.updated_at
     ");
     $commStmt->execute([
         ':sr_id'      => $input['id'],

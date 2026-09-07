@@ -25,22 +25,22 @@ try {
     // Query 1: Users + Properties
     $u = $db->query("
         SELECT
-            (SELECT COUNT(*) FROM users WHERE is_active = 1) AS total_users,
-            SUM(role='student') AS students,
-            SUM(role='owner') AS owners,
-            SUM(role='service_provider') AS providers
-        FROM users WHERE is_active = 1
+            (SELECT COUNT(*) FROM users WHERE is_active = TRUE) AS total_users,
+            SUM(CASE WHEN role='student' THEN 1 ELSE 0 END) AS students,
+            SUM(CASE WHEN role='owner' THEN 1 ELSE 0 END) AS owners,
+            SUM(CASE WHEN role='service_provider' THEN 1 ELSE 0 END) AS providers
+        FROM users WHERE is_active = TRUE
     ")->fetch();
-    $p = $db->query("SELECT COUNT(*) AS total, SUM(status='active') AS active, SUM(status='pending') AS pending FROM properties")->fetch();
+    $p = $db->query("SELECT COUNT(*) AS total, SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending FROM properties")->fetch();
 
     // Query 2: Bookings + Services + Subscriptions
-    $b = $db->query("SELECT COUNT(*) AS total, SUM(status='active') AS active, SUM(status='pending') AS pending, COALESCE(SUM(total_amount),0) AS revenue FROM bookings")->fetch();
-    $sr = $db->query("SELECT COUNT(*) AS total, SUM(status='pending') AS pending, SUM(status='completed') AS completed, COALESCE(SUM(service_amount),0) AS revenue FROM service_requests")->fetch();
-    $s = $db->query("SELECT COUNT(*) AS total, SUM(status='active') AS active, COALESCE(SUM(payment_amount),0) AS revenue FROM owner_subscriptions")->fetch();
+    $b = $db->query("SELECT COUNT(*) AS total, SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending, COALESCE(SUM(total_amount),0) AS revenue FROM bookings")->fetch();
+    $sr = $db->query("SELECT COUNT(*) AS total, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) AS completed, COALESCE(SUM(service_amount),0) AS revenue FROM service_requests")->fetch();
+    $s = $db->query("SELECT COUNT(*) AS total, SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active, COALESCE(SUM(payment_amount),0) AS revenue FROM owner_subscriptions")->fetch();
 
     // Query 3: Complaints + Emergency + Reviews + Payments
-    $c = $db->query("SELECT COUNT(*) AS total, SUM(status='open') AS open, SUM(status='in_review') AS in_review FROM complaints")->fetch();
-    $eStmt = $db->prepare("SELECT COUNT(*) AS total, SUM(status='sent') AS active FROM emergency_alerts WHERE created_at >= :today");
+    $c = $db->query("SELECT COUNT(*) AS total, SUM(CASE WHEN status='open' THEN 1 ELSE 0 END) AS open, SUM(CASE WHEN status='in_review' THEN 1 ELSE 0 END) AS in_review FROM complaints")->fetch();
+    $eStmt = $db->prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status='sent' THEN 1 ELSE 0 END) AS active FROM emergency_alerts WHERE created_at >= :today");
     $eStmt->execute([':today' => $today]);
     $e = $eStmt->fetch();
     $r = $db->query("SELECT COUNT(*) AS total, COALESCE(AVG(rating),0) AS avg_rating FROM reviews")->fetch();

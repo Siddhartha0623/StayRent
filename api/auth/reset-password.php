@@ -107,7 +107,7 @@ try {
     $useStmt->execute([':now' => $now, ':id' => $reset['id']]);
 
     // ─── Revoke ALL existing JWT sessions for this user ─────
-    $revStmt = $db->prepare("UPDATE jwt_tokens SET is_revoked = 1 WHERE user_id = :uid AND is_revoked = 0");
+    $revStmt = $db->prepare("UPDATE jwt_tokens SET is_revoked = TRUE WHERE user_id = :uid AND is_revoked = FALSE");
     $revStmt->execute([':uid' => $reset['user_id']]);
     $revokedCount = $revStmt->rowCount();
 

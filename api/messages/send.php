@@ -41,7 +41,7 @@ try {
     $now = date('Y-m-d H:i:s');
 
     // Verify receiver exists
-    $recvStmt = $db->prepare("SELECT id, full_name FROM users WHERE id = :rid AND is_active = 1 LIMIT 1");
+    $recvStmt = $db->prepare("SELECT id, full_name FROM users WHERE id = :rid AND is_active = TRUE LIMIT 1");
     $recvStmt->execute([':rid' => $receiverId]);
     $receiver = $recvStmt->fetch();
     if (!$receiver) {
@@ -79,7 +79,7 @@ try {
     // Insert message
     $msgStmt = $db->prepare("
         INSERT INTO messages (conversation_id, sender_id, message, is_read, created_at)
-        VALUES (:cid, :sid, :msg, 0, :now)
+        VALUES (:cid, :sid, :msg, FALSE, :now)
     ");
     $msgStmt->execute([
         ':cid'  => $conversationId,

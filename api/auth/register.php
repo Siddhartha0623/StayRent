@@ -99,7 +99,7 @@ try {
     // ─── Verify OTP was completed, then consume it ───────────
     $otpStmt = $db->prepare("
         SELECT id FROM phone_verifications
-        WHERE phone = :phone AND is_verified = 1
+        WHERE phone = :phone AND is_verified = TRUE
         AND expires_at > NOW()
         ORDER BY id DESC LIMIT 1
     ");
@@ -141,7 +141,7 @@ try {
         INSERT INTO users (uuid, full_name, email, phone, password_hash, role,
                            profile_photo, is_active, phone_verified_at, created_at, updated_at)
         VALUES (:uuid, :full_name, :email, :phone, :password_hash, :role,
-                :profile_photo, 1, :now, :created_at, :updated_at)
+                :profile_photo, TRUE, :now, :created_at, :updated_at)
     ");
 
     $stmt->execute([

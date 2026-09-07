@@ -50,7 +50,7 @@ try {
 
     // Soft delete
     $stmt = $db->prepare("
-        UPDATE properties SET status = 'inactive', is_available = 0, updated_at = :now
+        UPDATE properties SET status = 'inactive', is_available = FALSE, updated_at = :now
         WHERE id = :id
     ");
     $stmt->execute([':id' => $propertyId, ':now' => date('Y-m-d H:i:s')]);

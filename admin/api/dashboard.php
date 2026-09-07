@@ -15,10 +15,10 @@ $pdo = db();
 switch ($action) {
     case 'monthly_signups':
         $stmt = $pdo->query("
-            SELECT DATE_FORMAT(created_at, '%b %Y') AS month, COUNT(*) AS count
+            SELECT TO_CHAR(created_at, 'Mon YYYY') AS month, COUNT(*) AS count
             FROM users
-            WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
-            GROUP BY YEAR(created_at), MONTH(created_at), DATE_FORMAT(created_at, '%b %Y')
+            WHERE created_at >= CURRENT_DATE - INTERVAL '12 months'
+            GROUP BY EXTRACT(YEAR FROM created_at), EXTRACT(MONTH FROM created_at), TO_CHAR(created_at, 'Mon YYYY')
             ORDER BY MIN(created_at)
         ");
         echo json_encode(['success' => true, 'data' => $stmt->fetchAll()]);
@@ -38,13 +38,13 @@ switch ($action) {
     case 'users_by_role':
         $stmt = $pdo->query("
             SELECT
-                CASE role
+                CASE role::text
                     WHEN 'student' THEN 'Students'
                     WHEN 'citizen' THEN 'Citizens'
                     WHEN 'owner' THEN 'Owners'
                     WHEN 'service_provider' THEN 'Service Providers'
                     WHEN 'admin' THEN 'Admins'
-                    ELSE role
+                    ELSE role::text
                 END AS role,
                 COUNT(*) AS count
             FROM users
@@ -55,10 +55,10 @@ switch ($action) {
 
     case 'monthly_bookings':
         $stmt = $pdo->query("
-            SELECT DATE_FORMAT(created_at, '%b %Y') AS month, COUNT(*) AS count
+            SELECT TO_CHAR(created_at, 'Mon YYYY') AS month, COUNT(*) AS count
             FROM bookings
-            WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
-            GROUP BY YEAR(created_at), MONTH(created_at), DATE_FORMAT(created_at, '%b %Y')
+            WHERE created_at >= CURRENT_DATE - INTERVAL '12 months'
+            GROUP BY EXTRACT(YEAR FROM created_at), EXTRACT(MONTH FROM created_at), TO_CHAR(created_at, 'Mon YYYY')
             ORDER BY MIN(created_at)
         ");
         echo json_encode(['success' => true, 'data' => $stmt->fetchAll()]);
@@ -66,10 +66,10 @@ switch ($action) {
 
     case 'monthly_commissions':
         $stmt = $pdo->query("
-            SELECT DATE_FORMAT(created_at, '%b %Y') AS month, COALESCE(SUM(platform_commission), 0) AS total
+            SELECT TO_CHAR(created_at, 'Mon YYYY') AS month, COALESCE(SUM(platform_commission), 0) AS total
             FROM service_requests
-            WHERE status = 'completed' AND created_at >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
-            GROUP BY YEAR(created_at), MONTH(created_at), DATE_FORMAT(created_at, '%b %Y')
+            WHERE status = 'completed' AND created_at >= CURRENT_DATE - INTERVAL '12 months'
+            GROUP BY EXTRACT(YEAR FROM created_at), EXTRACT(MONTH FROM created_at), TO_CHAR(created_at, 'Mon YYYY')
             ORDER BY MIN(created_at)
         ");
         echo json_encode(['success' => true, 'data' => $stmt->fetchAll()]);

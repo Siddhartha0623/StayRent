@@ -21,7 +21,7 @@ $base = 'http://localhost:8000';
 $passed = 0;
 $failed = 0;
 
-$pdo = new PDO('mysql:host=localhost;port=3306;dbname=stayrent;charset=utf8mb4', 'root', '', array(
+$pdo = new PDO('pgsql:host=127.0.0.1;port=5432;dbname=stayrent', 'stayrent_app', 'stayrent_app_pw', array(
     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
 ));
 

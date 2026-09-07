@@ -71,8 +71,8 @@ try {
     // Mark unread messages from the other user as read
     $mark = $db->prepare("
         UPDATE messages
-        SET is_read = 1
-        WHERE conversation_id = :cid1 AND sender_id != :uid AND is_read = 0
+        SET is_read = TRUE
+        WHERE conversation_id = :cid1 AND sender_id != :uid AND is_read = FALSE
     ");
     $mark->execute([':cid1' => $conversationId, ':uid' => $user['id']]);
 

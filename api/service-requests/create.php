@@ -47,7 +47,7 @@ try {
     $now = date('Y-m-d H:i:s');
 
     // Validate category
-    $catStmt = $db->prepare("SELECT id, name FROM service_categories WHERE id = :cid AND is_active = 1");
+    $catStmt = $db->prepare("SELECT id, name FROM service_categories WHERE id = :cid AND is_active = TRUE");
     $catStmt->execute([':cid' => $input['category_id']]);
     $category = $catStmt->fetch();
     if (!$category) {
@@ -60,7 +60,7 @@ try {
         $provStmt = $db->prepare("
             SELECT sp.id, sp.category_id AS provider_category FROM service_providers sp
             JOIN users u ON u.id = sp.user_id
-            WHERE sp.id = :pid AND sp.is_available = 1 AND sp.is_suspended = 0 AND u.is_active = 1
+            WHERE sp.id = :pid AND sp.is_available = TRUE AND sp.is_suspended = FALSE AND u.is_active = TRUE
         ");
         $provStmt->execute([':pid' => $input['provider_id']]);
         $provider = $provStmt->fetch();

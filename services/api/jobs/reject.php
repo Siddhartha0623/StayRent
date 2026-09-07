@@ -37,7 +37,7 @@ try {
     $ins = $db->prepare("
         INSERT INTO service_request_declines (service_request_id, provider_id, created_at)
         VALUES (:rid, :pid, NOW())
-        ON DUPLICATE KEY UPDATE created_at = created_at
+        ON CONFLICT (service_request_id, provider_id) DO NOTHING
     ");
     $ins->execute([':rid' => $requestId, ':pid' => $pid]);
 

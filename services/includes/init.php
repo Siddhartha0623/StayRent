@@ -251,7 +251,7 @@ function svc_icon(string $icon = ''): string
 function svc_notifications_count(int $userId): int
 {
     try {
-        $stmt = db()->prepare("SELECT COUNT(*) AS c FROM notifications WHERE user_id = :uid AND is_read = 0");
+        $stmt = db()->prepare("SELECT COUNT(*) AS c FROM notifications WHERE user_id = :uid AND is_read = FALSE");
         $stmt->execute([':uid' => $userId]);
         return (int) $stmt->fetch()['c'];
     } catch (PDOException $e) {

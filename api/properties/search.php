@@ -64,8 +64,11 @@ try {
     if ($q !== '') {
         $fulltextQuery = preg_replace('/[^\w\s]/u', '', $q);
         if (strlen($fulltextQuery) >= 2) {
-            $where[]  = "MATCH(p.title, p.address, p.city) AGAINST(:q IN BOOLEAN MODE)";
-            $params[':q'] = $fulltextQuery;
+            $where[] = "(p.title ILIKE :q OR p.address ILIKE :q2 OR p.city ILIKE :q3)";
+            $like    = "%{$fulltextQuery}%";
+            $params[':q']  = $like;
+            $params[':q2'] = $like;
+            $params[':q3'] = $like;
         } else {
             $where[]  = "(p.title LIKE :q OR p.address LIKE :q2 OR p.city LIKE :q3)";
             $like     = "%{$q}%";
@@ -156,16 +159,16 @@ try {
 
     // ── Availability ─────────────────────────────────────────────────
     if (in_array($availability, ['today', 'this_week', 'next_month'], true)) {
-        $where[] = "p.is_available = 1";
+        $where[] = "p.is_available = TRUE";
         switch ($availability) {
             case 'today':
-                $where[] = "(p.available_from IS NULL OR p.available_from <= CURDATE())";
+                $where[] = "(p.available_from IS NULL OR p.available_from <= CURRENT_DATE)";
                 break;
             case 'this_week':
-                $where[] = "(p.available_from IS NULL OR p.available_from <= DATE_ADD(CURDATE(), INTERVAL 7 DAY))";
+                $where[] = "(p.available_from IS NULL OR p.available_from <= CURRENT_DATE + INTERVAL '7 days')";
                 break;
             case 'next_month':
-                $where[] = "(p.available_from IS NULL OR p.available_from <= DATE_ADD(CURDATE(), INTERVAL 1 MONTH))";
+                $where[] = "(p.available_from IS NULL OR p.available_from <= CURRENT_DATE + INTERVAL '1 month')";
                 break;
         }
     }
@@ -230,7 +233,7 @@ try {
         $imgStmt = $db->prepare("
             SELECT property_id, image_path
             FROM property_images
-            WHERE property_id IN ($ph) AND is_cover = 1
+            WHERE property_id IN ($ph) AND is_cover = TRUE
             LIMIT 1
         ");
         $imgStmt->execute($ids);

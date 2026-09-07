@@ -43,7 +43,7 @@ try {
         LEFT JOIN property_types pt ON pt.id = p.property_type_id
         LEFT JOIN room_types rt ON rt.id = p.room_type_id
         WHERE p.status = 'active'
-          AND p.is_available = 1
+          AND p.is_available = TRUE
           AND p.latitude IS NOT NULL
           AND p.longitude IS NOT NULL
           AND p.latitude BETWEEN :min_lat AND :max_lat
@@ -81,7 +81,7 @@ try {
         $imgStmt = $db->prepare("
             SELECT property_id, image_path
             FROM property_images
-            WHERE property_id IN ($ph) AND is_cover = 1
+            WHERE property_id IN ($ph) AND is_cover = TRUE
             LIMIT 1
         ");
         $imgStmt->execute($ids);

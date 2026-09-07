@@ -240,7 +240,7 @@ $wal3 = api_call("$base/services/api/wallet/overview.php", array(), null, 'GET',
 check('no double credit on repeat completion', abs(((float) ($wal3['json']['data']['balance'] ?? 0)) - $wal2['json']['data']['balance']) < 0.01, $wal3['raw']);
 
 /* 21. Commission rows written at exactly 10% */
-$pdoC = new PDO('mysql:host=localhost;port=3306;dbname=stayrent;charset=utf8mb4', 'root', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
+$pdoC = new PDO('pgsql:host=127.0.0.1;port=5432;dbname=stayrent', 'stayrent_app', 'stayrent_app_pw', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
 $commStmt = $pdoC->prepare("SELECT source, service_amount, commission_rate, commission_amount FROM commissions WHERE food_order_id = :oid OR food_subscription_id = :sid");
 $commStmt->execute(array(':oid' => $ordPId, ':sid' => $subId));
 $commRows = array();
@@ -263,7 +263,7 @@ check('other provider cannot complete foreign order', $foreign['http'] === 404 |
 @unlink($otherJar);
 
 /* ══════════════════ CLEANUP ══════════════════ */
-$pdo = new PDO('mysql:host=localhost;port=3306;dbname=stayrent;charset=utf8mb4', 'root', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
+$pdo = new PDO('pgsql:host=127.0.0.1;port=5432;dbname=stayrent', 'stayrent_app', 'stayrent_app_pw', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
 if ($subId)  $pdo->exec("DELETE FROM food_subscriptions WHERE id = " . (int) $subId);
 if ($orderId) $pdo->exec("DELETE FROM food_orders WHERE id = " . (int) $orderId);
 if ($ordPId) $pdo->exec("DELETE FROM food_orders WHERE id = " . (int) $ordPId);

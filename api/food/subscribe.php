@@ -49,7 +49,7 @@ try {
         FROM meal_plans mp
         JOIN service_providers sp ON sp.id = mp.provider_id
         JOIN users u ON u.id = sp.user_id
-        WHERE mp.id = :pid AND mp.is_active = 1
+        WHERE mp.id = :pid AND mp.is_active = TRUE
     ");
     $planStmt->execute([':pid' => $input['plan_id']]);
     $plan = $planStmt->fetch();

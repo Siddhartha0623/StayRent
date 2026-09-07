@@ -58,7 +58,7 @@ function check($label, $ok, $detail = '') {
     else { $failed++; echo "  FAIL: $label — " . ($detail !== '' ? $detail : '') . "\n"; }
 }
 
-$pdo = new PDO('mysql:host=localhost;port=3306;dbname=stayrent;charset=utf8mb4', 'root', '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
+$pdo = new PDO('pgsql:host=127.0.0.1;port=5432;dbname=stayrent', 'stayrent_app', 'stayrent_app_pw', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
 function dbq($sql, $params = array()) {
     global $pdo;
     $st = $pdo->prepare($sql);
@@ -135,7 +135,7 @@ $send5 = api_call("$base/api/auth/send-otp.php", array('phone' => $phone5));
 $otp5 = $send5['json']['data']['dev_otp'] ?? '';
 trackPhone('+91' . $phone5);
 // Manually set expires_at to past
-dbq("UPDATE phone_verifications SET expires_at = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE phone = :p ORDER BY id DESC LIMIT 1", array(':p' => '+91' . $phone5));
+dbq("UPDATE phone_verifications SET expires_at = NOW() - INTERVAL '1 hours' WHERE id IN (SELECT id FROM phone_verifications WHERE phone = :p ORDER BY id DESC LIMIT 1)", array(':p' => '+91' . $phone5));
 $verify5 = api_call("$base/api/auth/verify-otp.php", array('phone' => $phone5, 'otp' => $otp5));
 check('5a expired OTP returns 410', $verify5['http'] === 410, $verify5['raw']);
 
@@ -166,7 +166,7 @@ $send8a = api_call("$base/api/auth/send-otp.php", array('phone' => $phone8));
 $otp8old = $send8a['json']['data']['dev_otp'] ?? '';
 trackPhone('+91' . $phone8);
 // Wait past cooldown (force timestamp back)
-dbq("UPDATE phone_verifications SET created_at = DATE_SUB(NOW(), INTERVAL 60 SECOND) WHERE phone = :p ORDER BY id DESC LIMIT 1", array(':p' => '+91' . $phone8));
+dbq("UPDATE phone_verifications SET created_at = NOW() - INTERVAL '60 seconds' WHERE id IN (SELECT id FROM phone_verifications WHERE phone = :p ORDER BY id DESC LIMIT 1)", array(':p' => '+91' . $phone8));
 $send8b = api_call("$base/api/auth/send-otp.php", array('phone' => $phone8));
 $otp8new = $send8b['json']['data']['dev_otp'] ?? '';
 check('8a new OTP issued', $otp8new !== '' && $otp8new !== $otp8old);
@@ -246,7 +246,7 @@ $otp13 = $send13['json']['data']['dev_otp'] ?? '';
 api_call("$base/api/auth/verify-otp.php", array('phone' => $phone13, 'otp' => $otp13));
 trackPhone('+91' . $phone13);
 // Force expiry
-dbq("UPDATE phone_verifications SET expires_at = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE phone = :p AND is_verified = 1 ORDER BY id DESC LIMIT 1", array(':p' => '+91' . $phone13));
+dbq("UPDATE phone_verifications SET expires_at = NOW() - INTERVAL '1 hours' WHERE id IN (SELECT id FROM phone_verifications WHERE phone = :p AND is_verified = TRUE ORDER BY id DESC LIMIT 1)", array(':p' => '+91' . $phone13));
 $reg13 = api_call("$base/api/auth/register.php", array(
     'full_name' => 'Expired OTP User', 'email' => "expired_$RUN@test.com",
     'phone' => $phone13, 'password' => 'Secret@123', 'role' => 'student', 'otp' => $otp13,
@@ -269,7 +269,7 @@ trackPhone('+91' . $phone14);
 // Second registration with same phone — manually insert a verified OTP row
 // so register.php reaches the duplicate-phone uniqueness check (the anti-
 // enumeration path in send-otp does not store a real OTP in the DB).
-dbq("INSERT INTO phone_verifications (phone, otp_hash, attempts, is_verified, expires_at, created_at) VALUES (:p, :h, 0, 1, DATE_ADD(NOW(), INTERVAL 5 MINUTE), NOW())", array(':p' => '+91' . $phone14, ':h' => password_hash('000000', PASSWORD_BCRYPT, ['cost' => 10])));
+dbq("INSERT INTO phone_verifications (phone, otp_hash, attempts, is_verified, expires_at, created_at) VALUES (:p, :h, 0, TRUE, NOW() + INTERVAL '5 minutes', NOW())", array(':p' => '+91' . $phone14, ':h' => password_hash('000000', PASSWORD_BCRYPT, ['cost' => 10])));
 $reg14b = api_call("$base/api/auth/register.php", array(
     'full_name' => 'Dup Phone B', 'email' => "dupB_$RUN@test.com",
     'phone' => $phone14, 'password' => 'Secret@123', 'role' => 'student', 'otp' => '000000',
@@ -315,7 +315,7 @@ trackPhone('+91' . $phone17);
 // Send 10 OTPs (with cooldown bypass)
 for ($i = 0; $i < 10; $i++) {
     if ($i > 0) {
-        dbq("UPDATE phone_verifications SET created_at = DATE_SUB(NOW(), INTERVAL 60 SECOND) WHERE phone = :p ORDER BY id DESC LIMIT 1", array(':p' => '+91' . $phone17));
+        dbq("UPDATE phone_verifications SET created_at = NOW() - INTERVAL '60 seconds' WHERE id IN (SELECT id FROM phone_verifications WHERE phone = :p ORDER BY id DESC LIMIT 1)", array(':p' => '+91' . $phone17));
     }
     $r = api_call("$base/api/auth/send-otp.php", array('phone' => $phone17));
     if ($r['http'] !== 200) {
@@ -327,7 +327,7 @@ for ($i = 0; $i < 10; $i++) {
     }
 }
 // 11th should be blocked
-dbq("UPDATE phone_verifications SET created_at = DATE_SUB(NOW(), INTERVAL 60 SECOND) WHERE phone = :p ORDER BY id DESC LIMIT 1", array(':p' => '+91' . $phone17));
+dbq("UPDATE phone_verifications SET created_at = NOW() - INTERVAL '60 seconds' WHERE id IN (SELECT id FROM phone_verifications WHERE phone = :p ORDER BY id DESC LIMIT 1)", array(':p' => '+91' . $phone17));
 $send17 = api_call("$base/api/auth/send-otp.php", array('phone' => $phone17));
 check('17b 11th send returns 429', $send17['http'] === 429, $send17['raw']);
 

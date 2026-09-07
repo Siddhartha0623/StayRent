@@ -22,7 +22,7 @@ try {
     $earnStmt = $db->prepare("
         SELECT
             COALESCE(SUM(provider_payout), 0) AS total_earned,
-            COALESCE(SUM(CASE WHEN DATE(completed_at) = CURDATE() THEN provider_payout END), 0) AS today,
+            COALESCE(SUM(CASE WHEN completed_at::date = CURRENT_DATE THEN provider_payout END), 0) AS today,
             COALESCE(SUM(CASE WHEN completed_at >= :month THEN provider_payout END), 0) AS month
         FROM service_requests
         WHERE provider_id = :pid AND status = 'completed'
@@ -34,12 +34,12 @@ try {
     $jobStmt = $db->prepare("
         SELECT
             COUNT(*) AS total,
-            SUM(status = 'pending')        AS pending,
-            SUM(status = 'accepted')       AS accepted,
-            SUM(status = 'in_progress')    AS in_progress,
-            SUM(status = 'completed')      AS completed,
-            SUM(status = 'cancelled')      AS cancelled,
-            SUM(status IN ('accepted','in_progress')) AS active
+            SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END)        AS pending,
+            SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END)       AS accepted,
+            SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END)    AS in_progress,
+            SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END)      AS completed,
+            SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END)      AS cancelled,
+            SUM(CASE WHEN status IN ('accepted','in_progress') THEN 1 ELSE 0 END) AS active
         FROM service_requests WHERE provider_id = :pid
     ");
     $jobStmt->execute([':pid' => $pid]);

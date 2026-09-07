@@ -18,7 +18,7 @@ try {
     $db = db();
 
     // Ensure a wallet row exists
-    $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON DUPLICATE KEY UPDATE provider_id = provider_id")
+    $db->prepare("INSERT INTO provider_wallets (provider_id) VALUES (:pid) ON CONFLICT (provider_id) DO NOTHING")
         ->execute([':pid' => $pid]);
 
     $w = $db->prepare("SELECT balance, total_earned, total_withdrawn FROM provider_wallets WHERE provider_id = :pid");

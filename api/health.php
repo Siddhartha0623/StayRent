@@ -25,7 +25,7 @@ if (APP_ENV === 'production') {
     $dbTables = 0;
     try {
         $pdo = db();
-        $result = $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'stayrent'");
+        $result = $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'");
         $dbTables = $result->fetchColumn();
     } catch (Exception $e) {
         $dbStatus = 'disconnected: ' . $e->getMessage();

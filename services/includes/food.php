@@ -119,7 +119,10 @@ function svc_food_settings(): ?array
         return null;
     }
     try {
-        $stmt = db()->prepare("SELECT * FROM provider_food_settings WHERE provider_id = :pid LIMIT 1");
+        $stmt = db()->prepare("SELECT provider_id, food_type, meal_preference,
+            array_to_string(package_types, ',') AS package_types,
+            delivery_radius_km, cover_photo
+            FROM provider_food_settings WHERE provider_id = :pid LIMIT 1");
         $stmt->execute([':pid' => $pid]);
         $row = $stmt->fetch();
         return $row ?: null;
@@ -191,7 +194,7 @@ function svc_food_save_settings(array $fields): array
             ->execute([
                 ':ft'    => $foodType,
                 ':pref'  => $pref,
-                ':pkgs'  => implode(',', $pkgs),
+                ':pkgs'  => '{' . implode(',', $pkgs) . '}',
                 ':rad'   => $radius,
                 ':cover' => $cover,
                 ':pid'   => $pid,
@@ -204,7 +207,7 @@ function svc_food_save_settings(array $fields): array
                 ':pid'   => $pid,
                 ':ft'    => $foodType,
                 ':pref'  => $pref,
-                ':pkgs'  => implode(',', $pkgs),
+                ':pkgs'  => '{' . implode(',', $pkgs) . '}',
                 ':rad'   => $radius,
                 ':cover' => $cover,
             ]);
