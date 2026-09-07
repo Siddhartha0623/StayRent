@@ -241,7 +241,8 @@ function loadNotifications() {
                 let rows = '';
                 if (data.items && data.items.length > 0) {
                     data.items.forEach(n => {
-                        rows += '<li><a class="dropdown-item small text-wrap" href="/admin/pages/verifications.php">' +
+                        const href = n.type === 'message' ? '/admin/pages/messages.php' : '/admin/pages/verifications.php';
+                        rows += '<li><a class="dropdown-item small text-wrap" href="' + href + '">' +
                             escapeHtml(n.text) + '<br><span class="text-muted">' + escapeHtml(n.time) + '</span></a></li>';
                     });
                 } else {

@@ -16,6 +16,8 @@ $pendingVerifications = $pdo->query("SELECT COUNT(*) FROM owner_verifications WH
 $activeSubscriptions = $pdo->query("SELECT COUNT(*) FROM owner_subscriptions WHERE status = 'active'")->fetchColumn();
 $totalCommissions = $pdo->query("SELECT COALESCE(SUM(commission_amount), 0) FROM commissions WHERE status = 'completed' OR status = 'deducted'")->fetchColumn();
 $platformCommission = $totalCommissions;
+$totalMessages = $pdo->query("SELECT COUNT(*) FROM contact_messages")->fetchColumn();
+$unreadMessages = $pdo->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'unread'")->fetchColumn();
 $recentUsers = $pdo->query("SELECT id, full_name, email, role, created_at FROM users WHERE role != 'admin' ORDER BY created_at DESC LIMIT 5")->fetchAll();
 $recentProperties = $pdo->query("SELECT id, title, city, status, created_at FROM properties ORDER BY created_at DESC LIMIT 5")->fetchAll();
 $recentBookings = $pdo->query("SELECT b.id, p.title, b.total_amount, b.status, b.created_at FROM bookings b LEFT JOIN properties p ON b.property_id = p.id ORDER BY b.created_at DESC LIMIT 5")->fetchAll();
@@ -59,9 +61,10 @@ include __DIR__ . '/includes/header.php';
 <div class="row g-3 mb-4">
     <div class="col-xl-3 col-md-6">
         <div class="stat-card">
-            <div class="stat-icon bg-danger"><i class="fas fa-shield-alt"></i></div>
-            <div class="stat-value"><?= number_format($pendingVerifications) ?></div>
-            <div class="stat-label">Pending Verifications</div>
+            <div class="stat-icon bg-danger"><i class="fas fa-envelope"></i></div>
+            <div class="stat-value"><?= number_format($totalMessages) ?></div>
+            <div class="stat-label">Contact Messages</div>
+            <div class="stat-detail"><?= number_format($unreadMessages) ?> unread</div>
         </div>
     </div>
     <div class="col-xl-3 col-md-6">

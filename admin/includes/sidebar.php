@@ -19,6 +19,7 @@ $navItems = [
     ['page' => 'commissions', 'label' => 'Commissions', 'icon' => 'fa-dollar-sign'],
     ['page' => 'subscriptions', 'label' => 'Subscriptions', 'icon' => 'fa-credit-card'],
     ['page' => 'complaints', 'label' => 'Complaints', 'icon' => 'fa-exclamation-triangle'],
+    ['page' => 'messages', 'label' => 'Messages', 'icon' => 'fa-envelope'],
     ['page' => 'emergency', 'label' => 'Emergency Alerts', 'icon' => 'fa-bell'],
     ['page' => 'verifications', 'label' => 'Verifications', 'icon' => 'fa-shield-alt'],
     ['page' => 'reviews', 'label' => 'Reviews', 'icon' => 'fa-star'],
@@ -50,12 +51,25 @@ $adminEmail = $_SESSION['admin_email'] ?? 'admin@stayrent.com';
     </div>
     <nav class="sidebar-nav">
         <ul class="nav-list">
+            <?php
+            $unreadMessages = 0;
+            if (function_exists('db')) {
+                try {
+                    $unreadMessages = (int) db()->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'unread'")->fetchColumn();
+                } catch (Throwable $e) {
+                    $unreadMessages = 0;
+                }
+            }
+            ?>
             <?php foreach ($navItems as $item): ?>
                 <li class="nav-item">
                     <a href="<?= $item['page'] === 'index' ? $basePath . '/dashboard' : $basePath . '/pages/' . $item['page'] . '.php' ?>"
                        class="nav-link <?= $sidebarCurrent === $item['page'] ? 'active' : '' ?>">
                         <i class="fas <?= $item['icon'] ?> nav-icon"></i>
                         <span><?= $item['label'] ?></span>
+                        <?php if ($item['page'] === 'messages' && $unreadMessages > 0): ?>
+                            <span class="sidebar-badge"><?= $unreadMessages ?></span>
+                        <?php endif; ?>
                     </a>
                 </li>
             <?php endforeach; ?>

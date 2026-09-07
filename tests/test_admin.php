@@ -8,6 +8,7 @@ $pages = [
     'pages/subscriptions.php',
     'pages/reviews.php',
     'pages/complaints.php',
+    'pages/messages.php',
     'pages/emergency.php',
     'pages/verifications.php',
     'pages/service_providers.php',

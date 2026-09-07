@@ -19,6 +19,18 @@ try {
     $pendingVerifications = $stmt->fetch()['c'] ?? 0;
     $count += $pendingVerifications;
 
+    $unreadMessages = (int) $pdo->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'unread'")->fetchColumn();
+    $count += $unreadMessages;
+
+    if ($unreadMessages > 0) {
+        $unreadList = $pdo->query(
+            "SELECT id, name, subject, created_at FROM contact_messages WHERE status = 'unread' ORDER BY created_at DESC LIMIT 5"
+        )->fetchAll();
+        foreach ($unreadList as $m) {
+            $items[] = ['type' => 'message', 'text' => "New message from {$m['name']}: {$m['subject']}", 'time' => $m['created_at']];
+        }
+    }
+
     $recentUsers = $pdo->query("SELECT id, full_name, created_at FROM users ORDER BY created_at DESC LIMIT 5")->fetchAll();
     foreach ($recentUsers as $u) {
         $items[] = ['type' => 'user', 'text' => "New user: {$u['full_name']}", 'time' => $u['created_at']];

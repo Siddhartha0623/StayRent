@@ -635,6 +635,17 @@ body.theme-loaded .theme-toggle .icon-moon {
     line-height: 1.4;
 }
 
+.sidebar-badge {
+    margin-left: auto;
+    background: #ef4444;
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 10px;
+    line-height: 1.5;
+}
+
 .notification-dropdown {
     max-height: 320px;
     overflow-y: auto;

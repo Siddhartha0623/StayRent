@@ -52,8 +52,8 @@ if (!empty($errors)) {
 try {
     $db = db();
     $stmt = $db->prepare("
-        INSERT INTO contact_messages (name, email, phone, subject, message, ip_address, created_at)
-        VALUES (:name, :email, :phone, :subject, :message, :ip, NOW())
+        INSERT INTO contact_messages (name, email, phone, subject, message, status, ip_address, created_at)
+        VALUES (:name, :email, :phone, :subject, :message, 'unread', :ip, NOW())
     ");
     $stmt->execute([
         ':name'    => $name,
