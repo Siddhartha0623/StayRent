@@ -58,13 +58,18 @@ class MessageNotifier extends StateNotifier<MessageState> {
 
   Future<void> sendMessage(int receiverId, String message, {int? propertyId}) async {
     try {
-      final data = await _service.sendMessage(receiverId, message, propertyId: propertyId);
-      if (data['message'] != null) {
-        final newMsg = Message.fromJson(data['message']);
-        state = state.copyWith(
-          currentMessages: [...state.currentMessages, newMsg],
-        );
-      }
+      await _service.sendMessage(receiverId, message, propertyId: propertyId);
+      final newMsg = Message(
+        id: 0,
+        conversationId: 0,
+        senderId: 0,
+        message: message,
+        isRead: true,
+        createdAt: DateTime.now().toIso8601String(),
+      );
+      state = state.copyWith(
+        currentMessages: [...state.currentMessages, newMsg],
+      );
     } catch (e) {
       state = state.copyWith(error: e.toString());
     }

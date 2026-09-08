@@ -37,6 +37,11 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     });
   }
 
+  Future<void> _openEdit() async {
+    await context.push('/edit-property/${widget.id}');
+    if (mounted) _loadProperty();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -86,7 +91,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                   const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: AppColors.error))),
                 ],
                 onSelected: (value) async {
-                  if (value == 'edit') context.push('/edit-property/${p.id}');
+                  if (value == 'edit') _openEdit();
                   if (value == 'delete') _showDeleteDialog();
                   if (value == 'toggle') _toggleAvailability();
                 },
@@ -190,7 +195,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                 const SizedBox(height: 20),
                 CustomButton(
                   text: p.isAvailable ? 'View Bookings' : 'Edit Property',
-                  onPressed: () => p.isAvailable ? context.go('/bookings') : context.push('/edit-property/${p.id}'),
+                  onPressed: () => p.isAvailable ? context.go('/bookings') : _openEdit(),
                 ),
                 const SizedBox(height: 40),
               ]),

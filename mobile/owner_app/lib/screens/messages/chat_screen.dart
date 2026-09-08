@@ -33,11 +33,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   int? _getReceiverId() {
     final conversations = ref.read(messageProvider).conversations;
+    final currentUser = ref.read(authProvider).user;
     try {
       final convo = conversations.firstWhere(
         (c) => c.id.toString() == widget.conversationId,
       );
-      return convo.receiverId;
+      if (currentUser == null) return null;
+      return convo.senderId == currentUser.id
+          ? convo.receiverId
+          : convo.senderId;
     } catch (_) {
       return null;
     }

@@ -8,15 +8,21 @@ class MessageService {
 
   Future<List<Conversation>> getConversations() async {
     final response = await _api.get(ApiConstants.conversations);
-    final data = response.data['conversations'] ?? response.data;
+    final data = _api.extractData(response);
     if (data is List) return data.map((e) => Conversation.fromJson(e)).toList();
+    if (data is Map && data['items'] != null) {
+      return (data['items'] as List).map((e) => Conversation.fromJson(e)).toList();
+    }
     return [];
   }
 
   Future<List<Message>> getMessages(String conversationId) async {
     final response = await _api.get(ApiConstants.conversationMessages(conversationId));
-    final data = response.data['messages'] ?? response.data;
+    final data = _api.extractData(response);
     if (data is List) return data.map((e) => Message.fromJson(e)).toList();
+    if (data is Map && data['items'] != null) {
+      return (data['items'] as List).map((e) => Message.fromJson(e)).toList();
+    }
     return [];
   }
 

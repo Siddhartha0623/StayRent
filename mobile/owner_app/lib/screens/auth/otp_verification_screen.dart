@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/custom_button.dart';
-import '../../widgets/custom_text_field.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   final String phone;
@@ -193,8 +192,6 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
             isLoading: _isLoading,
             onPressed: _verifyOtp,
             width: double.infinity,
-            height: 52,
-            borderRadius: 14,
           ),
           const SizedBox(height: 16),
           Center(

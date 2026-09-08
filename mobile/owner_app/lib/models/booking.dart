@@ -32,14 +32,18 @@ class Booking {
   });
 
   factory Booking.fromJson(Map<String, dynamic> json) {
+    final property = json['property'];
+    final propertyMap = property is Map<String, dynamic> ? property : null;
+    final student = json['student'];
+    final studentMap = student is Map<String, dynamic> ? student : null;
     return Booking(
       id: json['id'] ?? 0,
-      propertyId: json['property_id'] ?? 0,
-      propertyTitle: json['property_title'] ?? '',
-      studentId: json['student_id'] ?? 0,
-      studentName: json['student_name'] ?? 'Student',
-      studentPhone: json['student_phone'],
-      studentPhoto: json['student_photo'],
+      propertyId: json['property_id'] ?? propertyMap?['id'] ?? 0,
+      propertyTitle: json['property_title'] ?? propertyMap?['title'] ?? '',
+      studentId: json['student_id'] ?? studentMap?['id'] ?? 0,
+      studentName: json['student_name'] ?? studentMap?['name'] ?? 'Student',
+      studentPhone: json['student_phone'] ?? studentMap?['phone'],
+      studentPhoto: json['student_photo'] ?? studentMap?['photo'],
       startDate: json['start_date'],
       endDate: json['end_date'],
       status: json['status'] ?? 'pending',

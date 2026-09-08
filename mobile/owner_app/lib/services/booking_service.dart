@@ -9,13 +9,16 @@ class BookingService {
     final params = <String, dynamic>{'page': page};
     if (status != null) params['status'] = status;
     final response = await _api.get(ApiConstants.bookings, queryParameters: params);
-    return response.data;
+    final data = _api.extractData(response);
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
   }
 
   Future<Booking> getBookingById(String id) async {
     final response = await _api.get(ApiConstants.bookingById(id));
-    final data = response.data;
-    return Booking.fromJson(data['booking'] ?? data);
+    final data = _api.extractData(response);
+    return Booking.fromJson(data is Map<String, dynamic>
+        ? (data['booking'] is Map<String, dynamic> ? data['booking'] as Map<String, dynamic> : data)
+        : <String, dynamic>{});
   }
 
   Future<Map<String, dynamic>> approveBooking(String id) async {

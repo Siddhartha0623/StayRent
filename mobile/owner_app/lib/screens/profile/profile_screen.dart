@@ -7,14 +7,28 @@ import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/verification_provider.dart';
 
-class ProfileScreen extends ConsumerWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(verificationProvider.notifier).checkStatus();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final user = authState.user;
     final vState = ref.watch(verificationProvider);
+    final showVerified = (vState.verification?.isVerified ?? false) || user?.isVerified == true;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
@@ -50,7 +64,7 @@ class ProfileScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (vState.verification?.isVerified == true)
+                      if (showVerified)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(

@@ -73,8 +73,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
     redirect: (context, state) async {
       final token = await Storage.getToken();
-      final isAuthRoute = state.matchedLocation == '/' ||
-          state.matchedLocation == '/login' ||
+      final isAuthRoute = state.matchedLocation == '/login' ||
           state.matchedLocation == '/signup' ||
           state.matchedLocation == '/forgot-password';
       if (token == null && !isAuthRoute) return '/login';

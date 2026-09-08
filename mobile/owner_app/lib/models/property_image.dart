@@ -19,9 +19,11 @@ class PropertyImage {
     return PropertyImage(
       id: json['id'] ?? 0,
       propertyId: json['property_id'] ?? 0,
-      imagePath: json['image_path'] ?? '',
+      imagePath: json['image_path'] ?? json['url'] ?? '',
       displayOrder: json['display_order'] ?? 0,
-      isPrimary: json['is_primary'] == 1 || json['is_primary'] == true,
+      isPrimary: (json['is_primary'] ?? json['is_cover'] ?? false) == true ||
+          json['is_cover'] == 1 ||
+          json['is_primary'] == 1,
     );
   }
 
@@ -33,5 +35,11 @@ class PropertyImage {
     'is_primary': isPrimary,
   };
 
-  String get fullUrl => ApiConstants.baseUrl.replaceAll('/api', '') + '/uploads/properties/$imagePath';
+  String get fullUrl {
+    if (imagePath.startsWith('http')) return imagePath;
+    if (imagePath.startsWith('/')) {
+      return ApiConstants.baseUrl.replaceAll('/api', '') + imagePath;
+    }
+    return ApiConstants.baseUrl.replaceAll('/api', '') + '/uploads/properties/$imagePath';
+  }
 }

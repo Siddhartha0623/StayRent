@@ -27,7 +27,10 @@ class BookingNotifier extends StateNotifier<BookingState> {
     state = state.copyWith(loading: true);
     try {
       final data = await _service.getIncomingBookings(status: status);
-      final bookings = _service.parseBookings(data['bookings'] ?? data);
+      final rawItems = data['items'] ?? data['bookings'];
+      final bookings = rawItems is List
+          ? rawItems.map((e) => Booking.fromJson(Map<String, dynamic>.from(e))).toList()
+          : <Booking>[];
       state = state.copyWith(bookings: bookings, loading: false);
     } catch (e) {
       state = state.copyWith(loading: false, error: e.toString());

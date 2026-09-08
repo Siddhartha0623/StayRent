@@ -46,10 +46,13 @@ class PropertyNotifier extends StateNotifier<PropertyState> {
     state = state.copyWith(loading: true);
     try {
       final data = await _service.getMyProperties(page: state.page);
-      final propertyList = (data['properties'] as List<dynamic>?)
-          ?.map((e) => Property.fromJson(e))
-          .toList() ?? [];
-      final total = data['total'] ?? 0;
+      final rawItems = data['items'];
+      final propertyList = rawItems is List
+          ? rawItems.map((e) => Property.fromJson(Map<String, dynamic>.from(e))).toList()
+          : <Property>[];
+      final pagination = data['pagination'];
+      final paginationMap = pagination is Map ? pagination : <dynamic, dynamic>{};
+      final total = (paginationMap['total_items'] ?? data['total'] ?? 0) as int;
       state = state.copyWith(
         properties: [...state.properties, ...propertyList],
         loading: false,

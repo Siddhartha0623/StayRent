@@ -62,9 +62,13 @@ class Property {
   });
 
   factory Property.fromJson(Map<String, dynamic> json) {
+    final owner = json['owner'];
+    final ownerId = json['owner_id'] ??
+        (owner is Map<String, dynamic> ? owner['id'] : 0) ??
+        0;
     return Property(
       id: json['id'] ?? 0,
-      ownerId: json['owner_id'] ?? 0,
+      ownerId: ownerId,
       title: json['title'] ?? '',
       description: json['description'] ?? '',
       propertyType: json['property_type'] ?? json['property_type_name'] ?? '',
@@ -87,15 +91,30 @@ class Property {
       images: (json['images'] as List<dynamic>?)
           ?.map((e) => PropertyImage.fromJson(e))
           .toList() ?? [],
-      amenities: (json['amenities'] as List<dynamic>?)
-          ?.map((e) => e.toString())
-          .toList() ?? [],
+      amenities: _parseAmenities(json['amenities']),
       averageRating: double.tryParse(json['average_rating']?.toString() ?? '0') ?? 0,
       totalReviews: json['total_reviews'] ?? 0,
       totalBookings: json['total_bookings'] ?? 0,
       createdAt: json['created_at'] ?? '',
       updatedAt: json['updated_at'] ?? '',
     );
+  }
+
+  static List<String> _parseAmenities(dynamic value) {
+    if (value == null) return [];
+    if (value is List) {
+      final result = <String>[];
+      for (final item in value) {
+        if (item is Map) {
+          final name = item['name'];
+          if (name != null) result.add(name.toString());
+        } else {
+          result.add(item.toString());
+        }
+      }
+      return result;
+    }
+    return [];
   }
 
   Map<String, dynamic> toJson() => {
