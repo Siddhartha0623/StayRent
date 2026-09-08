@@ -68,14 +68,16 @@ class BookingNotifier extends StateNotifier<BookingsState> {
   Future<bool> createBooking({
     required String propertyId,
     required DateTime startDate,
-    required DateTime endDate,
+    required int numMonths,
+    String paymentPlan = 'monthly',
     String? notes,
   }) async {
     try {
       await _service.createBooking(
         propertyId: propertyId,
         startDate: startDate,
-        endDate: endDate,
+        numMonths: numMonths,
+        paymentPlan: paymentPlan,
         notes: notes,
       );
       await fetchBookings();

@@ -12,11 +12,13 @@ import '../../widgets/custom_button.dart';
 class PaymentScreen extends ConsumerStatefulWidget {
   final Booking booking;
   final double amount;
+  final String kind;
 
   const PaymentScreen({
     super.key,
     required this.booking,
     required this.amount,
+    this.kind = 'tenancy',
   });
 
   @override
@@ -42,11 +44,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final bookingId = int.parse(widget.booking.id);
 
       // 1. Server-side payment order - the amount is computed on the server.
-      final order = await _service.createPaymentOrder(bookingId);
+      final order = await _service.createPaymentOrder(bookingId, kind: widget.kind);
 
       if (order['gateway'] == 'manual') {
-        // Dev/test only: manual confirmation via the legacy endpoint.
-        await _service.payBookingManual(bookingId, widget.amount, _selectedMethod);
+        // Dev/test only: confirm through the manual driver (runs the same
+        // verified capture the signed webhook would run).
+        await _service.confirmPayment(
+          paymentOrderId: order['payment_order_id'] as int,
+          paymentMethod: _selectedMethod.toLowerCase(),
+        );
+        await _service.pollPaymentStatus(order['payment_order_id'] as int, widget.booking.id);
       } else {
         // 2. Open the gateway checkout with the order id we were issued.
         await rzp.checkout(
@@ -112,6 +119,14 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   _summaryRow('Duration', '${Formatters.formatDate(booking.startDate)} - ${Formatters.formatDate(booking.endDate)}'),
                   const SizedBox(height: 8),
                   _summaryRow('Monthly Rent', '${AppConstants.defaultCurrency}${booking.monthlyRent.round()}'),
+                  const SizedBox(height: 8),
+                  _summaryRow('Payment Plan', booking.planLabel),
+                  const SizedBox(height: 8),
+                  if (booking.depositAmount > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _summaryRow('Refundable Deposit', '${AppConstants.defaultCurrency}${booking.depositAmount.round()}'),
+                    ),
                   const Divider(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -16,14 +16,20 @@ class Message {
   });
 
   factory Message.fromJson(Map<String, dynamic> json) {
+    final rawContent = json['content'] ?? json['message'];
     return Message(
       id: json['id']?.toString() ?? '',
-      senderId: json['sender_id']?.toString() ?? '',
-      receiverId: json['receiver_id']?.toString() ?? '',
-      content: json['content'] ?? '',
+      senderId: json['sender_id']?.toString() ?? json['sender']?.toString() ?? '',
+      receiverId: json['receiver_id']?.toString() ?? json['receiver']?.toString() ?? '',
+      content: rawContent?.toString() ?? '',
       isRead: json['is_read'] ?? false,
-      createdAt: DateTime.parse(json['created_at']),
+      createdAt: _parseDate(json['created_at']),
     );
+  }
+
+  static DateTime _parseDate(dynamic value) {
+    if (value == null || value.toString().isEmpty) return DateTime.now();
+    return DateTime.tryParse(value.toString()) ?? DateTime.now();
   }
 
   Map<String, dynamic> toJson() {

@@ -20,8 +20,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final loc = state.matchedLocation;
     if (loc.startsWith('/home')) return 0;
     if (loc.startsWith('/search')) return 1;
-    if (loc.startsWith('/bookings')) return 2;
-    if (loc.startsWith('/profile')) return 3;
+    if (loc.startsWith('/services')) return 2;
+    if (loc.startsWith('/bookings')) return 3;
+    if (loc.startsWith('/profile')) return 4;
     return 0;
   }
 
@@ -54,8 +55,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             case 1:
               context.go('/search');
             case 2:
-              context.go('/bookings');
+              context.go('/services');
             case 3:
+              context.go('/bookings');
+            case 4:
               context.go('/profile');
           }
         },

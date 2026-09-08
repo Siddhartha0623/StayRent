@@ -78,14 +78,27 @@ class ServiceNotifier extends StateNotifier<ServiceState> {
     }
   }
 
+  /// Coordinates of a provider-dense area, used as a fallback so the services
+  /// marketplace remains discoverable when the user's current location has no
+  /// providers nearby (e.g. emulator default location).
+  static const double _fallbackLat = 12.9716;
+  static const double _fallbackLng = 77.5946;
+
   Future<void> fetchProviders(String categoryId, {double? lat, double? lng}) async {
     state = state.copyWith(isLoadingProviders: true, clearError: true);
     try {
-      final providers = await _service.getProviders(
+      var providers = await _service.getProviders(
         categoryId,
         latitude: lat,
         longitude: lng,
       );
+      if (providers.isEmpty && lat != null && lng != null) {
+        providers = await _service.getProviders(
+          categoryId,
+          latitude: _fallbackLat,
+          longitude: _fallbackLng,
+        );
+      }
       state = state.copyWith(
         providers: providers,
         isLoadingProviders: false,
@@ -100,19 +113,23 @@ class ServiceNotifier extends StateNotifier<ServiceState> {
 
   Future<bool> createServiceRequest({
     required String providerId,
+    required String categoryId,
+    required String title,
     required String description,
+    required String address,
     required DateTime serviceDate,
     String? serviceTime,
-    String? notes,
   }) async {
     state = state.copyWith(isCreatingRequest: true, clearError: true);
     try {
       await _service.createServiceRequest(
-        providerId: providerId,
+        categoryId: categoryId,
+        title: title,
         description: description,
+        address: address,
         serviceDate: serviceDate,
         serviceTime: serviceTime,
-        notes: notes,
+        providerId: providerId,
       );
       state = state.copyWith(
         isCreatingRequest: false,

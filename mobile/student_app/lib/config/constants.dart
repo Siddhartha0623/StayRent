@@ -31,6 +31,23 @@ class ApiConstants {
     }
   }
 
+  /// Resolve a possibly-relative API asset path (e.g. `/api/uploads/properties/x.jpg`
+  /// or `/uploads/x.jpg`) into an absolute URL that points at the active backend
+  /// host. Absolute `http(s)` URLs are returned unchanged.
+  ///
+  /// The backend returns image paths without a host (see `propertyImageUrl`/
+  /// `profile photo storage`), which `CachedNetworkImage` cannot load. Prepending
+  /// the base host makes them work, including on the Android emulator (10.0.2.2).
+  static String resolveAssetUrl(String? path) {
+    if (path == null || path.isEmpty) return '';
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return path;
+    }
+    final origin = websiteUrl.replaceAll(RegExp(r'/+$'), '');
+    if (path.startsWith('/')) return '$origin$path';
+    return '$origin/$path';
+  }
+
   /// Google Maps keys are supplied per platform at build time — never
   /// hardcoded here.
   ///
@@ -69,7 +86,14 @@ class ApiConstants {
 
   // Payments (server-side order lifecycle)
   static const String createPaymentOrder = '/payments/create-order.php';
+  static const String confirmPayment = '/payments/confirm.php';
   static String paymentStatus(String paymentOrderId) => '/payments/status.php?payment_order_id=$paymentOrderId';
+
+  // Tenancies & rent
+  static const String tenancies = '/tenancies/list.php';
+  static String tenancyDetail(int tenancyId) => '/tenancies/detail.php?id=$tenancyId';
+  static String tenancySchedule(int tenancyId) => '/rent/schedule.php?tenancy_id=$tenancyId';
+  static const String createExtension = '/extensions/create.php';
 
   // Favorites
   static const String favorites = '/favorites/list.php';

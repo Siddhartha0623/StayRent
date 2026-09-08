@@ -136,6 +136,14 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
             const SizedBox(height: 12),
             _buildInfoRow(Icons.timer, 'Duration', '${booking.durationMonths} month${booking.durationMonths > 1 ? 's' : ''}'),
             const SizedBox(height: 12),
+            _buildInfoRow(Icons.receipt_long, 'Payment Plan', booking.planLabel),
+            const SizedBox(height: 12),
+            if (booking.depositAmount > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 0),
+                child: _buildInfoRow(Icons.savings, 'Refundable Deposit', '${AppConstants.defaultCurrency}${booking.depositAmount.round()}'),
+              ),
+            const SizedBox(height: 12),
             _buildInfoRow(Icons.person, 'Owner', booking.ownerName),
             const SizedBox(height: 20),
             Container(
@@ -157,9 +165,9 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                   ),
                   Column(
                     children: [
-                      const Text('Total Amount', style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
+                      const Text('Pay Now', style: TextStyle(fontSize: 12, color: AppColors.textSecondaryLight)),
                       const SizedBox(height: 4),
-                      Text('${AppConstants.defaultCurrency}${booking.totalAmount.round()}',
+                      Text('${AppConstants.defaultCurrency}${booking.checkoutAmount.round()}',
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)),
                     ],
                   ),
@@ -181,10 +189,14 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
               SizedBox(
                 width: double.infinity,
                 child: CustomButton(
-                  text: 'Pay Now ${AppConstants.defaultCurrency}${booking.totalAmount.round()}',
+                  text: 'Pay Now ${AppConstants.defaultCurrency}${booking.checkoutAmount.round()}',
                   onPressed: () => context.push(
                     '/booking/${booking.id}/payment',
-                    extra: {'booking': booking, 'amount': booking.totalAmount},
+                    extra: {
+                      'booking': booking,
+                      'amount': booking.checkoutAmount,
+                      'kind': 'tenancy',
+                    },
                   ),
                   icon: Icons.payment,
                 ),

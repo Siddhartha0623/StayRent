@@ -10,11 +10,14 @@ class MessageService {
   Future<List<Conversation>> getConversations() async {
     try {
       final response = await _api.get(ApiConstants.conversations);
-      final data = response.data;
+      final data = _api.extractData(response);
       if (data is List) {
         return data.map((json) => Conversation.fromJson(json)).toList();
       }
-      if (data['results'] != null) {
+      if (data is Map && data['items'] != null) {
+        return (data['items'] as List).map((json) => Conversation.fromJson(json)).toList();
+      }
+      if (data is Map && data['results'] != null) {
         return (data['results'] as List).map((json) => Conversation.fromJson(json)).toList();
       }
       return [];
@@ -26,11 +29,14 @@ class MessageService {
   Future<List<Message>> getMessages(String conversationId) async {
     try {
       final response = await _api.get(ApiConstants.conversationMessages(conversationId));
-      final data = response.data;
+      final data = _api.extractData(response);
       if (data is List) {
         return data.map((json) => Message.fromJson(json)).toList();
       }
-      if (data['results'] != null) {
+      if (data is Map && data['items'] != null) {
+        return (data['items'] as List).map((json) => Message.fromJson(json)).toList();
+      }
+      if (data is Map && data['results'] != null) {
         return (data['results'] as List).map((json) => Message.fromJson(json)).toList();
       }
       return [];
@@ -53,7 +59,10 @@ class MessageService {
           'message': message,
         },
       );
-      return Message.fromJson(response.data);
+      final data = _api.extractData(response);
+      return Message.fromJson(data is Map<String, dynamic> ? data : <String, dynamic>{}
+        ..['content'] = message
+        ..['message'] = message);
     } on DioException catch (e) {
       throw _handleError(e);
     }

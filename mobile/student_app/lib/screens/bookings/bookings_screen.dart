@@ -42,6 +42,13 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen>
       appBar: AppBar(
         title: const Text('My Bookings'),
         automaticallyImplyLeading: false,
+        actions: [
+          IconButton(
+            onPressed: () => context.push('/tenancies'),
+            tooltip: 'My Tenancy',
+            icon: const Icon(Icons.receipt_long_outlined),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppColors.primary,

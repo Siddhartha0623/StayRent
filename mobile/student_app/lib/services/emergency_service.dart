@@ -28,11 +28,14 @@ class EmergencyService {
   Future<List<EmergencyContact>> getContacts() async {
     try {
       final response = await _api.get(ApiConstants.emergencyContacts);
-      final data = response.data;
+      final data = _api.extractData(response);
       if (data is List) {
         return data.map((json) => EmergencyContact.fromJson(json)).toList();
       }
-      if (data['results'] != null) {
+      if (data is Map && data['items'] != null) {
+        return (data['items'] as List).map((json) => EmergencyContact.fromJson(json)).toList();
+      }
+      if (data is Map && data['results'] != null) {
         return (data['results'] as List).map((json) => EmergencyContact.fromJson(json)).toList();
       }
       return [];
@@ -55,7 +58,14 @@ class EmergencyService {
           'relationship': relationship,
         },
       );
-      return EmergencyContact.fromJson(response.data);
+      final data = _api.extractData(response);
+      final Map<String, dynamic> contactJson = data is Map<String, dynamic>
+          ? Map<String, dynamic>.from(data)
+          : <String, dynamic>{};
+      contactJson['name'] = contactJson['name'] ?? name;
+      contactJson['phone'] = contactJson['phone'] ?? phone;
+      contactJson['relationship'] = contactJson['relationship'] ?? relationship;
+      return EmergencyContact.fromJson(contactJson);
     } on DioException catch (e) {
       throw _handleError(e);
     }

@@ -12,11 +12,14 @@ class ServiceService {
   Future<List<ServiceCategory>> getCategories() async {
     try {
       final response = await _api.get(ApiConstants.serviceCategories);
-      final data = response.data;
+      final data = _api.extractData(response);
       if (data is List) {
         return data.map((json) => ServiceCategory.fromJson(json)).toList();
       }
-      if (data['results'] != null) {
+      if (data is Map && data['items'] is List) {
+        return (data['items'] as List).map((json) => ServiceCategory.fromJson(json)).toList();
+      }
+      if (data is Map && data['results'] is List) {
         return (data['results'] as List).map((json) => ServiceCategory.fromJson(json)).toList();
       }
       return [];
@@ -29,21 +32,28 @@ class ServiceService {
     String categoryId, {
     double? latitude,
     double? longitude,
+    double radius = 50,
   }) async {
     try {
-      final params = <String, dynamic>{};
-      if (latitude != null) params['latitude'] = latitude;
-      if (longitude != null) params['longitude'] = longitude;
+      final params = <String, dynamic>{
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+        'radius': radius,
+      };
+      if (categoryId.isNotEmpty) params['category_id'] = categoryId;
 
       final response = await _api.get(
         ApiConstants.serviceProviders(categoryId),
         queryParameters: params,
       );
-      final data = response.data;
+      final data = _api.extractData(response);
       if (data is List) {
         return data.map((json) => ServiceProviderModel.fromJson(json)).toList();
       }
-      if (data['results'] != null) {
+      if (data is Map && data['items'] is List) {
+        return (data['items'] as List).map((json) => ServiceProviderModel.fromJson(json)).toList();
+      }
+      if (data is Map && data['results'] is List) {
         return (data['results'] as List).map((json) => ServiceProviderModel.fromJson(json)).toList();
       }
       return [];
@@ -55,31 +65,43 @@ class ServiceService {
   Future<ServiceProviderModel> getProviderById(String id) async {
     try {
       final response = await _api.get(ApiConstants.serviceProviderById(id));
-      return ServiceProviderModel.fromJson(response.data);
+      final data = _api.extractData(response);
+      return ServiceProviderModel.fromJson(data is Map<String, dynamic> ? data : <String, dynamic>{});
     } on DioException catch (e) {
       throw _handleError(e);
     }
   }
 
   Future<ServiceRequest> createServiceRequest({
-    required String providerId,
+    required String categoryId,
+    required String title,
     required String description,
-    required DateTime serviceDate,
+    required String address,
+    DateTime? serviceDate,
     String? serviceTime,
-    String? notes,
+    double? latitude,
+    double? longitude,
+    String? providerId,
   }) async {
     try {
       final response = await _api.post(
         ApiConstants.createServiceRequest,
         data: {
-          'provider_id': providerId,
+          'category_id': int.tryParse(categoryId) ?? categoryId,
+          'title': title,
           'description': description,
-          'service_date': serviceDate.toIso8601String().split('T')[0],
-          if (serviceTime != null) 'service_time': serviceTime,
-          if (notes != null) 'notes': notes,
+          'address': address,
+          if (serviceDate != null)
+            'scheduled_date': serviceDate.toIso8601String().split('T')[0],
+          if (serviceTime != null) 'scheduled_time': serviceTime,
+          if (latitude != null) 'latitude': latitude,
+          if (longitude != null) 'longitude': longitude,
+          if (providerId != null && providerId.isNotEmpty)
+            'provider_id': int.tryParse(providerId) ?? providerId,
         },
       );
-      return ServiceRequest.fromJson(response.data);
+      final data = _api.extractData(response);
+      return ServiceRequest.fromJson(data is Map<String, dynamic> ? data : <String, dynamic>{});
     } on DioException catch (e) {
       throw _handleError(e);
     }
@@ -94,11 +116,14 @@ class ServiceService {
         ApiConstants.serviceRequests,
         queryParameters: params,
       );
-      final data = response.data;
+      final data = _api.extractData(response);
       if (data is List) {
         return data.map((json) => ServiceRequest.fromJson(json)).toList();
       }
-      if (data['results'] != null) {
+      if (data is Map && data['items'] is List) {
+        return (data['items'] as List).map((json) => ServiceRequest.fromJson(json)).toList();
+      }
+      if (data is Map && data['results'] is List) {
         return (data['results'] as List).map((json) => ServiceRequest.fromJson(json)).toList();
       }
       return [];

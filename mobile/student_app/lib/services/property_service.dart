@@ -24,8 +24,9 @@ class PropertyService {
         ApiConstants.properties,
         queryParameters: params,
       );
+      final data = _api.extractData(response);
       return PaginationResponse.fromJson(
-        response.data,
+        data is Map<String, dynamic> ? data : <String, dynamic>{},
         (json) => Property.fromJson(json),
       );
     } on DioException catch (e) {
@@ -50,8 +51,9 @@ class PropertyService {
           'page_size': 20,
         },
       );
+      final data = _api.extractData(response);
       return PaginationResponse.fromJson(
-        response.data,
+        data is Map<String, dynamic> ? data : <String, dynamic>{},
         (json) => Property.fromJson(json),
       );
     } on DioException catch (e) {
@@ -62,7 +64,8 @@ class PropertyService {
   Future<Property> getPropertyById(String id) async {
     try {
       final response = await _api.get(ApiConstants.propertyById(id));
-      return Property.fromJson(response.data);
+      final data = _api.extractData(response);
+      return Property.fromJson(data is Map<String, dynamic> ? data : <String, dynamic>{});
     } on DioException catch (e) {
       throw _handleError(e);
     }
@@ -71,11 +74,14 @@ class PropertyService {
   Future<List<Review>> getReviews(String propertyId) async {
     try {
       final response = await _api.get(ApiConstants.propertyReviews(propertyId));
-      final data = response.data;
+      final data = _api.extractData(response);
       if (data is List) {
         return data.map((json) => Review.fromJson(json)).toList();
       }
-      if (data['results'] != null) {
+      if (data is Map && data['items'] != null) {
+        return (data['items'] as List).map((json) => Review.fromJson(json)).toList();
+      }
+      if (data is Map && data['results'] != null) {
         return (data['results'] as List).map((json) => Review.fromJson(json)).toList();
       }
       return [];
@@ -101,8 +107,9 @@ class PropertyService {
         ApiConstants.searchProperties,
         queryParameters: params,
       );
+      final data = _api.extractData(response);
       return PaginationResponse.fromJson(
-        response.data,
+        data is Map<String, dynamic> ? data : <String, dynamic>{},
         (json) => Property.fromJson(json),
       );
     } on DioException catch (e) {
@@ -113,11 +120,14 @@ class PropertyService {
   Future<List<Property>> getFeaturedProperties() async {
     try {
       final response = await _api.get(ApiConstants.featuredProperties);
-      final data = response.data;
+      final data = _api.extractData(response);
       if (data is List) {
         return data.map((json) => Property.fromJson(json)).toList();
       }
-      if (data['results'] != null) {
+      if (data is Map && data['items'] != null) {
+        return (data['items'] as List).map((json) => Property.fromJson(json)).toList();
+      }
+      if (data is Map && data['results'] != null) {
         return (data['results'] as List).map((json) => Property.fromJson(json)).toList();
       }
       return [];

@@ -58,13 +58,20 @@ class MainBottomNav extends StatelessWidget {
               _buildNavItem(
                 context: context,
                 index: 2,
+                icon: Icons.build_outlined,
+                activeIcon: Icons.build,
+                label: 'Services',
+              ),
+              _buildNavItem(
+                context: context,
+                index: 3,
                 icon: Icons.bookmark_outline,
                 activeIcon: Icons.bookmark,
                 label: 'Bookings',
               ),
               _buildNavItem(
                 context: context,
-                index: 3,
+                index: 4,
                 icon: Icons.person_outline,
                 activeIcon: Icons.person,
                 label: 'Profile',

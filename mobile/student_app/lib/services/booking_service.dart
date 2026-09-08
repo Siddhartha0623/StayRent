@@ -9,7 +9,8 @@ class BookingService {
   Future<Booking> createBooking({
     required String propertyId,
     required DateTime startDate,
-    required DateTime endDate,
+    required int numMonths,
+    String paymentPlan = 'monthly',
     String? notes,
   }) async {
     try {
@@ -18,11 +19,13 @@ class BookingService {
         data: {
           'property_id': propertyId,
           'start_date': startDate.toIso8601String().split('T')[0],
-          'end_date': endDate.toIso8601String().split('T')[0],
+          'num_months': numMonths,
+          'payment_plan': paymentPlan,
           'notes': notes,
         },
       );
-      return Booking.fromJson(response.data);
+      final data = _api.extractData(response);
+      return Booking.fromJson(data is Map<String, dynamic> ? data : <String, dynamic>{});
     } on DioException catch (e) {
       throw _handleError(e);
     }
@@ -37,11 +40,14 @@ class BookingService {
         ApiConstants.bookings,
         queryParameters: params,
       );
-      final data = response.data;
+      final data = _api.extractData(response);
       if (data is List) {
         return data.map((json) => Booking.fromJson(json)).toList();
       }
-      if (data['results'] != null) {
+      if (data is Map && data['items'] != null) {
+        return (data['items'] as List).map((json) => Booking.fromJson(json)).toList();
+      }
+      if (data is Map && data['results'] != null) {
         return (data['results'] as List).map((json) => Booking.fromJson(json)).toList();
       }
       return [];
@@ -56,7 +62,8 @@ class BookingService {
         ApiConstants.cancelBooking,
         data: {'id': id},
       );
-      return Booking.fromJson(response.data);
+      final data = _api.extractData(response);
+      return Booking.fromJson(data is Map<String, dynamic> ? data : <String, dynamic>{});
     } on DioException catch (e) {
       throw _handleError(e);
     }
@@ -65,7 +72,8 @@ class BookingService {
   Future<Booking> getBookingById(String id) async {
     try {
       final response = await _api.get(ApiConstants.bookingById(id));
-      return Booking.fromJson(response.data);
+      final data = _api.extractData(response);
+      return Booking.fromJson(data is Map<String, dynamic> ? data : <String, dynamic>{});
     } on DioException catch (e) {
       throw _handleError(e);
     }
@@ -83,18 +91,33 @@ class BookingService {
   }
 
   /// Create a server-side payment order. Returns the checkout payload:
-  ///   manual  -> gateway == 'manual' (dev/test only; confirm via payBooking())
+  ///   manual  -> gateway == 'manual' (dev/test only; confirm via confirmManual())
   ///   razorpay -> gateway_order_id / amount / currency / key_id / payment_order_id
-  Future<Map<String, dynamic>> createPaymentOrder(int bookingId) async {
+  ///
+  /// [kind] is the paid entity: 'tenancy' (monthly/full_upfront checkout),
+  /// 'booking' (legacy lump-sum), or 'rent_installment' (a single month's rent).
+  Future<Map<String, dynamic>> createPaymentOrder(int entityId, {String kind = 'tenancy'}) async {
     final response = await _api.post(
       ApiConstants.createPaymentOrder,
-      data: {'kind': 'booking', 'id': bookingId},
+      data: {'kind': kind, 'id': entityId},
     );
     final data = _api.extractData(response);
     if (data is! Map<String, dynamic>) {
       throw Exception('Invalid payment order response');
     }
     return data;
+  }
+
+  /// Dev/test manual confirmation (manual driver only - runs the exact same
+  /// verified capture as the signed webhook; rejected in production).
+  Future<void> confirmPayment({required int paymentOrderId, required String paymentMethod}) async {
+    await _api.post(
+      ApiConstants.confirmPayment,
+      data: {
+        'payment_order_id': paymentOrderId,
+        'payment_method': paymentMethod,
+      },
+    );
   }
 
   /// Manual-mode confirmation only (legacy endpoint; rejected in production).

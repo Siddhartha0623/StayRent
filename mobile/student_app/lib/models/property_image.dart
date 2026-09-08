@@ -1,3 +1,5 @@
+import '../config/constants.dart';
+
 class PropertyImage {
   final String id;
   final String url;
@@ -14,12 +16,13 @@ class PropertyImage {
   });
 
   factory PropertyImage.fromJson(Map<String, dynamic> json) {
+    final rawUrl = (json['url'] ?? json['image_path'] ?? '').toString();
     return PropertyImage(
       id: json['id']?.toString() ?? '',
-      url: json['url'] ?? '',
-      alt: json['alt'],
-      isPrimary: json['is_primary'] ?? false,
-      sortOrder: json['sort_order'] ?? 0,
+      url: ApiConstants.resolveAssetUrl(rawUrl),
+      alt: json['alt'] ?? json['category']?.toString(),
+      isPrimary: (json['is_primary'] ?? json['is_cover'] ?? false) as bool,
+      sortOrder: (json['sort_order'] ?? json['display_order'] ?? 0) as int,
     );
   }
 

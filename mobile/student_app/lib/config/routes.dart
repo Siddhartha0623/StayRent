@@ -28,6 +28,8 @@ import '../screens/notifications/notifications_screen.dart';
 import '../screens/complaints/complaints_screen.dart';
 import '../screens/profile/help_support_screen.dart';
 import '../screens/booking/payment_screen.dart';
+import '../screens/tenancy/tenancies_screen.dart';
+import '../screens/tenancy/rent_schedule_screen.dart';
 import '../providers/auth_provider.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -101,6 +103,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: '/services',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: ServicesScreen(),
+            ),
+          ),
+          GoRoute(
             path: '/bookings',
             pageBuilder: (context, state) => const NoTransitionPage(
               child: BookingsScreen(),
@@ -133,6 +141,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           return PaymentScreen(
             booking: extra['booking'],
             amount: extra['amount'],
+            kind: (extra['kind'] as String?) ?? 'tenancy',
           );
         },
       ),
@@ -149,10 +158,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => ChatScreen(
           conversationId: state.pathParameters['id']!,
         ),
-      ),
-      GoRoute(
-        path: '/services',
-        builder: (context, state) => const ServicesScreen(),
       ),
       GoRoute(
         path: '/services/:categoryId/providers',
@@ -194,6 +199,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/help-support',
         builder: (context, state) => const HelpSupportScreen(),
+      ),
+      GoRoute(
+        path: '/tenancies',
+        builder: (context, state) => const TenanciesScreen(),
+      ),
+      GoRoute(
+        path: '/tenancies/:id',
+        builder: (context, state) => RentScheduleScreen(
+          tenancyId: int.parse(state.pathParameters['id']!),
+        ),
       ),
     ],
   );

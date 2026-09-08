@@ -24,6 +24,7 @@ class BookingFormSheet extends ConsumerStatefulWidget {
 class _BookingFormSheetState extends ConsumerState<BookingFormSheet> {
   DateTime? _startDate;
   int _durationMonths = 1;
+  String _paymentPlan = 'monthly';
   final _notesController = TextEditingController();
   bool _isSubmitting = false;
 
@@ -33,10 +34,14 @@ class _BookingFormSheetState extends ConsumerState<BookingFormSheet> {
     super.dispose();
   }
 
-  DateTime get _endDate =>
-      _startDate!.add(Duration(days: _durationMonths * 30));
+  double get _totalRent => widget.property.rent * _durationMonths;
 
-  double get _totalAmount => widget.property.rent * _durationMonths;
+  /// Payable at checkout: monthly = first month rent + deposit,
+  /// full_upfront = whole rent + deposit.
+  double get _checkoutAmount =>
+      _paymentPlan == 'full_upfront'
+          ? _totalRent + widget.property.deposit
+          : widget.property.rent + widget.property.deposit;
 
   Future<void> _selectStartDate() async {
     final picked = await showDatePicker(
@@ -74,7 +79,8 @@ class _BookingFormSheetState extends ConsumerState<BookingFormSheet> {
     final success = await ref.read(bookingProvider.notifier).createBooking(
           propertyId: widget.property.id,
           startDate: _startDate!,
-          endDate: _endDate,
+          numMonths: _durationMonths,
+          paymentPlan: _paymentPlan,
           notes: _notesController.text.trim().isNotEmpty
               ? _notesController.text.trim()
               : null,
@@ -157,6 +163,20 @@ class _BookingFormSheetState extends ConsumerState<BookingFormSheet> {
               ],
             ),
             const SizedBox(height: 16),
+            Text('Payment Plan', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildPlanChip('monthly', 'Monthly', 'Pay rent every month'),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _buildPlanChip('full_upfront', 'Pay in Full', 'One-time payment'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             TextField(
               controller: _notesController,
               maxLines: 3,
@@ -173,16 +193,15 @@ class _BookingFormSheetState extends ConsumerState<BookingFormSheet> {
                 color: AppColors.primaryLight.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Total Amount',
-                          style: Theme.of(context).textTheme.bodySmall),
+                      Text('Pay Now', style: Theme.of(context).textTheme.bodySmall),
                       Text(
-                        '${AppConstants.defaultCurrency}${_totalAmount.round()}',
+                        '${AppConstants.defaultCurrency}${_checkoutAmount.round()}',
                         style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
@@ -191,8 +210,18 @@ class _BookingFormSheetState extends ConsumerState<BookingFormSheet> {
                       ),
                     ],
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.property.deposit > 0
+                        ? 'Includes ${AppConstants.defaultCurrency}${widget.property.deposit.round()} refundable deposit'
+                        : _paymentPlan == 'full_upfront'
+                            ? 'Pay the entire rent upfront'
+                            : 'Then ${AppConstants.defaultCurrency}${widget.property.rent.round()} each month',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
                         '$_durationMonths month${_durationMonths > 1 ? 's' : ''}',
@@ -249,6 +278,49 @@ class _BookingFormSheetState extends ConsumerState<BookingFormSheet> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlanChip(String plan, String title, String subtitle) {
+    final isSelected = _paymentPlan == plan;
+    return GestureDetector(
+      onTap: () => setState(() => _paymentPlan = plan),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primaryLight.withValues(alpha: 0.15) : Theme.of(context).cardTheme.color,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isSelected
+                ? AppColors.primary
+                : Theme.of(context).dividerTheme.color ?? AppColors.borderLight,
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                color: isSelected ? AppColors.primary : Theme.of(context).textTheme.bodyMedium?.color,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.textSecondaryLight,
+                fontSize: 11,
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/service_provider.dart';
 import '../../providers/service_provider.dart';
+import '../../providers/location_provider.dart';
 import '../../widgets/custom_button.dart';
 
 class ServiceRequestForm extends ConsumerStatefulWidget {
@@ -67,14 +68,19 @@ class _ServiceRequestFormState extends ConsumerState<ServiceRequestForm> {
 
     setState(() => _isSubmitting = true);
 
+    final location = ref.read(locationProvider);
+    final address = (location.currentAddress?.isNotEmpty ?? false)
+        ? location.currentAddress!
+        : '${widget.provider.area}, ${widget.provider.city}';
+
     final success = await ref.read(serviceProvider.notifier).createServiceRequest(
           providerId: widget.provider.id,
+          categoryId: widget.provider.categoryId,
+          title: _descriptionController.text.trim(),
           description: _descriptionController.text.trim(),
+          address: address,
           serviceDate: _serviceDate!,
           serviceTime: _serviceTime,
-          notes: _notesController.text.trim().isNotEmpty
-              ? _notesController.text.trim()
-              : null,
         );
 
     setState(() => _isSubmitting = false);

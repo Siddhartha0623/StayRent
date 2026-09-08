@@ -21,15 +21,18 @@ class PaginationResponse<T> {
     Map<String, dynamic> json,
     T Function(dynamic) fromJsonT,
   ) {
-    final results = json['results'] as List<dynamic>? ?? [];
+    final items = (json['items'] ?? json['results'] ?? <dynamic>[]) as List<dynamic>;
+    final pagination = json['pagination'] is Map<String, dynamic>
+        ? json['pagination'] as Map<String, dynamic>
+        : <String, dynamic>{};
     return PaginationResponse(
-      data: results.map((e) => fromJsonT(e)).toList(),
-      currentPage: json['current_page'] ?? 1,
-      totalPages: json['total_pages'] ?? 1,
-      totalItems: json['count'] ?? 0,
-      pageSize: json['page_size'] ?? 20,
-      hasNext: json['next'] != null,
-      hasPrevious: json['previous'] != null,
+      data: items.map((e) => fromJsonT(e)).toList(),
+      currentPage: (pagination['current_page'] ?? json['current_page'] ?? 1) as int,
+      totalPages: (pagination['total_pages'] ?? json['total_pages'] ?? 1) as int,
+      totalItems: (pagination['total_items'] ?? pagination['count'] ?? json['count'] ?? 0) as int,
+      pageSize: (pagination['per_page'] ?? pagination['page_size'] ?? json['page_size'] ?? 20) as int,
+      hasNext: pagination['has_next'] ?? (json['next'] != null),
+      hasPrevious: pagination['has_prev'] ?? (json['previous'] != null),
     );
   }
 }
