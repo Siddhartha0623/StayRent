@@ -22,7 +22,9 @@ class _EarningsHistoryScreenState
   @override
   void initState() {
     super.initState();
-    ref.read(earningsProvider.notifier).fetchHistory(refresh: true);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => ref.read(earningsProvider.notifier).fetchHistory(refresh: true),
+    );
     _scrollController.addListener(_onScroll);
   }
 

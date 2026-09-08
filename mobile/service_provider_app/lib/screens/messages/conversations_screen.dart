@@ -20,7 +20,9 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(messageProvider.notifier).fetchConversations();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => ref.read(messageProvider.notifier).fetchConversations(),
+    );
   }
 
   @override

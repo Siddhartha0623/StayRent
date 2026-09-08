@@ -22,7 +22,9 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(availabilityProvider.notifier).loadProfile();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => ref.read(availabilityProvider.notifier).loadProfile(),
+    );
   }
 
   @override

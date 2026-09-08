@@ -14,8 +14,12 @@ class ProviderProfileService {
   ProviderProfileService(this._api);
 
   Future<ServiceProvider> getProfile() async {
-    final response = await _api.get(ApiConstants.providerProfile);
-    return ServiceProvider.fromJson(response.data);
+    final response = await _api.get(ApiConstants.providerDashboard);
+    final data = _api.extractData(response);
+    final profile = data is Map<String, dynamic> ? data['profile'] : null;
+    return ServiceProvider.fromJson(
+      profile is Map<String, dynamic> ? profile : <String, dynamic>{},
+    );
   }
 
   Future<ServiceProvider> updateProfile(Map<String, dynamic> data) async {

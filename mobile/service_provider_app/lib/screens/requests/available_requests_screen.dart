@@ -28,7 +28,7 @@ class _AvailableRequestsScreenState
   void initState() {
     super.initState();
     _loadCategories();
-    _loadRequests();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadRequests());
   }
 
   Future<void> _loadCategories() async {

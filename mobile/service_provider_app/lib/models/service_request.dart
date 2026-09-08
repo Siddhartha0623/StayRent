@@ -44,16 +44,34 @@ class ServiceRequest {
   });
 
   factory ServiceRequest.fromJson(Map<String, dynamic> json) {
+    final category = json['category'];
+    final categoryMap = category is Map<String, dynamic> ? category : null;
     return ServiceRequest(
       id: json['id'] ?? 0,
-      studentId: json['student'] ?? json['student_id'] ?? 0,
-      studentName: json['student_name'] ?? 'Student',
-      studentPhone: json['student_phone'],
-      providerId: json['provider'] ?? json['provider_id'] ?? 0,
-      categoryId: json['category'] ?? json['category_id'] ?? 0,
-      categoryName: json['category_name'] ?? '',
-      propertyId: json['property'] ?? json['property_id'],
-      propertyTitle: json['property_title'],
+      studentId: json['student'] is Map<String, dynamic>
+          ? (json['student'] as Map<String, dynamic>)['id'] ?? 0
+          : json['student_id'] ?? 0,
+      studentName: json['student'] is Map<String, dynamic>
+          ? (json['student'] as Map<String, dynamic>)['name'] ?? 'Student'
+          : json['student_name'] ?? 'Student',
+      studentPhone: json['student'] is Map<String, dynamic>
+          ? (json['student'] as Map<String, dynamic>)['phone']
+          : json['student_phone'],
+      providerId: json['provider'] is Map<String, dynamic>
+          ? (json['provider'] as Map<String, dynamic>)['id'] ?? 0
+          : json['provider_id'] ?? 0,
+      categoryId: categoryMap != null
+          ? categoryMap['id'] ?? 0
+          : json['category_id'] ?? 0,
+      categoryName: categoryMap != null
+          ? categoryMap['name'] ?? ''
+          : json['category_name'] ?? '',
+      propertyId: json['property'] is Map<String, dynamic>
+          ? (json['property'] as Map<String, dynamic>)['id']
+          : json['property_id'] ?? json['property'],
+      propertyTitle: json['property'] is Map<String, dynamic>
+          ? (json['property'] as Map<String, dynamic>)['title']
+          : json['property_title'],
       title: json['title'] ?? '',
       description: json['description'],
       scheduledDate: json['scheduled_date'] ?? '',
@@ -63,12 +81,14 @@ class ServiceRequest {
       platformCommission: (json['platform_commission'] ?? 0).toDouble(),
       providerPayout: (json['provider_payout'] ?? 0).toDouble(),
       createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'])
+          ? DateTime.tryParse(json['created_at']) ?? DateTime.now()
           : DateTime.now(),
       completedAt: json['completed_at'] != null
-          ? DateTime.parse(json['completed_at'])
+          ? DateTime.tryParse(json['completed_at'])
           : null,
-      studentProfileImage: json['student_profile_image'],
+      studentProfileImage: json['student_profile_image'] ?? (json['student'] is Map<String, dynamic>
+          ? (json['student'] as Map<String, dynamic>)['profile_image']
+          : null),
     );
   }
 

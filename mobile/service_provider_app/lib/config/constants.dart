@@ -62,7 +62,8 @@ class ApiConstants {
 
   // Service Requests
   static const String serviceRequests = '/service-requests/list.php';
-  static String serviceRequestById(String id) => '/service-requests/detail.php?id=$id';
+  static String serviceRequestById(String id) =>
+      '/service-requests/detail.php?id=$id';
   static const String createServiceRequest = '/service-requests/create.php';
   static const String acceptRequest = '/service-requests/accept.php';
   static const String completeRequest = '/service-requests/complete.php';
@@ -75,7 +76,8 @@ class ApiConstants {
 
   // Messages
   static const String conversations = '/messages/conversations.php';
-  static String conversationMessages(String id) => '/messages/list.php?conversation_id=$id';
+  static String conversationMessages(String id) =>
+      '/messages/list.php?conversation_id=$id';
   static const String sendMessage = '/messages/send.php';
 
   // Notifications

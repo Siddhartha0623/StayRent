@@ -66,7 +66,7 @@ class RequestsNotifier extends StateNotifier<RequestsState> {
       final requests = await _service.getMyRequests(status: status, page: page);
       state = state.copyWith(
         status: RequestsStatus.loaded,
-        myRequests: requests,
+        myRequests: _mergeById(state.myRequests, requests),
         selectedStatus: status,
       );
     } catch (e) {
@@ -77,9 +77,20 @@ class RequestsNotifier extends StateNotifier<RequestsState> {
     }
   }
 
-  Future<void> accept(String id) async {
+  List<ServiceRequest> _mergeById(
+    List<ServiceRequest> current,
+    List<ServiceRequest> incoming,
+  ) {
+    final byId = <String, ServiceRequest>{};
+    for (final request in [...current, ...incoming]) {
+      byId[request.id.toString()] = request;
+    }
+    return byId.values.toList();
+  }
+
+  Future<void> accept(String id, {double? serviceAmount}) async {
     try {
-      final updated = await _service.acceptRequest(id);
+      final updated = await _service.acceptRequest(id, serviceAmount: serviceAmount);
       state = state.copyWith(
         availableRequests: state.availableRequests
             .where((r) => r.id.toString() != id)

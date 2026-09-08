@@ -52,9 +52,56 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
 
   Future<void> _acceptRequest() async {
     if (_request == null) return;
+    final controller = TextEditingController(
+      text: (_request!.serviceAmount > 0)
+          ? _request!.serviceAmount.toStringAsFixed(0)
+          : '',
+    );
+    final double? amount = await showDialog<double>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Accept Request'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Enter your service amount (₹)'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                hintText: 'e.g. 500',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final value = double.tryParse(controller.text.trim());
+              if (value == null || value <= 0) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Please enter a valid amount.')),
+                );
+                return;
+              }
+              Navigator.pop(context, value);
+            },
+            child: const Text('Accept'),
+          ),
+        ],
+      ),
+    );
+    if (amount == null) return;
+
     await ref
         .read(serviceRequestProvider.notifier)
-        .accept(_request!.id.toString());
+        .accept(_request!.id.toString(), serviceAmount: amount);
     await _loadRequest();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

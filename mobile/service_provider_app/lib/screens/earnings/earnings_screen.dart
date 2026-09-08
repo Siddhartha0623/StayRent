@@ -214,10 +214,11 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
   Widget _buildWalletSection() {
     final walletState = ref.watch(walletProvider);
     final summary = walletState.summary;
+    final hasBalance = summary.balance > 0;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
@@ -234,83 +235,98 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.account_balance_wallet,
-                  color: AppColors.primary, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                'Wallet',
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.account_balance_wallet,
+                  color: AppColors.primary,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Wallet',
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Available to Withdraw',
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    Text(
-                      formatCurrency(summary.balance),
-                      style: GoogleFonts.poppins(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
-                ),
+          const SizedBox(height: 20),
+          Text(
+            'Available to Withdraw',
+            style: GoogleFonts.poppins(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatCurrency(summary.balance),
+              style: GoogleFonts.poppins(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
               ),
-              if (summary.pendingAmount > 0) ...[
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.pending.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '₹${summary.pendingAmount.toStringAsFixed(0)} pending',
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.pending,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
-              ElevatedButton.icon(
-                onPressed: () => context.push('/withdraw'),
-                icon: const Icon(Icons.send, size: 16),
-                label: Text(
+            ),
+          ),
+          if (summary.pendingAmount > 0) ...[
+            const SizedBox(height: 10),
+            _buildPendingPill(summary.pendingAmount),
+          ],
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: hasBalance ? () => context.push('/withdraw') : null,
+              icon: const Icon(Icons.send, size: 18),
+              label: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Text(
                   'Withdraw Money',
                   style: GoogleFonts.poppins(
-                      fontWeight: FontWeight.w600, fontSize: 13),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
                 ),
               ),
-            ],
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: AppColors.primary.withOpacity(0.35),
+                disabledForegroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
           ),
-          const SizedBox(height: 12),
+          if (!hasBalance) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Withdrawals can be requested once you have available balance',
+              style: GoogleFonts.poppins(
+                fontSize: 11,
+                color: AppColors.textHint,
+              ),
+            ),
+          ],
+          const SizedBox(height: 20),
+          const Divider(height: 1, color: AppColors.divider),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
@@ -320,35 +336,58 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                   AppColors.success,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 16),
               Expanded(
                 child: _buildWalletMiniStat(
                   'Total Withdrawn',
                   formatCurrency(summary.totalWithdrawn),
-                  AppColors.textSecondary,
+                  AppColors.textPrimary,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () => context.push('/withdrawal-history'),
-            child: Row(
-              children: [
-                Text(
-                  'View Withdrawal History',
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w500,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'View Withdrawal History',
+                      style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                Icon(Icons.chevron_right, size: 18, color: AppColors.primary),
-              ],
+                  Icon(Icons.chevron_right, size: 20, color: AppColors.primary),
+                ],
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPendingPill(double amount) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.pending.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        '₹${amount.toStringAsFixed(0)} pending',
+        style: GoogleFonts.poppins(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.pending,
+        ),
       ),
     );
   }
@@ -544,17 +583,24 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
       children: [
         Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: GoogleFonts.poppins(
-            fontSize: 12,
+            fontSize: 11,
             color: AppColors.textSecondary,
           ),
         ),
-        Text(
-          value,
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: color,
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: GoogleFonts.poppins(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
           ),
         ),
       ],

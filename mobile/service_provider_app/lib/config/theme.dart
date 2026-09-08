@@ -25,6 +25,9 @@ class AppColors {
   static const Color textLight = Colors.white;
   static const Color divider = Color(0xFFE2E8F0);
   static const Color border = Color(0xFFCBD5E1);
+  static const Color textPrimaryLight = Color(0xFF1E293B);
+  static const Color textHintLight = Color(0xFF94A3B8);
+  static const Color borderLight = Color(0xFFE2E8F0);
 
   static const Color pending = Color(0xFFF59E0B);
   static const Color accepted = Color(0xFF3B82F6);

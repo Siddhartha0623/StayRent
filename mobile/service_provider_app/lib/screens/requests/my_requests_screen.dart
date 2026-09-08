@@ -39,7 +39,7 @@ class _MyRequestsScreenState extends ConsumerState<MyRequestsScreen>
     super.initState();
     _tabController = TabController(length: _tabs.length, vsync: this);
     _tabController.addListener(_onTabChanged);
-    _loadRequests(_tabStatuses[0]);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadRequests(_tabStatuses[0]));
   }
 
   void _onTabChanged() {

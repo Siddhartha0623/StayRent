@@ -20,9 +20,9 @@ class Message {
       id: json['id'] ?? 0,
       senderId: json['sender'] ?? json['sender_id'] ?? 0,
       receiverId: json['receiver'] ?? json['receiver_id'] ?? 0,
-      content: json['content'] ?? '',
+      content: json['message'] ?? json['content'] ?? '',
       createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'])
+          ? (DateTime.tryParse(json['created_at']) ?? DateTime.now())
           : DateTime.now(),
       isRead: json['is_read'] ?? false,
     );

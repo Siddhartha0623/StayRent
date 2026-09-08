@@ -27,7 +27,8 @@ import '../screens/help/help_support_screen.dart';
 import '../providers/auth_provider.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
-final GlobalKey<NavigatorState> _shellNavigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<NavigatorState> _shellNavigatorKey =
+    GlobalKey<NavigatorState>();
 
 final routerProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authProvider);
@@ -155,7 +156,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => ChatScreen(
           conversationId: state.pathParameters['id']!,
           receiverName: state.uri.queryParameters['name'] ?? 'Chat',
-          receiverId: int.tryParse(state.uri.queryParameters['receiverId'] ?? ''),
+          receiverId:
+              int.tryParse(state.uri.queryParameters['receiverId'] ?? ''),
         ),
       ),
       GoRoute(

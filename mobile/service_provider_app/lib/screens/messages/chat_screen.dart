@@ -31,9 +31,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void initState() {
     super.initState();
     _receiverId = widget.receiverId;
-    ref.read(messageProvider.notifier).fetchMessages(
-          int.parse(widget.conversationId),
-        );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(messageProvider.notifier).fetchMessages(
+            int.parse(widget.conversationId),
+          );
+    });
   }
 
   @override

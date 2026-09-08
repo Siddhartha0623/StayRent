@@ -21,7 +21,9 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(reviewProvider.notifier).fetchReviews(refresh: true);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => ref.read(reviewProvider.notifier).fetchReviews(refresh: true),
+    );
     _scrollController.addListener(_onScroll);
   }
 

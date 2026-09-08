@@ -22,18 +22,23 @@ class Conversation {
   });
 
   factory Conversation.fromJson(Map<String, dynamic> json) {
+    final otherId = json['other_user_id'] ?? json['receiver_id'] ?? json['sender_id'] ?? 0;
     return Conversation(
       id: json['id'] ?? 0,
-      participantId: json['participant_id'] ?? 0,
-      participantName: json['participant_name'] ?? 'User',
-      participantImage: json['participant_image'],
+      participantId: json['participant_id'] ?? (otherId is int ? otherId : 0),
+      participantName: json['participant_name'] ?? json['other_user_name'] ?? 'User',
+      participantImage: json['participant_image'] ?? json['other_user_photo'],
       lastMessage: json['last_message'] ?? '',
       lastMessageTime: json['last_message_time'] != null
-          ? DateTime.parse(json['last_message_time'])
-          : DateTime.now(),
+          ? (DateTime.tryParse(json['last_message_time']) ?? DateTime.now())
+          : json['last_message_at'] != null
+              ? (DateTime.tryParse(json['last_message_at']) ?? DateTime.now())
+              : DateTime.now(),
       unreadCount: json['unread_count'] ?? 0,
       propertyId: json['property_id'],
-      propertyTitle: json['property_title'],
+      propertyTitle: json['property_title'] ?? json['property'] is Map<String, dynamic>
+          ? (json['property'] as Map<String, dynamic>)['title']
+          : null,
     );
   }
 

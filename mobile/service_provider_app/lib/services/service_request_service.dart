@@ -22,9 +22,7 @@ class ServiceRequestService {
       queryParameters: queryParams.isNotEmpty ? queryParams : null,
     );
 
-    final data = response.data;
-    final results = data is Map<String, dynamic> ? data['results'] ?? [] : data;
-    return (results as List).map((json) => ServiceRequest.fromJson(json)).toList();
+    return _extractList(_api.extractData(response));
   }
 
   Future<List<ServiceRequest>> getMyRequests({String? status, int page = 1}) async {
@@ -36,22 +34,39 @@ class ServiceRequestService {
       queryParameters: queryParams,
     );
 
-    final data = response.data;
-    final results = data is Map<String, dynamic> ? data['results'] ?? [] : data;
-    return (results as List).map((json) => ServiceRequest.fromJson(json)).toList();
+    return _extractList(_api.extractData(response));
+  }
+
+  List<ServiceRequest> _extractList(dynamic data) {
+    final dynamic results;
+    if (data is List) {
+      results = data;
+    } else if (data is Map<String, dynamic>) {
+      results = data['items'] ?? data['results'] ?? <dynamic>[];
+    } else {
+      results = <dynamic>[];
+    }
+    return (results as List)
+        .map((json) => ServiceRequest.fromJson(json is Map<String, dynamic> ? json : <String, dynamic>{}))
+        .toList();
   }
 
   Future<ServiceRequest> getRequestDetail(String id) async {
     final response = await _api.get(ApiConstants.serviceRequestById(id));
-    return ServiceRequest.fromJson(response.data);
+    final data = _api.extractData(response);
+    return ServiceRequest.fromJson(data is Map<String, dynamic> ? data : <String, dynamic>{});
   }
 
-  Future<ServiceRequest> acceptRequest(String id) async {
+  Future<ServiceRequest> acceptRequest(String id, {double? serviceAmount}) async {
     final response = await _api.post(
       ApiConstants.acceptRequest,
-      data: {'id': id},
+      data: {
+        'id': id,
+        if (serviceAmount != null) 'service_amount': serviceAmount,
+      },
     );
-    return ServiceRequest.fromJson(response.data);
+    final data = _api.extractData(response);
+    return ServiceRequest.fromJson(data is Map<String, dynamic> ? data : <String, dynamic>{});
   }
 
   Future<ServiceRequest> completeRequest(String id) async {
@@ -59,7 +74,8 @@ class ServiceRequestService {
       ApiConstants.completeRequest,
       data: {'id': id},
     );
-    return ServiceRequest.fromJson(response.data);
+    final data = _api.extractData(response);
+    return ServiceRequest.fromJson(data is Map<String, dynamic> ? data : <String, dynamic>{});
   }
 
   Future<ServiceRequest> cancelRequest(String id) async {
@@ -67,6 +83,7 @@ class ServiceRequestService {
       ApiConstants.cancelRequest,
       data: {'id': id},
     );
-    return ServiceRequest.fromJson(response.data);
+    final data = _api.extractData(response);
+    return ServiceRequest.fromJson(data is Map<String, dynamic> ? data : <String, dynamic>{});
   }
 }

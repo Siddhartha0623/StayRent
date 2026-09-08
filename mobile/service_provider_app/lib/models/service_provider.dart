@@ -59,7 +59,8 @@ class ServiceProvider {
       isAvailable: json['is_available'] ?? true,
       rating: (json['rating'] ?? 0.0).toDouble(),
       totalReviews: json['total_reviews'] ?? 0,
-      totalServicesCompleted: json['total_services_completed'] ?? 0,
+      totalServicesCompleted:
+          json['total_services_completed'] ?? json['total_completed'] ?? 0,
       userFirstName: json['user_first_name'],
       userLastName: json['user_last_name'],
       userProfileImage: json['user_profile_image'],

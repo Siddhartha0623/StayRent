@@ -15,10 +15,14 @@ class MessageService {
 
   Future<List<Conversation>> getConversations() async {
     final response = await _api.get(ApiConstants.conversations);
-    final data = response.data;
-    final results = data is Map<String, dynamic> ? data['results'] ?? [] : data;
+    final data = _api.extractData(response);
+    final results = data is List
+        ? data
+        : data is Map<String, dynamic>
+            ? data['items'] ?? data['results'] ?? <dynamic>[]
+            : <dynamic>[];
     return (results as List)
-        .map((json) => Conversation.fromJson(json))
+        .map((json) => Conversation.fromJson(json is Map<String, dynamic> ? json : <String, dynamic>{}))
         .toList();
   }
 
@@ -27,10 +31,14 @@ class MessageService {
       ApiConstants.conversationMessages(conversationId.toString()),
       queryParameters: {'page': page},
     );
-    final data = response.data;
-    final results = data is Map<String, dynamic> ? data['results'] ?? [] : data;
+    final data = _api.extractData(response);
+    final results = data is List
+        ? data
+        : data is Map<String, dynamic>
+            ? data['items'] ?? data['results'] ?? <dynamic>[]
+            : <dynamic>[];
     return (results as List)
-        .map((json) => Message.fromJson(json))
+        .map((json) => Message.fromJson(json is Map<String, dynamic> ? json : <String, dynamic>{}))
         .toList();
   }
 
@@ -40,17 +48,24 @@ class MessageService {
     int? propertyId,
   }) async {
     final payload = <String, dynamic>{
-      'receiver': receiverId,
-      'content': content,
+      'receiver_id': receiverId,
+      'message': content,
     };
     if (propertyId != null) {
-      payload['property'] = propertyId;
+      payload['property_id'] = propertyId;
     }
 
     final response = await _api.post(
       ApiConstants.sendMessage,
       data: payload,
     );
-    return Message.fromJson(response.data);
+    _api.extractData(response);
+    return Message.fromJson(<String, dynamic>{
+      'id': 0,
+      'sender_id': 0,
+      'receiver_id': receiverId,
+      'message': content,
+      'is_read': true,
+    });
   }
 }
