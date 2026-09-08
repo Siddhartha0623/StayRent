@@ -238,7 +238,7 @@
         for (var i = 0; i < items.length; i++) {
           var f = items[i];
           var img = f.property.primary_image
-            ? '<img src="' + escapeHtml(f.property.primary_image) + '" alt="" loading="lazy">'
+            ? '<img src="' + escapeHtml(f.property.primary_image) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
             : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#818cf8;"><i class="fas fa-house-chimney"></i></div>';
           html += '<div class="fav-tile">' +
             '<div class="fav-tile-img">' + img + "</div>" +

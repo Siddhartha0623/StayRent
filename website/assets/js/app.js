@@ -821,7 +821,7 @@ document.addEventListener('DOMContentLoaded', function() {
         var p = items[i];
 
         var imageHtml = p.primary_image
-          ? '<img src="' + escapeHtml(p.primary_image) + '" alt="' + escapeHtml(p.title) + '">'
+          ? '<img src="' + escapeHtml(p.primary_image) + '" alt="' + escapeHtml(p.title) + '" loading="lazy" onerror="this.style.display=\'none\'">'
           : '<i class="fas fa-home"></i>';
 
         var badgeHtml = p.is_featured

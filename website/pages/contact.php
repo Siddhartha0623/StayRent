@@ -9,8 +9,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>document.documentElement.setAttribute('data-theme','dark');</script>
   <link rel="stylesheet" href="/assets/css/premium.css?v=5">
-  <link rel="stylesheet" href="/assets/css/page.css?v=1">
+  <link rel="stylesheet" href="/assets/css/page.css?v=3">
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0B1020; color: #e2e8f0; overflow-x: hidden; }
@@ -107,7 +108,7 @@
               </div>
               <div class="form-group">
                 <label for="subject">Subject</label>
-                <select id="subject" name="subject" required>
+                <select id="subject" name="subject" required class="cd-sr" style="display:none!important" tabindex="-1" aria-hidden="true" disabled>
                   <option value="">Select a subject</option>
                   <option value="general">General Inquiry</option>
                   <option value="support">Technical Support</option>
@@ -116,6 +117,24 @@
                   <option value="feedback">Feedback</option>
                   <option value="report">Report an Issue</option>
                 </select>
+                <input type="hidden" id="subjectHidden" name="subject">
+                <div class="cd-select" id="subjectSelect">
+                  <button type="button" class="cd-trigger" id="subjectTrigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Subject">
+                    <span class="cd-trigger-text">Select a subject</span>
+                    <i class="fas fa-chevron-down cd-chevron" aria-hidden="true"></i>
+                  </button>
+                  <div class="cd-options" id="subjectOptions" role="listbox" aria-label="Subject">
+                    <div class="cd-list">
+                      <button type="button" class="cd-option sel" role="option" aria-selected="true" data-value=""><i class="fas fa-check cd-check" aria-hidden="true"></i>Select a subject</button>
+                      <button type="button" class="cd-option" role="option" aria-selected="false" data-value="general"><i class="fas fa-check cd-check" aria-hidden="true"></i>General Inquiry</button>
+                      <button type="button" class="cd-option" role="option" aria-selected="false" data-value="support"><i class="fas fa-check cd-check" aria-hidden="true"></i>Technical Support</button>
+                      <button type="button" class="cd-option" role="option" aria-selected="false" data-value="billing"><i class="fas fa-check cd-check" aria-hidden="true"></i>Billing Question</button>
+                      <button type="button" class="cd-option" role="option" aria-selected="false" data-value="partnership"><i class="fas fa-check cd-check" aria-hidden="true"></i>Partnership</button>
+                      <button type="button" class="cd-option" role="option" aria-selected="false" data-value="feedback"><i class="fas fa-check cd-check" aria-hidden="true"></i>Feedback</button>
+                      <button type="button" class="cd-option" role="option" aria-selected="false" data-value="report"><i class="fas fa-check cd-check" aria-hidden="true"></i>Report an Issue</button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
             <div class="form-group">
@@ -267,5 +286,142 @@
   <script src="/assets/js/premium.js"></script>
   <script src="/assets/js/page.js"></script>
   <script src="/assets/js/social-links.js?v=2"></script>
+  <script>
+  /* ─── Custom accessible subject dropdown (Contact Us) ─── */
+  (function () {
+    function q(s, p) { return (p || document).querySelector(s); }
+
+    var select = q("#subject");
+    var hidden = q("#subjectHidden");
+    var root = q("#subjectSelect");
+    var trigger = q("#subjectTrigger");
+    var optionsBox = q("#subjectOptions");
+    var triggerText = q(".cd-trigger-text", trigger);
+    var options = optionsBox ? Array.prototype.slice.call(optionsBox.querySelectorAll(".cd-option")) : [];
+    var selIndex = 0;
+
+    if (!select || !root || !trigger || !optionsBox || !options.length) return;
+
+    function syncVisual() {
+      var v = select.value;
+      var changed = false;
+      for (var i = 0; i < options.length; i++) {
+        var on = options[i].getAttribute("data-value") === v;
+        if (on) selIndex = i;
+        options[i].classList.toggle("sel", on);
+        options[i].setAttribute("aria-selected", on ? "true" : "false");
+        var checked = q(".cd-check", options[i]);
+        if (checked) checked.style.visibility = on ? "visible" : "hidden";
+        if (on) { triggerText.textContent = options[i].textContent; changed = true; }
+      }
+      if (!changed) { triggerText.textContent = options[0].textContent; selIndex = 0; }
+      trigger.setAttribute("aria-invalid", v ? "false" : "true");
+      root.classList.toggle("error", !v);
+    }
+
+    function open() {
+      optionsBox.classList.add("open");
+      root.classList.add("open");
+      trigger.setAttribute("aria-expanded", "true");
+      var active = options[selIndex];
+      options.forEach(function (o) { o.classList.remove("hover"); });
+      active.classList.add("hover");
+      if (active.scrollIntoView && active.scrollIntoView instanceof Function) {
+        active.scrollIntoView({ block: "nearest" });
+      }
+    }
+
+    function close() {
+      optionsBox.classList.remove("open");
+      root.classList.remove("open");
+      trigger.setAttribute("aria-expanded", "false");
+    }
+
+    function toggle() {
+      if (root.classList.contains("open")) close();
+      else open();
+    }
+
+    function pick(opt, focus) {
+      select.disabled = false;
+      select.value = opt.getAttribute("data-value");
+      select.disabled = true;
+      syncVisual();
+      close();
+      if (focus === false) return;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      trigger.focus();
+    }
+
+    trigger.addEventListener("click", function (e) {
+      e.stopPropagation();
+      toggle();
+    });
+    trigger.addEventListener("keydown", function (e) {
+      if (root.classList.contains("open")) {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          if (selIndex < options.length - 1) { selIndex++; }
+          var o = options[selIndex];
+          options.forEach(function (x) { x.classList.remove("hover"); });
+          o.classList.add("hover");
+          o.scrollIntoView({ block: "nearest" });
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          if (selIndex > 0) { selIndex--; }
+          var p = options[selIndex];
+          options.forEach(function (x) { x.classList.remove("hover"); });
+          p.classList.add("hover");
+          p.scrollIntoView({ block: "nearest" });
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          close();
+        } else if (e.key === "Tab") {
+          close();
+        }
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        open();
+      }
+    });
+
+    options.forEach(function (opt) {
+      opt.addEventListener("click", function (e) {
+        e.stopPropagation();
+        pick(opt, true);
+      });
+      opt.addEventListener("pointerover", function () {
+        options.forEach(function (x) { x.classList.remove("hover"); });
+        opt.classList.add("hover");
+      });
+      opt.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(opt, true); }
+        else if (e.key === "Escape") { close(); trigger.focus(); }
+        else if (e.key === "Tab") { pick(opt, false); }
+      });
+    });
+
+    document.addEventListener("pointerdown", function (e) {
+      if (root.contains(e.target)) return;
+      close();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") close();
+    });
+
+    var form = select.form;
+    if (form) {
+      form.addEventListener("reset", function () {
+        select.disabled = false;
+        setTimeout(function () {
+          select.disabled = true;
+          syncVisual();
+        }, 0);
+      });
+    }
+
+    syncVisual();
+  })();
+  </script>
 </body>
 </html>

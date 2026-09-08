@@ -1,44 +1,51 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StayRent — Find Your Perfect Stay Near Campus</title>
+  <title>StayRent � Find Your Perfect Stay Near Campus</title>
   <meta name="description" content="StayRent helps students find verified PGs, hostels, and apartments near their college. Safe, affordable, broker-free.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/assets/css/premium.css?v=11">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=15">
   <style>
     /* Critical inline styles - guarantees base look even if external CSS fails */
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #0F172A;
-      color: #e2e8f0;
       overflow-x: hidden;
+    }
+    :root:not([data-theme="dark"]) body {
+      background: #F1F4F9;
+      color: #1E293B;
     }
     a { text-decoration: none; color: inherit; }
     ul { list-style: none; }
     .navbar {
       position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
       height: 76px; display: flex; align-items: center;
-      background: rgba(15,23,42,0.55);
       backdrop-filter: blur(18px) saturate(150%);
       -webkit-backdrop-filter: blur(18px) saturate(150%);
-      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    :root:not([data-theme="dark"]) .navbar {
+      background: rgba(255,255,255,0.72);
+      border-bottom: 1px solid rgba(15,23,42,0.08);
     }
     .nav-inner {
       width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px;
       display: flex; align-items: center; justify-content: space-between;
     }
-    .nav-brand { display: flex; align-items: center; gap: 8px; font-size: 1.25rem; font-weight: 700; color: #fff; }
+    .nav-brand { display: flex; align-items: center; gap: 8px; font-size: 1.25rem; font-weight: 700; }
+    :root:not([data-theme="dark"]) .nav-brand { color: #0F172A; }
     .nav-icon { color: #4F46E5; font-size: 1.1rem; }
     .brand-accent { color: #4F46E5; }
     .nav-links { display: flex; gap: 32px; }
-    .nav-links a { font-size: 0.875rem; font-weight: 500; color: #94a3b8; }
+    .nav-links a { font-size: 0.875rem; font-weight: 500; }
+    :root:not([data-theme="dark"]) .nav-links a { color: #475569; }
     .nav-actions { display: flex; gap: 12px; }
+    .nav-actions-wrap { display: flex; align-items: center; gap: 12px; }
     .hero {
       min-height: 100vh; display: flex; align-items: center;
       padding: 120px 40px 80px; position: relative; overflow: hidden;
@@ -50,7 +57,8 @@
     }
     @media (max-width: 1024px) { .hero-layout { grid-template-columns: 1fr; } }
     .hero-left { position: relative; z-index: 2; }
-    .hero-line { display: block; font-size: 4.5rem; font-weight: 800; line-height: 1.05; color: #fff; }
+    .hero-line { display: block; font-size: 4.5rem; font-weight: 800; line-height: 1.05; }
+    :root:not([data-theme="dark"]) .hero-line { color: #0F172A; }
     @media (max-width: 1024px) { .hero-line { font-size: 3rem; } }
     @media (max-width: 640px) { .hero-line { font-size: 2.25rem; } }
     .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
@@ -75,9 +83,15 @@
       <li><a href="#about">About</a></li>
       <li><a href="#contact">Contact</a></li>
     </ul>
-    <div class="nav-actions">
-      <a href="#" class="btn-glass btn-sm" data-modal="login">Sign In</a>
-      <a href="/register.php" class="btn-primary btn-sm">Get Started</a>
+    <div class="nav-actions-wrap">
+      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle dark mode" title="Toggle dark mode">
+        <i class="fas fa-sun icon-sun"></i>
+        <i class="fas fa-moon icon-moon"></i>
+      </button>
+      <div class="nav-actions">
+        <a href="#" class="btn-glass btn-sm" data-modal="login">Sign In</a>
+        <a href="/register.php" class="btn-primary btn-sm">Get Started</a>
+      </div>
     </div>
     <button class="nav-toggle" id="navToggle" aria-label="Toggle menu"><i class="fas fa-bars"></i></button>
   </div>
@@ -91,6 +105,10 @@
     <a href="#about">About</a>
     <a href="#contact">Contact</a>
     <div class="nav-actions-mobile">
+      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle dark mode" title="Toggle dark mode">
+        <i class="fas fa-sun icon-sun"></i>
+        <i class="fas fa-moon icon-moon"></i>
+      </button>
       <a href="#" class="btn-glass btn-sm" data-modal="login">Sign In</a>
       <a href="/register.php" class="btn-primary btn-sm">Get Started</a>
     </div>
@@ -285,14 +303,13 @@
   <div class="carousel-wrap">
     <div class="carousel" id="propCarousel">
       <div class="carousel-track" id="carouselTrack">
-        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#4F46E5,#7C3AED)"><i class="fas fa-bed"></i></div><div class="prop-body"><h4>Cozy PG near IIT Delhi</h4><p>&#x20B9;8,500/mo - 2.3 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.8</span></div></div>
-        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#2DD4BF,#0D9488)"><i class="fas fa-building"></i></div><div class="prop-body"><h4>1 BHK in Koramangala</h4><p>&#x20B9;12,000/mo - 1.1 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.6</span></div></div>
-        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#FF6B6B,#DC2626)"><i class="fas fa-hotel"></i></div><div class="prop-body"><h4>Hostel near Pune Uni</h4><p>&#x20B9;5,200/mo - 0.8 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.9</span></div></div>
-        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#FFB020,#EA580C)"><i class="fas fa-city"></i></div><div class="prop-body"><h4>Studio in HSR Layout</h4><p>&#x20B9;15,000/mo - 2.8 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.7</span></div></div>
-        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#8B5CF6,#6D28D9)"><i class="fas fa-door-open"></i></div><div class="prop-body"><h4>Single Room near Christ</h4><p>&#x20B9;6,500/mo - 0.5 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.9</span></div></div>
-        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#0EA5E9,#0369A1)"><i class="fas fa-users"></i></div><div class="prop-body"><h4>Shared Room in Powai</h4><p>&#x20B9;4,200/mo - 1.5 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.5</span></div></div>
-        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#4F46E5,#7C3AED)"><i class="fas fa-bed"></i></div><div class="prop-body"><h4>Cozy PG near IIT Delhi</h4><p>&#x20B9;8,500/mo - 2.3 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.8</span></div></div>
-        <div class="prop-card"><div class="prop-img" style="background:linear-gradient(135deg,#2DD4BF,#0D9488)"><i class="fas fa-building"></i></div><div class="prop-body"><h4>1 BHK in Koramangala</h4><p>&#x20B9;12,000/mo - 1.1 km</p><span class="prop-badge"><i class="fas fa-star"></i> 4.6</span></div></div>
+        <div class="prop-card featured-empty" id="featuredEmpty">
+          <div class="featured-empty-inner">
+            <i class="fas fa-home"></i>
+            <h4>No featured properties yet</h4>
+            <p>Be the first to list a property and it will appear here.</p>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -352,7 +369,7 @@
       <div class="about-left">
         <span class="sec-badge">About Us</span>
         <h2 class="about-title">India's Trusted Rental Platform for Students &amp; Young Professionals</h2>
-        <p class="about-text">StayRent is a student-first rental platform designed to make finding safe, affordable, and verified accommodation effortless. Whether you need a PG, hostel room, shared apartment, or a full flat near your college or workplace, StayRent connects you directly with verified owners — no brokers, no hidden fees.</p>
+        <p class="about-text">StayRent is a student-first rental platform designed to make finding safe, affordable, and verified accommodation effortless. Whether you need a PG, hostel room, shared apartment, or a full flat near your college or workplace, StayRent connects you directly with verified owners � no brokers, no hidden fees.</p>
         <p class="about-text">We believe every student deserves a home they can trust. That's why every property on StayRent goes through a rigorous verification process, and every owner is identity-checked before listing. Our transparent pricing model ensures you always know what you're paying for, with zero or low brokerage depending on the listing.</p>
         <div class="about-highlights">
           <div class="about-hl"><i class="fas fa-shield-halved"></i> 100% Verified Properties</div>
@@ -450,7 +467,7 @@
               </div>
               <div class="form-group">
                 <label for="contactSubject">Subject *</label>
-                <select id="contactSubject" class="form-input" required>
+                <select id="contactSubject" class="form-input cdHP-sr" style="display:none!important" tabindex="-1" aria-hidden="true" disabled required>
                   <option value="">Select a subject</option>
                   <option value="general">General Inquiry</option>
                   <option value="support">Technical Support</option>
@@ -459,6 +476,24 @@
                   <option value="feedback">Feedback</option>
                   <option value="report">Report an Issue</option>
                 </select>
+                <input type="hidden" id="contactSubjectHidden" name="subject">
+                <div class="cdHP" id="contactSubjectSelect">
+                  <button type="button" class="cdHP-trigger" id="contactSubjectTrigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Subject">
+                    <span class="cdHP-trigger-text">Select a subject</span>
+                    <i class="fas fa-chevron-down cdHP-chevron" aria-hidden="true"></i>
+                  </button>
+                  <div class="cdHP-options" id="contactSubjectOptions" role="listbox" aria-label="Subject">
+                    <div class="cdHP-list">
+                      <button type="button" class="cdHP-option sel" role="option" aria-selected="true" data-value=""><i class="fas fa-check cdHP-check" aria-hidden="true"></i>Select a subject</button>
+                      <button type="button" class="cdHP-option" role="option" aria-selected="false" data-value="general"><i class="fas fa-check cdHP-check" aria-hidden="true"></i>General Inquiry</button>
+                      <button type="button" class="cdHP-option" role="option" aria-selected="false" data-value="support"><i class="fas fa-check cdHP-check" aria-hidden="true"></i>Technical Support</button>
+                      <button type="button" class="cdHP-option" role="option" aria-selected="false" data-value="billing"><i class="fas fa-check cdHP-check" aria-hidden="true"></i>Billing Question</button>
+                      <button type="button" class="cdHP-option" role="option" aria-selected="false" data-value="partnership"><i class="fas fa-check cdHP-check" aria-hidden="true"></i>Partnership</button>
+                      <button type="button" class="cdHP-option" role="option" aria-selected="false" data-value="feedback"><i class="fas fa-check cdHP-check" aria-hidden="true"></i>Feedback</button>
+                      <button type="button" class="cdHP-option" role="option" aria-selected="false" data-value="report"><i class="fas fa-check cdHP-check" aria-hidden="true"></i>Report an Issue</button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
             <div class="form-group">
@@ -548,11 +583,95 @@
 
 <script src="/assets/js/avatar.js?v=1"></script>
 <script src="/assets/js/route.js?v=1"></script>
-<script src="/assets/js/premium.js?v=2"></script>
+<script src="/assets/js/premium.js?v=3"></script>
 <script src="/assets/js/profile-card.js?v=1"></script>
 <script src="/assets/js/bg-animation.js"></script>
 <script src="/assets/js/social-links.js?v=2"></script>
 <script src="/assets/js/contact-form.js?v=1"></script>
+  <script>
+  (function () {
+    function q(s, p) { return (p || document).querySelector(s); }
+    var select = q("#contactSubject");
+    var hidden = q("#contactSubjectHidden");
+    var root = q("#contactSubjectSelect");
+    var trigger = q("#contactSubjectTrigger");
+    var box = q("#contactSubjectOptions");
+    var tText = trigger ? q(".cdHP-trigger-text", trigger) : null;
+    var options = box ? Array.prototype.slice.call(box.querySelectorAll(".cdHP-option")) : [];
+    var selIndex = 0;
+    if (!select || !root || !trigger || !box || !tText || !options.length) return;
+
+    function sync() {
+      var v = select.value;
+      if (hidden) hidden.value = v;
+      var changed = false;
+      for (var i = 0; i < options.length; i++) {
+        var on = options[i].getAttribute("data-value") === v;
+        if (on) { selIndex = i; tText.textContent = options[i].textContent; changed = true; }
+        options[i].classList.toggle("sel", on);
+        options[i].setAttribute("aria-selected", on ? "true" : "false");
+        var c = q(".cdHP-check", options[i]);
+        if (c) c.style.visibility = on ? "visible" : "hidden";
+      }
+      if (!changed) { tText.textContent = options[0].textContent; selIndex = 0; }
+      trigger.setAttribute("aria-invalid", v ? "false" : "true");
+      root.classList.toggle("error", !v);
+    }
+    function open() {
+      box.classList.add("open");
+      root.classList.add("open");
+      trigger.setAttribute("aria-expanded", "true");
+      options.forEach(function (o) { o.classList.remove("hover"); });
+      options[selIndex].classList.add("hover");
+      try { options[selIndex].scrollIntoView({ block: "nearest" }); } catch (e) {}
+    }
+    function close() {
+      box.classList.remove("open");
+      root.classList.remove("open");
+      trigger.setAttribute("aria-expanded", "false");
+    }
+    function toggle() { if (root.classList.contains("open")) close(); else open(); }
+    function pick(opt, refocus) {
+      select.disabled = false;
+      select.value = opt.getAttribute("data-value");
+      select.disabled = true;
+      sync();
+      close();
+      if (refocus === false) return;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      trigger.focus();
+    }
+    trigger.addEventListener("click", function (e) { e.stopPropagation(); toggle(); });
+    trigger.addEventListener("keydown", function (e) {
+      if (root.classList.contains("open")) {
+        if (e.key === "ArrowDown") { e.preventDefault(); if (selIndex < options.length - 1) selIndex++; options.forEach(function (x) { x.classList.remove("hover"); }); options[selIndex].classList.add("hover"); try { options[selIndex].scrollIntoView({ block: "nearest" }); } catch (err) {} }
+        else if (e.key === "ArrowUp") { e.preventDefault(); if (selIndex > 0) selIndex--; options.forEach(function (x) { x.classList.remove("hover"); }); options[selIndex].classList.add("hover"); try { options[selIndex].scrollIntoView({ block: "nearest" }); } catch (err) {} }
+        else if (e.key === "Escape") { e.preventDefault(); close(); }
+        else if (e.key === "Tab") { close(); }
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(); }
+    });
+    options.forEach(function (opt) {
+      opt.addEventListener("click", function (e) { e.stopPropagation(); pick(opt, true); });
+      opt.addEventListener("pointerover", function () { options.forEach(function (x) { x.classList.remove("hover"); }); opt.classList.add("hover"); });
+      opt.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(opt, true); }
+        else if (e.key === "Escape") { close(); trigger.focus(); }
+        else if (e.key === "Tab") { pick(opt, false); }
+      });
+    });
+    document.addEventListener("pointerdown", function (e) { if (!root.contains(e.target)) close(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+    var form = select.form;
+    if (form) {
+      form.addEventListener("reset", function () {
+        select.disabled = false;
+        setTimeout(function () { select.disabled = true; sync(); }, 0);
+      });
+    }
+    sync();
+  })();
+  </script>
+  <script>(function(){var s=document.getElementById('contactSendAnother');if(s)s.addEventListener('click',function(){(function(){var sl=document.getElementById('contactSubject');sl.disabled=false;setTimeout(function(){sl.disabled=true;var i=document.getElementById('contactSubjectHidden');if(i)i.value='';var t=document.querySelector('#contactSubjectTrigger .cdHP-trigger-text');var r=document.getElementById('contactSubjectSelect');var b=document.getElementById('contactSubjectOptions');if(t)t.textContent='Select a subject';if(r)r.classList.remove('error');var tr=document.getElementById('contactSubjectTrigger');if(tr)tr.setAttribute('aria-invalid','true');if(b)Array.prototype.forEach.call(b.querySelectorAll('.cdHP-option'),function(o){o.classList.toggle('sel',o.getAttribute('data-value')==='');o.setAttribute('aria-selected',o.getAttribute('data-value')===''?'true':'false');var c=o.querySelector('.cdHP-check');if(c)c.style.visibility=o.getAttribute('data-value')===''?'visible':'hidden';});},0);})();});})();</script>
 <script>
 (function(){
   var btn=document.getElementById('navToggle'),menu=document.getElementById('navMenuMobile');
@@ -568,6 +687,16 @@
       });
     });
   }
+
+  var themeButtons=document.querySelectorAll('[data-theme-toggle]');
+  themeButtons.forEach(function(b){
+    b.addEventListener('click',function(){
+      var htmlEl=document.documentElement;
+      var dark=htmlEl.getAttribute('data-theme')==='dark';
+      if(dark){htmlEl.removeAttribute('data-theme');localStorage.setItem('theme','light');sessionStorage.setItem('theme','light');}
+      else{htmlEl.setAttribute('data-theme','dark');localStorage.setItem('theme','dark');sessionStorage.setItem('theme','dark');}
+    });
+  });
 
   var sections=document.querySelectorAll('section[id]');
   var navLinks=document.querySelectorAll('.nav-links a[href^="#"]');

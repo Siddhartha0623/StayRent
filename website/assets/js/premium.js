@@ -216,7 +216,7 @@
     var media;
     if (p.primary_image) {
       media = '<img src="' + escapeAttr(p.primary_image) + '" alt="' + escapeAttr(p.title || "Property") +
-        '" loading="lazy" draggable="false" data-fallback-icon="' + iconCls + '"' +
+        '" loading="eager" draggable="false" data-fallback-icon="' + iconCls + '"' +
         ' onerror="window.__srPropImgFail && window.__srPropImgFail(this)">';
     } else {
       media = '<i class="fas ' + iconCls + '"></i>';
@@ -253,7 +253,7 @@
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); })
       .then(function (res) {
         if (!res.body.success || !res.body.data || res.body.data.length === 0) {
-          console.warn("[StayRent] No featured properties from API; keeping static cards.");
+          // No real (non-demo) featured properties yet - keep the empty state.
           return;
         }
         var items = res.body.data;
