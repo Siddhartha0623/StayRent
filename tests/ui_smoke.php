@@ -133,29 +133,14 @@ function pageOk(string $label, array $res, int $expected): void
 }
 
 /**
- * Generate a real PNG between PROPERTY_IMAGE_MIN_SIZE (300KB) and 1MB
- * so property photo validation passes.
+ * Generate a real, VALID PNG between PROPERTY_IMAGE_MIN_SIZE (300KB) and 1MB
+ * so property photo validation passes AND browsers render it as a proper image
+ * (not corrupted random-pixel noise). See tests/helpers/gen_placeholder.php.
  */
-function generateTestImage(string $path): string
+function generateTestImage(string $path, int $seed = 0): string
 {
-    $img = imagecreatetruecolor(560, 560);
-    for ($y = 0; $y < 560; $y++) {
-        for ($x = 0; $x < 560; $x++) {
-            imagesetpixel($img, $x, $y, imagecolorallocate($img, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255)));
-        }
-    }
-    imagepng($img, $path);
-    imagedestroy($img);
-    $size = filesize($path);
-    if ($size < 300 * 1024) {
-        // Pad with random bytes to clear the 300KB minimum (PNG magic stays first).
-        file_put_contents($path, $path, FILE_APPEND);
-        $pad = 320 * 1024 - $size;
-        if ($pad > 0) {
-            file_put_contents($path, random_bytes($pad), FILE_APPEND);
-        }
-    }
-    return $path;
+    require_once __DIR__ . '/helpers/gen_placeholder.php';
+    return sr_gen_placeholder($path, $seed);
 }
 
 // ─────────────────────────── Login sessions ───────────────────────────
@@ -454,8 +439,8 @@ $oUserId = 0;
 $pdo = null;
 
 try {
-    $pdo = new PDO('mysql:host=localhost;port=3306;dbname=stayrent;charset=utf8mb4', 'root', '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-    $pdo->prepare("INSERT INTO users (uuid, full_name, email, password_hash, role, is_verified, is_active) VALUES (:u,:n,:e,:h,'owner',1,1)")
+    $pdo = new PDO('pgsql:host=127.0.0.1;port=5432;dbname=stayrent', 'stayrent_app', 'stayrent_app_pw', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $pdo->prepare("INSERT INTO users (uuid, full_name, email, password_hash, role, is_verified, is_active) VALUES (:u,:n,:e,:h,'owner',TRUE,TRUE)")
         ->execute([':u' => $oUuid, ':n' => 'UI Smoke Owner', ':e' => $oEmail, ':h' => password_hash($oPwd, PASSWORD_DEFAULT)]);
     $oUserId = (int) $pdo->lastInsertId();
     record(true, 'owner temp account', "user id $oUserId");
@@ -535,7 +520,7 @@ if ($oUserId > 0) {
 // ─────────────────────────── Global cleanup (cancelled ui-smoke rows) ───────────────────────────
 
 try {
-    $pdo = new PDO('mysql:host=127.0.0.1;dbname=stayrent;charset=utf8mb4', 'root', '');
+    $pdo = new PDO('pgsql:host=127.0.0.1;dbname=stayrent', 'stayrent_app', 'stayrent_app_pw');
     $pdo->prepare("DELETE FROM bookings WHERE notes = 'ui-smoke'")->execute();
     $pdo->prepare("DELETE FROM complaints WHERE subject = 'Smoke test'")->execute();
     $pdo->prepare("DELETE FROM contact_messages WHERE subject = 'Smoke'")->execute();

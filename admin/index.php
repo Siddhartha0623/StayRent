@@ -11,10 +11,10 @@ $ownerCount = $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'owner'")->fe
 $spCount = $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'service_provider'")->fetchColumn();
 $totalProperties = $pdo->query("SELECT COUNT(*) FROM properties")->fetchColumn();
 $activeBookings = $pdo->query("SELECT COUNT(*) FROM bookings WHERE status IN ('confirmed','active')")->fetchColumn();
-$monthlyRevenue = $pdo->query("SELECT COALESCE(SUM(total_amount), 0) FROM bookings WHERE status IN ('confirmed','active','completed') AND MONTH(created_at) = MONTH(CURDATE()) AND YEAR(created_at) = YEAR(CURDATE())")->fetchColumn();
+$monthlyRevenue = $pdo->query("SELECT COALESCE(SUM(total_amount), 0) FROM bookings WHERE status IN ('confirmed','active','completed') AND EXTRACT(MONTH FROM created_at) = EXTRACT(MONTH FROM CURRENT_DATE) AND EXTRACT(YEAR FROM created_at) = EXTRACT(YEAR FROM CURRENT_DATE)")->fetchColumn();
 $pendingVerifications = $pdo->query("SELECT COUNT(*) FROM owner_verifications WHERE police_verification_status = 'pending'")->fetchColumn();
 $activeSubscriptions = $pdo->query("SELECT COUNT(*) FROM owner_subscriptions WHERE status = 'active'")->fetchColumn();
-$totalCommissions = $pdo->query("SELECT COALESCE(SUM(commission_amount), 0) FROM commissions WHERE status = 'completed' OR status = 'deducted'")->fetchColumn();
+$totalCommissions = $pdo->query("SELECT COALESCE(SUM(commission_amount), 0) FROM commissions WHERE status = 'deducted' OR status = 'paid'")->fetchColumn();
 $platformCommission = $totalCommissions;
 $totalMessages = $pdo->query("SELECT COUNT(*) FROM contact_messages")->fetchColumn();
 $unreadMessages = $pdo->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'unread'")->fetchColumn();

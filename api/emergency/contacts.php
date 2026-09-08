@@ -44,10 +44,22 @@ try {
     } elseif ($method === 'POST') {
         $input = getJsonInput();
 
+        $name         = trim((string) ($input['name'] ?? ''));
+        $phone        = trim((string) ($input['phone'] ?? ''));
+        $relationship = trim((string) ($input['relationship'] ?? ''));
+
         $errors = [];
-        if (empty($input['name'])) $errors['name'] = 'Name is required';
-        if (empty($input['phone'])) $errors['phone'] = 'Phone is required';
-        if (empty($input['relationship'])) $errors['relationship'] = 'Relationship is required';
+        if ($name === '') {
+            $errors['name'] = 'Name is required';
+        }
+        if ($phone === '') {
+            $errors['phone'] = 'Phone is required';
+        } elseif (!preg_match('/^[0-9+\-\s()]{7,15}$/', $phone)) {
+            $errors['phone'] = 'Please enter a valid phone number';
+        }
+        if ($relationship === '') {
+            $errors['relationship'] = 'Relationship is required';
+        }
 
         if (!empty($errors)) {
             sendValidationErrors($errors);
@@ -61,9 +73,9 @@ try {
         ");
         $stmt->execute([
             ':uid'      => $user['id'],
-            ':name'     => sanitize($input['name']),
-            ':phone'    => sanitize($input['phone']),
-            ':rel'      => sanitize($input['relationship']),
+            ':name'     => sanitize($name),
+            ':phone'    => sanitize($phone),
+            ':rel'      => sanitize($relationship),
             ':primary'  => !empty($input['is_primary']) ? 1 : 0,
             ':now'      => $now,
         ]);

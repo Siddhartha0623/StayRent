@@ -109,7 +109,7 @@ function db(): PDO
 {
     static $pdo = null;
     if ($pdo === null) {
-        $pdo = new PDO('mysql:host=localhost;port=3306;dbname=stayrent;charset=utf8mb4', 'root', '', [
+        $pdo = new PDO('pgsql:host=127.0.0.1;port=5432;dbname=stayrent', 'stayrent_app', 'stayrent_app_pw', [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
@@ -166,25 +166,10 @@ function pageOk(string $label, array $res, int $expected): void
     }
 }
 
-function generateTestImage(string $path): string
+function generateTestImage(string $path, int $seed = 0): string
 {
-    $img = imagecreatetruecolor(560, 560);
-    for ($y = 0; $y < 560; $y += 2) {
-        for ($x = 0; $x < 560; $x += 2) {
-            imagesetpixel($img, $x, $y, imagecolorallocate($img, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255)));
-        }
-    }
-    imagepng($img, $path);
-    imagedestroy($img);
-    $size = filesize($path);
-    if ($size < 300 * 1024) {
-        file_put_contents($path, $path, FILE_APPEND);
-        $pad = 320 * 1024 - $size;
-        if ($pad > 0) {
-            file_put_contents($path, random_bytes($pad), FILE_APPEND);
-        }
-    }
-    return $path;
+    require_once __DIR__ . '/helpers/gen_placeholder.php';
+    return sr_gen_placeholder($path, $seed);
 }
 
 // ─── Unique per-run identities ───────────────────────────────
@@ -399,6 +384,14 @@ $owner = registerUser([
 if ($owner && !isset($owner['error'])) {
     record(true, 'P2 owner register via OTP', "id={$owner['user']['id']}");
     $oTok = $owner['token'];
+    // Mark the freshly-created E2E owner as demo/test so it is excluded
+    // from production user-facing queries (e.g. Featured Properties).
+    try {
+        $st = db()->prepare('UPDATE users SET is_demo = TRUE WHERE id = ?');
+        $st->execute([(int) $owner['user']['id']]);
+    } catch (Exception $e) {
+        /* non-fatal */
+    }
 } else {
     record(false, 'P2 owner register via OTP', (string) ($owner['error'] ?? 'no data'));
     $oTok = '';
@@ -411,10 +404,10 @@ if ($oTok !== '') {
 }
 
 // ── Property photo validation ──────────────────────────────
-$img1 = generateTestImage("$TMP/p1.png");
-$img2 = generateTestImage("$TMP/p2.png");
-$img3 = generateTestImage("$TMP/p3.png");
-$img4 = generateTestImage("$TMP/p4.png");
+$img1 = generateTestImage("$TMP/p1.png", 1);
+$img2 = generateTestImage("$TMP/p2.png", 2);
+$img3 = generateTestImage("$TMP/p3.png", 3);
+$img4 = generateTestImage("$TMP/p4.png", 4);
 
 function propertyPayload(array $overrides = []): array
 {
