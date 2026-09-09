@@ -8,7 +8,8 @@ import '../../widgets/empty_state.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final String conversationId;
-  const ChatScreen({super.key, required this.conversationId});
+  final String? receiverId;
+  const ChatScreen({super.key, required this.conversationId, this.receiverId});
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -50,10 +51,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (text.isEmpty) return;
 
     final msgState = ref.read(messageProvider);
-    final conversation = msgState.conversations.where(
-      (c) => c.id == widget.conversationId,
-    ).firstOrNull;
-    final receiverId = conversation?.otherUserId ?? '';
+    String receiverId = widget.receiverId ?? '';
+    for (final c in msgState.conversations) {
+      if (c.id == widget.conversationId && c.otherUserId.isNotEmpty) {
+        receiverId = c.otherUserId;
+        break;
+      }
+    }
 
     _messageController.clear();
     ref.read(messageProvider.notifier).sendMessage(

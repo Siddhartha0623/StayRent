@@ -371,15 +371,9 @@ function rent_date_add_months(string $date, int $months): string
 {
     $d = new DateTime($date);
     $day = (int) $d->format('d');
-    $d->modify('+1 month');
-    $d->modify('-' . ($day - 1) . ' days');
     $d->modify("+{$months} months");
     $last = (int) $d->format('t');
-    if ($day > $last) {
-        $d->setDate((int) $d->format('Y'), (int) $d->format('n'), $last);
-    } else {
-        $d->setDate((int) $d->format('Y'), (int) $d->format('n'), $day);
-    }
+    $d->setDate((int) $d->format('Y'), (int) $d->format('n'), min($day, $last));
     return $d->format('Y-m-d');
 }
 

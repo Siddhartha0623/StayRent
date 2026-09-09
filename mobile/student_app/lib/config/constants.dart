@@ -102,7 +102,8 @@ class ApiConstants {
 
   // Messages
   static const String conversations = '/messages/conversations.php';
-  static String conversationMessages(String conversationId) => '/messages/conversation.php?id=$conversationId';
+  static const String conversationCreate = '/messages/create.php';
+  static String conversationMessages(String conversationId) => '/messages/list.php?conversation_id=$conversationId';
   static const String sendMessage = '/messages/send.php';
 
   // Reviews

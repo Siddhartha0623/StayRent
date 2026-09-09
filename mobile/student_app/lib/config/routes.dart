@@ -157,6 +157,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/chat/:id',
         builder: (context, state) => ChatScreen(
           conversationId: state.pathParameters['id']!,
+          receiverId: state.uri.queryParameters['receiverId'],
         ),
       ),
       GoRoute(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart' as latlong;
 import '../../config/theme.dart';
 import '../../config/constants.dart';
@@ -9,6 +10,7 @@ import '../../models/property.dart';
 import '../../models/review.dart';
 import '../../services/property_service.dart';
 import '../../providers/favorite_provider.dart';
+import '../../providers/message_provider.dart';
 import '../../utils/formatters.dart';
 import '../../utils/helpers.dart';
 import '../../widgets/custom_button.dart';
@@ -164,6 +166,16 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                   text: 'Book Now',
                   onPressed: () => _showBookingSheet(context),
                 ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: () => _startChat(property),
+                icon: const Icon(
+                  Icons.chat_bubble_outline,
+                  color: AppColors.primary,
+                  size: 26,
+                ),
+                tooltip: 'Message owner',
               ),
               const SizedBox(width: 8),
               IconButton(
@@ -628,6 +640,25 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _startChat(Property property) async {
+    final ownerId = property.ownerId;
+    if (ownerId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Property owner is not available'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+    final conversationId = await ref
+        .read(messageProvider.notifier)
+        .startConversation(receiverId: ownerId, propertyId: property.id);
+    if (conversationId == null) return;
+    if (!mounted) return;
+    context.push('/chat/$conversationId?receiverId=$ownerId');
   }
 
   void _showBookingSheet(BuildContext context) {

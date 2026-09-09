@@ -45,6 +45,30 @@ class MessageService {
     }
   }
 
+  Future<String> createConversation({
+    required String receiverId,
+    String? propertyId,
+  }) async {
+    try {
+      final response = await _api.post(
+        ApiConstants.conversationCreate,
+        data: {
+          'receiver_id': receiverId,
+          if (propertyId != null) 'property_id': propertyId,
+        },
+      );
+      final data = _api.extractData(response);
+      final conversationId =
+          data is Map<String, dynamic> ? data['conversation_id'] : null;
+      if (conversationId == null) {
+        throw Exception('Could not start conversation');
+      }
+      return conversationId.toString();
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   Future<Message> sendMessage({
     required String receiverId,
     String? propertyId,

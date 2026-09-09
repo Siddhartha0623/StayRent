@@ -31,6 +31,7 @@ try {
 
     $stmt = $db->prepare("
         SELECT c.*,
+               u.id AS other_user_id,
                u.full_name AS other_user_name,
                u.profile_photo AS other_user_photo
         FROM conversations c
@@ -60,7 +61,9 @@ try {
             'property_id'       => $c['property_id'] ? (int) $c['property_id'] : null,
             'last_message'      => $c['last_message'],
             'last_message_at'   => $c['last_message_at'],
+            'last_message_time' => $c['last_message_at'],
             'created_at'        => $c['created_at'],
+            'other_user_id'     => (int) $c['other_user_id'],
             'other_user_name'   => $c['other_user_name'],
             'other_user_photo'  => $c['other_user_photo'],
         ];

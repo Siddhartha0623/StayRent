@@ -87,6 +87,23 @@ class MessageNotifier extends StateNotifier<MessageState> {
     }
   }
 
+  Future<String?> startConversation({
+    required String receiverId,
+    String? propertyId,
+  }) async {
+    try {
+      final conversationId = await _service.createConversation(
+        receiverId: receiverId,
+        propertyId: propertyId,
+      );
+      await fetchConversations();
+      return conversationId;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return null;
+    }
+  }
+
   Future<void> sendMessage({
     required String receiverId,
     String? propertyId,
