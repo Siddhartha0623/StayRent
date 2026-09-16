@@ -20,13 +20,13 @@ class AvailabilityToggle extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
           color: isAvailable
-              ? AppColors.success.withOpacity(0.1)
-              : AppColors.error.withOpacity(0.1),
+              ? AppColors.success.withValues(alpha: 0.1)
+              : AppColors.error.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isAvailable
-                ? AppColors.success.withOpacity(0.3)
-                : AppColors.error.withOpacity(0.3),
+                ? AppColors.success.withValues(alpha: 0.3)
+                : AppColors.error.withValues(alpha: 0.3),
             width: 1.5,
           ),
         ),

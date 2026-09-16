@@ -138,7 +138,7 @@ class _HomeContentState extends ConsumerState<HomeContent> {
                       '$greeting,',
                       style: GoogleFonts.poppins(
                         fontSize: 14,
-                        color: Colors.white.withOpacity(0.8),
+                        color: Colors.white.withValues(alpha: 0.8),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -172,7 +172,7 @@ class _HomeContentState extends ConsumerState<HomeContent> {
             'Manage your services and track your earnings',
             style: GoogleFonts.poppins(
               fontSize: 13,
-              color: Colors.white.withOpacity(0.7),
+              color: Colors.white.withValues(alpha: 0.7),
             ),
           ),
         ],
@@ -188,7 +188,7 @@ class _HomeContentState extends ConsumerState<HomeContent> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),

@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
+import '../../models/service_category.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/auth_service.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../utils/validators.dart';
@@ -30,6 +32,39 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   String _verifiedOtp = '';
   String _verifiedPhone = '';
 
+  List<ServiceCategory> _categories = [];
+  bool _categoriesLoading = true;
+  String? _categoriesError;
+  int? _selectedCategoryId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    setState(() {
+      _categoriesLoading = true;
+      _categoriesError = null;
+    });
+    try {
+      final categories =
+          await ref.read(authServiceProvider).getServiceCategories();
+      if (!mounted) return;
+      setState(() {
+        _categories = categories;
+        _categoriesLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _categoriesLoading = false;
+        _categoriesError = 'Could not load service categories. Please try again.';
+      });
+    }
+  }
+
   @override
   void dispose() {
     _firstNameController.dispose();
@@ -43,6 +78,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   void _handleSignup() {
     if (!_formKey.currentState!.validate()) return;
+    if (_selectedCategoryId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a service category'), backgroundColor: AppColors.error),
+      );
+      return;
+    }
     if (!_otpVerified) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please verify your phone number first'), backgroundColor: AppColors.error),
@@ -56,6 +97,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
           phone: _verifiedPhone,
           password: _passwordController.text,
           otp: _verifiedOtp,
+          serviceCategoryId: _selectedCategoryId!,
         );
   }
 
@@ -75,6 +117,92 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         _verifiedOtp = result['otp'] as String? ?? '';
       });
     }
+  }
+
+  Widget _buildServiceCategoryField() {
+    InputDecoration decoration() => InputDecoration(
+          labelText: 'Service Category',
+          prefixIcon: const Icon(Icons.category_outlined),
+        );
+
+    if (_categoriesError != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline, color: AppColors.error, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _categoriesError!,
+                    style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _loadCategories,
+                  child: Text('Retry', style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: AppColors.primary)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (_categoriesLoading) {
+      return DropdownButtonFormField<int>(
+        initialValue: _selectedCategoryId,
+        items: const [],
+        onChanged: null,
+        disabledHint: Text('Loading categories…', style: GoogleFonts.poppins(fontSize: 14, color: AppColors.textHint)),
+        decoration: decoration(),
+      );
+    }
+
+    if (_categories.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.info_outline, color: AppColors.textHint, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'No service categories are available right now. Please try again later.',
+                style: GoogleFonts.poppins(fontSize: 12, color: AppColors.textSecondary),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return DropdownButtonFormField<int>(
+      initialValue: _selectedCategoryId,
+      isExpanded: true,
+      items: _categories
+          .map((cat) => DropdownMenuItem<int>(
+                value: cat.id,
+                child: Text(cat.name, style: GoogleFonts.poppins(fontSize: 14, color: AppColors.textPrimary)),
+              ))
+          .toList(),
+      onChanged: (value) => setState(() => _selectedCategoryId = value),
+      validator: (value) => value == null ? 'Please select a service category' : null,
+      decoration: decoration(),
+    );
   }
 
   @override
@@ -179,6 +307,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     padding: const EdgeInsets.only(top: 4, left: 4),
                     child: Text('Phone verified', style: GoogleFonts.poppins(fontSize: 12, color: AppColors.success)),
                   ),
+                const SizedBox(height: 16),
+                _buildServiceCategoryField(),
                 const SizedBox(height: 16),
                 CustomTextField(
                   label: 'Password',

@@ -232,7 +232,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -247,7 +247,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.1),
+                  color: AppColors.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -326,7 +326,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -398,7 +398,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -444,7 +444,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -536,7 +536,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -575,7 +575,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                         width: 2,
                         height: 24,
                         color: isDone
-                            ? AppColors.success.withOpacity(0.5)
+                            ? AppColors.success.withValues(alpha: 0.5)
                             : AppColors.divider,
                       ),
                   ],
@@ -646,7 +646,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         color: AppColors.surface,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, -2),
           ),

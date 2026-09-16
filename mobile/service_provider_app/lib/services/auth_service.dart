@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/constants.dart';
+import '../models/service_category.dart';
 import '../models/user.dart';
 import 'api_service.dart';
 import '../utils/storage.dart';
@@ -51,6 +52,7 @@ class AuthService {
     required String phone,
     required String password,
     required String otp,
+    required int serviceCategoryId,
   }) async {
     final response = await _api.post(
       ApiConstants.register,
@@ -61,6 +63,7 @@ class AuthService {
         'password': password,
         'role': 'service_provider',
         'otp': otp,
+        'service_category_id': serviceCategoryId,
       },
     );
     final data = _api.extractData(response);
@@ -68,6 +71,15 @@ class AuthService {
     final user = User.fromJson(data['user']);
     await StorageService.saveUser(user);
     return user;
+  }
+
+  Future<List<ServiceCategory>> getServiceCategories() async {
+    final response = await _api.get(ApiConstants.serviceCategories);
+    final data = _api.extractData(response);
+    if (data is! List) return const [];
+    return data
+        .map((json) => ServiceCategory.fromJson(json as Map<String, dynamic>))
+        .toList();
   }
 
   Future<void> logout() async {

@@ -27,7 +27,7 @@ class EmptyState extends StatelessWidget {
             Icon(
               icon,
               size: 64,
-              color: AppColors.textHint.withOpacity(0.4),
+              color: AppColors.textHint.withValues(alpha: 0.4),
             ),
             const SizedBox(height: 16),
             Text(
