@@ -171,6 +171,24 @@
     qa(".modal-overlay.active").forEach(function (m) { m.classList.remove("active"); });
   }
 
+  /* Brand the shared login modal for a specific intent (e.g. owner flow) */
+  function brandLoginOwner(isOwner) {
+    var box = q("#modalLogin");
+    if (!box) return;
+    var h3 = q(".modal-header h3", box);
+    var p = q(".modal-header p", box);
+    var footA = q(".modal-footer-text a", box);
+    if (isOwner) {
+      if (h3) h3.textContent = "Owner Sign In";
+      if (p) p.textContent = "Sign in to list and manage your property on StayRent.";
+      if (footA) { footA.textContent = "Register as Owner"; footA.href = "/register.php?role=owner"; }
+    } else {
+      if (h3) h3.textContent = "Welcome Back";
+      if (p) p.textContent = "Sign in to your StayRent account";
+      if (footA) { footA.textContent = "Get Started"; footA.href = "/register.php"; }
+    }
+  }
+
   /* ─── Button loading state ─── */
   function setLoading(btn, loading) {
     if (loading) {
@@ -237,14 +255,14 @@
     var detailLine = details.join(" - ");
 
     return (
-      '<div class="prop-card" data-modal="search">' +
+      '<a class="prop-card" href="/property.php?id=' + (p.id || "") + '">' +
       '<div class="prop-img" style="background:linear-gradient(135deg,' + imgColor + ',' + imgColor + '88);color:#fff">' + media + "</div>" +
       '<div class="prop-body">' +
       "<h4>" + (p.title || "Property") + "</h4>" +
       '<p>&#x20B9;' + (p.rent_amount ? Number(p.rent_amount).toLocaleString("en-IN") : "N/A") + "/mo" + (detailLine ? " - " + detailLine : "") + "</p>" +
       badge +
       "</div>" +
-      "</div>"
+      "</a>"
     );
   }
 
@@ -528,6 +546,14 @@
 
   /* ─── Data-modal button wiring ─── */
   document.addEventListener("click", function (e) {
+    var cta = e.target.closest("#ctaListProperty");
+    if (cta) {
+      if (authUser && authUser.role === "owner") {
+        e.preventDefault();
+        window.location.href = "/owner/dashboard?create=1";
+      }
+      return;
+    }
     var target = e.target.closest("[data-modal]");
     if (!target) return;
     e.preventDefault();
@@ -539,6 +565,7 @@
         openModal("modalListProperty");
       }
     } else if (modal === "login") {
+      brandLoginOwner(target.getAttribute("data-login-context") === "owner");
       openModal("modalLogin");
     } else if (modal === "register") {
       window.location.href = "/register.php";
@@ -620,7 +647,11 @@
             closeAllModals();
             renderNavUser();
             if (window.initProfileCard) initProfileCard();
-            redirectByRole(data.user.role);
+            if (document.body.getAttribute("data-return-flow") !== null) {
+              if (window.onStayPageLogin) window.onStayPageLogin(data.user);
+            } else {
+              redirectByRole(data.user.role);
+            }
           } else {
             loginError.textContent = res.body.message || "Login failed. Please try again.";
             console.error("[StayRent] Login error:", res.body);

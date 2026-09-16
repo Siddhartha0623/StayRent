@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script>document.documentElement.setAttribute('data-theme','dark');</script>
-  <link rel="stylesheet" href="/assets/css/premium.css?v=6">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=26">
   <link rel="stylesheet" href="/assets/css/page.css?v=1">
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }

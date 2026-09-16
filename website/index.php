@@ -3,80 +3,124 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StayRent � Find Your Perfect Stay Near Campus</title>
+    <title>StayRent — Find Your Perfect Stay Near Campus</title>
   <meta name="description" content="StayRent helps students find verified PGs, hostels, and apartments near their college. Safe, affordable, broker-free.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/assets/css/premium.css?v=15">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=26">
   <style>
     /* Critical inline styles - guarantees base look even if external CSS fails */
+    html { scroll-behavior: smooth; }
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       overflow-x: hidden;
     }
-    :root:not([data-theme="dark"]) body {
-      background: #F1F4F9;
-      color: #1E293B;
-    }
+    :root:not([data-theme="dark"]) body { background: #F7F8FB; color: #1E293B; }
     a { text-decoration: none; color: inherit; }
     ul { list-style: none; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+    .section { padding: 96px 0; }
+
+    /* Nav - floating glass pill over hero, solid after scroll */
     .navbar {
       position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
-      height: 76px; display: flex; align-items: center;
-      backdrop-filter: blur(18px) saturate(150%);
-      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      height: var(--nav-h, 76px); display: flex; align-items: center;
+      transition: background 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease, top 0.3s ease;
     }
-    :root:not([data-theme="dark"]) .navbar {
-      background: rgba(255,255,255,0.72);
-      border-bottom: 1px solid rgba(15,23,42,0.08);
+    .navbar.hero-nav {
+      top: 18px; left: 50%; right: auto; transform: translateX(-50%);
+      width: calc(100% - 48px); max-width: 1180px; height: 64px;
+      border-radius: 999px;
+      background: rgba(9,12,24,0.34);
+      border: 1px solid rgba(255,255,255,0.22);
+      box-shadow: 0 14px 40px -20px rgba(2,6,23,0.5);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+    }
+    .navbar.hero-nav.scrolled {
+      top: 12px;
+      background: rgba(13,17,30,0.84);
+      border-color: rgba(255,255,255,0.1);
+      box-shadow: 0 18px 44px -22px rgba(2,6,23,0.55);
+    }
+    :root:not([data-theme="dark"]) .navbar.hero-nav.scrolled {
+      background: rgba(255,255,255,0.94);
+      border-color: rgba(15,23,42,0.08);
     }
     .nav-inner {
       width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px;
       display: flex; align-items: center; justify-content: space-between;
     }
-    .nav-brand { display: flex; align-items: center; gap: 8px; font-size: 1.25rem; font-weight: 700; }
-    :root:not([data-theme="dark"]) .nav-brand { color: #0F172A; }
-    .nav-icon { color: #4F46E5; font-size: 1.1rem; }
-    .brand-accent { color: #4F46E5; }
-    .nav-links { display: flex; gap: 32px; }
-    .nav-links a { font-size: 0.875rem; font-weight: 500; }
-    :root:not([data-theme="dark"]) .nav-links a { color: #475569; }
+    .nav-brand { display: flex; align-items: center; gap: 9px; font-size: 1.25rem; font-weight: 700; color: #fff; text-shadow: 0 1px 8px rgba(2,6,23,0.35); }
+    .nav-icon { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: linear-gradient(135deg,#4F46E5,#7C3AED); color: #fff; font-size: 0.95rem; box-shadow: 0 6px 16px -6px rgba(79,70,229,0.65); }
+    .brand-accent { color: #A5B4FC; }
+    .nav-links { display: flex; gap: 30px; }
+    .nav-links a { font-size: 0.875rem; font-weight: 500; color: rgba(255,255,255,0.85); text-shadow: 0 1px 6px rgba(2,6,23,0.4); }
+    .nav-links a:hover, .nav-links a.active { color: #fff; }
     .nav-actions { display: flex; gap: 12px; }
     .nav-actions-wrap { display: flex; align-items: center; gap: 12px; }
-    .hero {
-      min-height: 100vh; display: flex; align-items: center;
-      padding: 120px 40px 80px; position: relative; overflow: hidden;
+
+    /* Hero - real photographic backdrop */
+    .hero-photo { position: relative; height: clamp(620px, 70vh, 680px); border-radius: 0 0 40px 40px; overflow: hidden; display: flex; align-items: center; }
+    .hero-photo-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 38%; filter: brightness(1.04) saturate(1.06); }
+    .hero-photo-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(2,6,23,0.34) 0%, rgba(2,6,23,0.08) 26%, rgba(2,6,23,0.10) 58%, rgba(2,6,23,0.42) 100%); }
+    .hero-inner { position: relative; z-index: 2; width: 100%; max-width: 1280px; margin: 0 auto; padding: 132px 40px 60px; color: #fff; }
+    .hero-title { font-size: clamp(2.5rem, 5.6vw, 4.25rem); font-weight: 800; line-height: 1.06; letter-spacing: -0.03em; color: #fff; margin-bottom: 18px; text-shadow: 0 2px 30px rgba(2,6,23,0.45); }
+    .hero-accent { background: linear-gradient(90deg, #C7D2FE 0%, #A5B4FC 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero-sub { font-size: clamp(1rem, 1.6vw, 1.2rem); color: rgba(255,255,255,0.92); max-width: 600px; margin-bottom: 30px; line-height: 1.55; text-shadow: 0 1px 12px rgba(2,6,23,0.5); }
+    .hero-search { display: flex; align-items: center; background: #fff; border-radius: 34px; padding: 8px 8px 8px 26px; height: 64px; max-width: 680px; box-shadow: 0 26px 60px -24px rgba(2,6,23,0.55); }
+    .hero-search-icon { color: #64748B; font-size: 1rem; margin-right: 14px; }
+    .hero-search input { flex: 1; border: none; outline: none; font: inherit; font-size: 1.05rem; color: #0F172A; background: transparent; padding: 12px 0; min-width: 0; }
+    .hero-search input::placeholder { color: #94A3B8; }
+    .hero-search-btn { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: none; border-radius: 999px; background: linear-gradient(135deg,#4F46E5,#7C3AED); color: #fff; font-size: 1.05rem; cursor: pointer; box-shadow: 0 10px 24px -8px rgba(79,70,229,0.6); transition: filter .2s ease, transform .2s ease; }
+    .hero-search-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 22px; }
+    .hero-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 52px; padding: 0 28px; border-radius: 14px; font-family: inherit; font-size: 1rem; font-weight: 600; line-height: 1; cursor: pointer; transition: transform .2s ease, box-shadow .2s ease, filter .2s ease; }
+    .hero-btn-search { background: linear-gradient(135deg,#4F46E5,#7C3AED); color: #fff; border: none; box-shadow: 0 16px 40px -14px rgba(79,70,229,0.75); }
+    .hero-btn-search:hover { transform: translateY(-2px); filter: brightness(1.07); box-shadow: 0 22px 48px -16px rgba(79,70,229,0.8); }
+    .hero-btn-owner { background: #fff; color: #0F172A; border: 1px solid rgba(255,255,255,0.85); box-shadow: 0 16px 40px -18px rgba(2,6,23,0.55); }
+    .hero-btn-owner:hover { transform: translateY(-2px); box-shadow: 0 20px 44px -18px rgba(2,6,23,0.6); }
+    .hero-btn-owner i { color: #4F46E5; }
+    .hero-cta-note { margin-top: 14px; color: rgba(255,255,255,0.9); font-size: 0.85rem; display: flex; align-items: center; gap: 8px; text-shadow: 0 1px 8px rgba(2,6,23,0.5); }
+    .hero-cta-note i { color: #A5B4FC; }
+    .hero-stats-line { margin-top: 34px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 40px; }
+    .stat-item { display: flex; align-items: center; gap: 11px; color: #fff; font-size: 1rem; line-height: 1.25; text-shadow: 0 1px 8px rgba(2,6,23,0.5); }
+    .stat-item strong { font-weight: 700; }
+    .stat-ic { width: 36px; height: 36px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 11px; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.24); color: #fff; font-size: 0.85rem; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+    .stat-l { display: block; font-size: 0.78rem; color: rgba(255,255,255,0.82); letter-spacing: 0.02em; }
+    @media (max-width: 640px) {
+      .navbar.hero-nav { top: 10px; width: calc(100% - 20px); height: 60px; border-radius: 18px; }
+      .navbar.hero-nav.scrolled { top: 8px; }
+      .hero-photo { height: auto; min-height: 0; }
+      .hero-inner { padding: 118px 20px 42px; }
+      .hero-stats-line { gap: 12px 22px; }
+      .stat-item { font-size: 0.9rem; }
+      .stat-ic { width: 32px; height: 32px; }
+      .hero-search { border-radius: 28px; height: 58px; padding-left: 20px; }
+      .hero-search input { font-size: 1rem; padding: 11px 0; }
+      .hero-search-btn { width: 46px; height: 46px; }
+      .hero-cta { flex-direction: column; align-items: stretch; }
+      .hero-btn { width: 100%; }
+      .hero-cta-note { justify-content: center; text-align: center; font-size: 0.78rem; }
+      .stat-l { font-size: 0.72rem; }
     }
-    .hero-layout {
-      position: relative; z-index: 1;
-      max-width: 1200px; margin: 0 auto;
-      display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; width: 100%;
-    }
-    @media (max-width: 1024px) { .hero-layout { grid-template-columns: 1fr; } }
-    .hero-left { position: relative; z-index: 2; }
-    .hero-line { display: block; font-size: 4.5rem; font-weight: 800; line-height: 1.05; }
-    :root:not([data-theme="dark"]) .hero-line { color: #0F172A; }
-    @media (max-width: 1024px) { .hero-line { font-size: 3rem; } }
-    @media (max-width: 640px) { .hero-line { font-size: 2.25rem; } }
-    .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
-    .section { padding: 96px 0; }
   </style>
 </head>
 <body>
 
-<nav class="navbar" id="navbar">
+<nav class="navbar hero-nav" id="navbar">
   <div class="nav-inner">
     <a href="/" class="nav-brand">
       <span class="nav-icon"><i class="fas fa-house-chimney"></i></span>
       <span>Stay<span class="brand-accent">Rent</span></span>
     </a>
     <ul class="nav-links">
-      <li><a href="/" class="active">Home</a></li>
+      <li><a href="#home" class="active">Home</a></li>
       <li><a href="#features">Features</a></li>
-      <li><a href="#properties">Properties</a></li>
+      <li><a href="/browse.php">Properties</a></li>
       <li><a href="/services.php">Services</a></li>
       <li><a href="#how-it-works">How It Works</a></li>
       <li><a href="#reviews">Reviews</a></li>
@@ -96,9 +140,9 @@
     <button class="nav-toggle" id="navToggle" aria-label="Toggle menu"><i class="fas fa-bars"></i></button>
   </div>
   <div class="nav-menu-mobile" id="navMenuMobile">
-    <a href="/" class="active">Home</a>
+    <a href="#home" class="active">Home</a>
     <a href="#features">Features</a>
-    <a href="#properties">Properties</a>
+    <a href="/browse.php">Properties</a>
     <a href="/services.php">Services</a>
     <a href="#how-it-works">How It Works</a>
     <a href="#reviews">Reviews</a>
@@ -117,123 +161,70 @@
 
 <div class="profile-card-host" id="profileCardHome"></div>
 
-<section class="hero" id="home">
-  <div class="hero-bg">
-    <div class="mesh-layer"></div>
-    <div class="aurora-layer">
-      <div class="aurora-blob"></div>
-      <div class="aurora-blob"></div>
-      <div class="aurora-blob"></div>
+<section class="hero-photo" id="home">
+  <img class="hero-photo-img" src="/api/uploads/properties/showcase_metronest.jpg"
+       alt="Bright student apartment bedroom in Pune, listed on StayRent"
+       fetchpriority="high">
+  <div class="hero-photo-scrim"></div>
+  <div class="hero-inner">
+    <h1 class="hero-title">Find your <span class="hero-accent">perfect</span><br>place to call home.</h1>
+    <p class="hero-sub">Discover verified rooms, PGs, hostels and apartments near your college.</p>
+    <form class="hero-search" id="heroSearch" action="/browse.php" method="GET" role="search">
+      <i class="fas fa-search hero-search-icon" aria-hidden="true"></i>
+      <input type="search" name="q" placeholder="Search by city, university or property" aria-label="Search properties" autocomplete="off">
+      <button type="submit" class="hero-search-btn" aria-label="Search properties"><i class="fas fa-arrow-right"></i></button>
+    </form>
+    <div class="hero-cta">
+      <button type="submit" form="heroSearch" class="hero-btn hero-btn-search" aria-label="Search properties"><i class="fas fa-search" aria-hidden="true"></i> Search Properties</button>
+      <a href="/register.php?role=owner" class="hero-btn hero-btn-owner" id="ctaListProperty" aria-label="List your property as an owner"><i class="fas fa-building" aria-hidden="true"></i> List Your Property</a>
     </div>
-    <div class="blob-layer">
-      <div class="glass-blob"></div>
-      <div class="glass-blob"></div>
+    <p class="hero-cta-note"><i class="fas fa-shield-halved" aria-hidden="true"></i> For property owners — zero brokerage, students reach you directly.</p>
+    <div class="hero-stats-line">
+      <div class="stat-item">
+        <span class="stat-ic"><i class="fas fa-building"></i></span>
+        <span><strong id="liveListings">&mdash;</strong> <span class="stat-l">Verified Listings</span></span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-ic"><i class="fas fa-tag"></i></span>
+        <span><strong>&#x20B9;0</strong> <span class="stat-l">Brokerage</span></span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-ic"><i class="fas fa-comments"></i></span>
+        <span><strong>Direct</strong> <span class="stat-l">Owner Chat</span></span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-ic"><i class="fas fa-map-pin"></i></span>
+        <span><strong id="liveCities">&mdash;</strong> <span class="stat-l">Cities Served</span></span>
+      </div>
     </div>
-    <div class="canvas-layer" id="hero-canvas"></div>
   </div>
-  <div class="hero-layout">
-    <div class="hero-left">
-      <div class="hero-badge">Trusted by 10,000+ students across India</div>
-      <h1 class="hero-title">
-        <span class="hero-line">Find Your</span>
-        <span class="hero-line hero-gradient">Perfect Stay.</span>
-      </h1>
-      <p class="hero-sub">Discover verified PGs, hostels and apartments near your college in seconds.</p>
-      <div class="hero-btns">
-        <a href="#" class="btn-primary btn-lg btn-glow" data-modal="search">Search Properties</a>
-        <a href="#" class="btn-glass btn-lg" data-modal="list-property">List Your Property</a>
+</section>
+
+<section class="section rentals" id="properties">
+  <div class="container">
+    <div class="sec-head sec-head-row">
+      <div>
+        <span class="sec-badge">Live Rentals</span>
+        <h2>Student accommodation students love</h2>
+        <p>Real listings from real owners — filter by city and explore.</p>
       </div>
-      <div class="hero-stats">
-        <div class="stat">
-          <span class="stat-num" data-to="10000">0</span><span class="stat-suf">+</span>
-          <span class="stat-lbl">Properties</span>
-        </div>
-        <div class="stat">
-          <span class="stat-num" data-to="5000">0</span><span class="stat-suf">+</span>
-          <span class="stat-lbl">Students</span>
-        </div>
-        <div class="stat">
-          <span class="stat-num" data-to="2000">0</span><span class="stat-suf">+</span>
-          <span class="stat-lbl">Owners</span>
-        </div>
-        <div class="stat">
-          <span class="stat-num">4.9</span>
-          <span class="stat-lbl"><i class="fas fa-star"></i> Rating</span>
-        </div>
-      </div>
+      <a href="/browse.php" class="btn-primary btn-lg">Explore All <i class="fas fa-arrow-right"></i></a>
     </div>
-    <div class="hero-right">
-      <div class="phone-glow"></div>
-      <div class="phone-float">
-        <div class="phone-mock" id="phoneMock">
-          <div class="phone-notch"></div>
-          <div class="phone-screen" id="phoneScreen">
-            <div class="ps-header">
-              <div class="ps-icon"><i class="fas fa-house-chimney"></i></div>
-              <span>StayRent</span>
-            </div>
-            <div class="ps-search"><i class="fas fa-search"></i> Search rooms, PGs...</div>
-            <div class="ps-feed" id="phoneFeed">
-              <div class="ps-card">
-                <div class="ps-card-img" style="background:linear-gradient(135deg,#4F46E5,#7C3AED)"><i class="fas fa-bed"></i></div>
-                <div class="ps-card-info"><strong>PG near IIT Delhi</strong><span>&#x20B9;8,500/mo - 2.3 km</span></div>
-              </div>
-              <div class="ps-card">
-                <div class="ps-card-img" style="background:linear-gradient(135deg,#2DD4BF,#0D9488)"><i class="fas fa-building"></i></div>
-                <div class="ps-card-info"><strong>1 BHK Koramangala</strong><span>&#x20B9;12,000/mo - 1.1 km</span></div>
-              </div>
-              <div class="ps-card">
-                <div class="ps-card-img" style="background:linear-gradient(135deg,#FF6B6B,#DC2626)"><i class="fas fa-hotel"></i></div>
-                <div class="ps-card-info"><strong>Hostel near Pune Uni</strong><span>&#x20B9;5,200/mo - 0.8 km</span></div>
-              </div>
-            </div>
-            <div class="ps-nav"><i class="fas fa-house active"></i><i class="fas fa-heart"></i><i class="fas fa-comment"></i><i class="fas fa-user"></i></div>
-          </div>
-          <div class="ps-screens" id="phoneScreens">
-            <div class="ps-overlay" data-screen="map">
-              <div class="ps-map-bg"><div class="ps-map-pin" style="top:30%;left:40%"><i class="fas fa-location-dot"></i></div><div class="ps-map-pin" style="top:55%;left:60%"><i class="fas fa-location-dot"></i></div><div class="ps-map-pin" style="top:40%;left:25%"><i class="fas fa-location-dot"></i></div></div>
-            </div>
-            <div class="ps-overlay" data-screen="booking">
-              <div class="ps-booking"><i class="fas fa-check-circle"></i><strong>Booking Confirmed!</strong><span>PG near Christ University</span><span class="ps-meta">Move-in: Aug 15</span></div>
-            </div>
-            <div class="ps-overlay" data-screen="heart">
-              <div class="ps-heart"><i class="fas fa-heart" style="font-size:2.5rem;color:#FF6B6B"></i><strong>Saved to Favorites</strong><span>3 properties shortlisted</span></div>
-            </div>
-            <div class="ps-overlay" data-screen="profile">
-              <div class="ps-profile"><div class="ps-avatar">AP</div><strong>Ananya Patel</strong><span>Student - B.Tech CSE</span><div class="ps-badge"><i class="fas fa-shield-halved"></i> Verified Account</div></div>
-            </div>
-          </div>
-        </div>
-        <div class="phone-shadow"></div>
-      </div>
-      <div class="float-card fc-tl">
-        <div class="fc-img" style="background:linear-gradient(135deg,#4F46E5,#7C3AED)"><i class="fas fa-bed"></i></div>
-        <div class="fc-info">
-          <strong>PG near IIT Delhi</strong>
-          <div class="fc-meta"><span class="fc-price">&#x20B9;8,500<span>/mo</span></span><span class="fc-rating"><i class="fas fa-star"></i> 4.8</span></div>
-          <span class="fc-dist"><i class="fas fa-location-dot"></i> 2.3 km away</span>
-        </div>
-        <span class="fc-verify"><i class="fas fa-shield-halved"></i></span>
-      </div>
-      <div class="float-card fc-bl">
-        <div class="fc-img" style="background:linear-gradient(135deg,#2DD4BF,#0D9488)"><i class="fas fa-building"></i></div>
-        <div class="fc-info">
-          <strong>1 BHK Koramangala</strong>
-          <div class="fc-meta"><span class="fc-price">&#x20B9;12,000<span>/mo</span></span><span class="fc-rating"><i class="fas fa-star"></i> 4.6</span></div>
-          <span class="fc-dist"><i class="fas fa-location-dot"></i> 1.1 km away</span>
-        </div>
-        <span class="fc-verify"><i class="fas fa-shield-halved"></i></span>
-      </div>
-      <div class="float-card fc-tr">
-        <div class="fc-img" style="background:linear-gradient(135deg,#FF6B6B,#DC2626)"><i class="fas fa-hotel"></i></div>
-        <div class="fc-info">
-          <strong>Hostel near Pune Uni</strong>
-          <div class="fc-meta"><span class="fc-price">&#x20B9;5,200<span>/mo</span></span><span class="fc-rating"><i class="fas fa-star"></i> 4.9</span></div>
-          <span class="fc-dist"><i class="fas fa-location-dot"></i> 0.8 km away</span>
-        </div>
-        <span class="fc-verify"><i class="fas fa-shield-halved"></i></span>
-      </div>
-      <div class="float-badge fc-br"><i class="fas fa-shield-halved"></i> 100% Verified</div>
+    <div class="city-pills" role="tablist" aria-label="Filter properties by city">
+      <button type="button" class="pill active" data-city="" role="tab" aria-selected="true">All Cities</button>
+      <button type="button" class="pill" data-city="Bengaluru" role="tab" aria-selected="false">Bengaluru</button>
+      <button type="button" class="pill" data-city="Kolkata" role="tab" aria-selected="false">Kolkata</button>
+      <button type="button" class="pill" data-city="Pune" role="tab" aria-selected="false">Pune</button>
+      <button type="button" class="pill" data-city="Barasat" role="tab" aria-selected="false">Barasat</button>
+    </div>
+    <div class="property-grid" id="propertyGrid" aria-live="polite">
+      <div class="m-card sk-card"><div class="m-media"></div><div class="m-body"><span class="sk-l sk-w60"></span><span class="sk-l sk-w40"></span><span class="sk-l sk-w80"></span></div></div>
+      <div class="m-card sk-card"><div class="m-media"></div><div class="m-body"><span class="sk-l sk-w60"></span><span class="sk-l sk-w40"></span><span class="sk-l sk-w80"></span></div></div>
+      <div class="m-card sk-card"><div class="m-media"></div><div class="m-body"><span class="sk-l sk-w60"></span><span class="sk-l sk-w40"></span><span class="sk-l sk-w80"></span></div></div>
+    </div>
+    <div class="grid-empty" id="gridEmpty" style="display:none;">
+      <i class="fas fa-box-open"></i>
+      <p>No properties found in this city yet. Try exploring all cities.</p>
     </div>
   </div>
 </section>
@@ -263,7 +254,7 @@
 <section class="section" id="features">
   <div class="container">
     <div class="sec-head">
-      <span class="sec-badge">Why StayRent</span>
+      <span class="sec-badge">Why Students Stay</span>
       <h2>Everything you need, nothing you don't</h2>
       <p>Search, compare, and book - all in one place. No brokers, no hassle.</p>
     </div>
@@ -285,31 +276,8 @@
       </div>
       <div class="f-card">
         <div class="f-icon" style="background:rgba(255,176,32,0.12);color:#FFB020"><i class="fas fa-phone"></i></div>
-        <h3>24/7 Support</h3>
-        <p>Dedicated support team available round the clock for any issues.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="properties">
-  <div class="container">
-    <div class="sec-head">
-      <span class="sec-badge">Popular Rentals</span>
-      <h2>Featured Properties</h2>
-      <p>Hand-picked listings near top colleges across India.</p>
-    </div>
-  </div>
-  <div class="carousel-wrap">
-    <div class="carousel" id="propCarousel">
-      <div class="carousel-track" id="carouselTrack">
-        <div class="prop-card featured-empty" id="featuredEmpty">
-          <div class="featured-empty-inner">
-            <i class="fas fa-home"></i>
-            <h4>No featured properties yet</h4>
-            <p>Be the first to list a property and it will appear here.</p>
-          </div>
-        </div>
+        <h3>Friendly Support</h3>
+        <p>Real support for booking help, agreements, and listing questions.</p>
       </div>
     </div>
   </div>
@@ -323,7 +291,7 @@
       <p>Four steps to your perfect home. No middlemen, no paperwork.</p>
     </div>
     <div class="steps-grid">
-      <div class="step"><div class="step-num">01</div><div class="step-icon" style="background:rgba(79,70,229,0.12);color:#4F46E5"><i class="fas fa-search"></i></div><h3>Search</h3><p>Browse thousands of verified properties near your college.</p></div>
+      <div class="step"><div class="step-num">01</div><div class="step-icon" style="background:rgba(79,70,229,0.12);color:#4F46E5"><i class="fas fa-search"></i></div><h3>Search</h3><p>Browse verified properties near your college.</p></div>
       <div class="step"><div class="step-num">02</div><div class="step-icon" style="background:rgba(45,212,191,0.12);color:#2DD4BF"><i class="fas fa-comment"></i></div><h3>Connect</h3><p>Chat with owners directly. No third-party interference.</p></div>
       <div class="step"><div class="step-num">03</div><div class="step-icon" style="background:rgba(255,107,107,0.12);color:#FF6B6B"><i class="fas fa-file-signature"></i></div><h3>Book</h3><p>Secure your stay with a digital agreement in minutes.</p></div>
       <div class="step"><div class="step-num">04</div><div class="step-icon" style="background:rgba(255,176,32,0.12);color:#FFB020"><i class="fas fa-box-open"></i></div><h3>Move In</h3><p>Confirm and start your new chapter. Zero brokerage.</p></div>
@@ -341,23 +309,25 @@
     <div class="safety-grid">
       <div class="s-card"><div class="s-icon"><i class="fas fa-id-card"></i></div><h3>Verified Owners</h3><p>Identity and document verification for every owner.</p></div>
       <div class="s-card"><div class="s-icon"><i class="fas fa-clipboard-check"></i></div><h3>Property Verification</h3><p>On-ground team verifies every listing before publishing.</p></div>
-      <div class="s-card"><div class="s-icon"><i class="fas fa-lock"></i></div><h3>Secure Payments</h3><p>All transactions encrypted and PCI-DSS compliant.</p></div>
-      <div class="s-card"><div class="s-icon"><i class="fas fa-headset"></i></div><h3>24/7 Support</h3><p>Round-the-clock assistance for any issue.</p></div>
+      <div class="s-card"><div class="s-icon"><i class="fas fa-lock"></i></div><h3>Secure Payments</h3><p>Transactions are encrypted and processed through trusted gateways.</p></div>
+      <div class="s-card"><div class="s-icon"><i class="fas fa-headset"></i></div><h3>Responsive Support</h3><p>Quick help with booking and your stay, whenever you need it.</p></div>
     </div>
   </div>
 </section>
 
-<section class="section" id="reviews">
+<section class="section" id="why">
   <div class="container">
     <div class="sec-head">
-      <span class="sec-badge">Testimonials</span>
-      <h2>What Students Say</h2>
-      <p>Join thousands of students who found their perfect home.</p>
+      <span class="sec-badge">The StayRent Standard</span>
+      <h2>Move in with confidence</h2>
+      <p>Every listing, owner, and interaction is vetted — the way renting should be.</p>
     </div>
-    <div class="reviews-grid">
-      <div class="r-card"><div class="r-stars"><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></div><p>"Found a verified PG 5 minutes from college in 2 days. Seamless experience."</p><div class="r-auth"><div class="r-avatar" style="background:#4F46E5">AP</div><div><strong>Ananya Patel</strong><span>RVCE, Bangalore</span></div></div></div>
-      <div class="r-card"><div class="r-stars"><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i></div><p>"Occupancy went from 60% to 95% after listing on StayRent. Game-changer for owners."</p><div class="r-auth"><div class="r-avatar" style="background:#FF6B6B">VK</div><div><strong>Vikram Kumar</strong><span>Owner, Pune</span></div></div></div>
-      <div class="r-card"><div class="r-stars"><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star-half-alt"></i></div><p>"Found a shared room near my coaching center. No broker, no commission, felt safe."</p><div class="r-auth"><div class="r-avatar" style="background:#2DD4BF">RM</div><div><strong>Riya Mehta</strong><span>DU, Delhi</span></div></div></div>
+    <div class="reviews-wrap" id="reviews">
+      <div class="reviews-grid">
+      <div class="r-card"><div class="r-stars"><i class="fas fa-shield-halved"></i></div><p>Every owner is identity-checked and every listing is verified on-ground before it goes live.</p><div class="r-auth"><div class="r-avatar" style="background:#4F46E5"><i class="fas fa-id-card"></i></div><div><strong>Vetted Owners</strong><span>Identity + document checks</span></div></div></div>
+      <div class="r-card"><div class="r-stars"><i class="fas fa-money-bill-wave"></i></div><p>No brokerage, no hidden fees. The price you see is the price you pay — always.</p><div class="r-auth"><div class="r-avatar" style="background:#FF6B6B"><i class="fas fa-tag"></i></div><div><strong>Transparent Pricing</strong><span>Zero hidden charges</span></div></div></div>
+      <div class="r-card"><div class="r-stars"><i class="fas fa-headset"></i></div><p>Chat directly with owners, and our support team is here whenever you need us.</p><div class="r-auth"><div class="r-avatar" style="background:#2DD4BF"><i class="fas fa-comment"></i></div><div><strong>Student-First Support</strong><span>Fast, helpful support</span></div></div></div>
+      </div>
     </div>
   </div>
 </section>
@@ -369,13 +339,13 @@
       <div class="about-left">
         <span class="sec-badge">About Us</span>
         <h2 class="about-title">India's Trusted Rental Platform for Students &amp; Young Professionals</h2>
-        <p class="about-text">StayRent is a student-first rental platform designed to make finding safe, affordable, and verified accommodation effortless. Whether you need a PG, hostel room, shared apartment, or a full flat near your college or workplace, StayRent connects you directly with verified owners � no brokers, no hidden fees.</p>
-        <p class="about-text">We believe every student deserves a home they can trust. That's why every property on StayRent goes through a rigorous verification process, and every owner is identity-checked before listing. Our transparent pricing model ensures you always know what you're paying for, with zero or low brokerage depending on the listing.</p>
+        <p class="about-text">StayRent is a student-first rental platform designed to make finding safe, affordable, and verified accommodation effortless. Whether you need a PG, hostel room, shared apartment, or a full flat near your college or workplace, StayRent connects you directly with verified owners — no brokers, no hidden fees.</p>
+        <p class="about-text">We believe every student deserves a home they can trust. That's why every property on StayRent goes through a rigorous verification process, and every owner is identity-checked before listing. Our transparent pricing model ensures you always know what you're paying for, with no brokerage on listings.</p>
         <div class="about-highlights">
-          <div class="about-hl"><i class="fas fa-shield-halved"></i> 100% Verified Properties</div>
+          <div class="about-hl"><i class="fas fa-shield-halved"></i> Verified Properties</div>
           <div class="about-hl"><i class="fas fa-money-bill-wave"></i> Zero Brokerage</div>
           <div class="about-hl"><i class="fas fa-lock"></i> Secure Payments</div>
-          <div class="about-hl"><i class="fas fa-headset"></i> 24/7 Support</div>
+          <div class="about-hl"><i class="fas fa-headset"></i> Responsive Support</div>
         </div>
         <div class="about-btns">
           <a href="/pages/about.php" class="btn-primary btn-lg"><i class="fas fa-arrow-right"></i> Learn More</a>
@@ -385,23 +355,23 @@
         <div class="about-stat-grid">
           <div class="about-stat-card">
             <div class="about-stat-icon" style="background:rgba(79,70,229,0.12);color:#4F46E5"><i class="fas fa-building"></i></div>
-            <div class="about-stat-num">10,000+</div>
-            <div class="about-stat-lbl">Verified Properties</div>
+            <div class="about-stat-num" id="aboutListings">&mdash;</div>
+            <div class="about-stat-lbl">Live Verified Listings</div>
           </div>
           <div class="about-stat-card">
-            <div class="about-stat-icon" style="background:rgba(45,212,191,0.12);color:#2DD4BF"><i class="fas fa-user-graduate"></i></div>
-            <div class="about-stat-num">5,000+</div>
-            <div class="about-stat-lbl">Happy Students</div>
+            <div class="about-stat-icon" style="background:rgba(45,212,191,0.12);color:#2DD4BF"><i class="fas fa-city"></i></div>
+            <div class="about-stat-num" id="aboutCities">&mdash;</div>
+            <div class="about-stat-lbl">Cities Served</div>
           </div>
           <div class="about-stat-card">
-            <div class="about-stat-icon" style="background:rgba(255,176,32,0.12);color:#FFB020"><i class="fas fa-city"></i></div>
-            <div class="about-stat-num">50+</div>
-            <div class="about-stat-lbl">Cities Covered</div>
+            <div class="about-stat-icon" style="background:rgba(255,176,32,0.12);color:#FFB020"><i class="fas fa-handshake"></i></div>
+            <div class="about-stat-num">&#x20B9;0</div>
+            <div class="about-stat-lbl">Brokerage, Always</div>
           </div>
           <div class="about-stat-card">
-            <div class="about-stat-icon" style="background:rgba(255,107,107,0.12);color:#FF6B6B"><i class="fas fa-star"></i></div>
-            <div class="about-stat-num">4.9</div>
-            <div class="about-stat-lbl">Average Rating</div>
+            <div class="about-stat-icon" style="background:rgba(255,107,107,0.12);color:#FF6B6B"><i class="fas fa-headset"></i></div>
+            <div class="about-stat-num">Direct</div>
+            <div class="about-stat-lbl">Owner Chat</div>
           </div>
         </div>
       </div>
@@ -442,7 +412,7 @@
           <h4>Support Availability</h4>
           <p>Mon - Fri: 9 AM - 7 PM</p>
           <p>Sat: 10 AM - 5 PM</p>
-          <p style="color:#2DD4BF;font-weight:600;">Emergency: 24/7</p>
+          <p style="color:#2DD4BF;font-weight:600;">Emergency Helpline</p>
         </div>
         <div class="contact-social-row" id="contactSocialLinks"></div>
       </div>
@@ -567,13 +537,13 @@
   <div class="modal-box modal-box-wide">
     <button class="modal-close" data-close="modalListProperty">&times;</button>
     <div class="modal-header">
-      <div class="modal-icon"><i class="fas fa-plus-circle"></i></div>
+      <div class="modal-icon"><i class="fas fa-building"></i></div>
       <h3>List Your Property</h3>
-      <p>Reach thousands of students looking for rentals</p>
+      <p>Sign in as a property owner to list your property and reach students near you.</p>
     </div>
     <div id="listPropertyContent">
-      <p style="color:#94a3b8;text-align:center;margin:20px 0;">Please sign in as a Property Owner to list your property.</p>
-      <button class="btn-primary btn-full" data-modal="login" style="margin-top:8px;">Sign In as Owner</button>
+      <p style="color:#64748b;text-align:center;margin:18px 0 4px;font-size:0.85rem;">Owners keep full control — zero brokerage, direct chat, digital agreements.</p>
+      <button class="btn-primary btn-full" data-modal="login" data-login-context="owner" style="margin-top:14px;"><i class="fas fa-sign-in-alt" style="margin-right:8px;"></i>Owner Sign In</button>
       <p style="color:#64748b;text-align:center;margin:16px 0 0;font-size:0.85rem;">Don't have an owner account? <a href="/register.php?role=owner" data-switch="register" data-role="owner" style="color:#818CF8;">Register as Owner</a></p>
     </div>
   </div>
@@ -583,9 +553,8 @@
 
 <script src="/assets/js/avatar.js?v=1"></script>
 <script src="/assets/js/route.js?v=1"></script>
-<script src="/assets/js/premium.js?v=3"></script>
+<script src="/assets/js/premium.js?v=4"></script>
 <script src="/assets/js/profile-card.js?v=1"></script>
-<script src="/assets/js/bg-animation.js"></script>
 <script src="/assets/js/social-links.js?v=2"></script>
 <script src="/assets/js/contact-form.js?v=1"></script>
   <script>
@@ -721,6 +690,188 @@
   },{rootMargin:'-50% 0px -50% 0px',threshold:0});
 
   sections.forEach(function(s){observer.observe(s);});
+})();
+</script>
+<script>
+(function(){
+  function apply(id, val) {
+    var els = document.querySelectorAll('#' + id);
+    for (var i = 0; i < els.length; i++) els[i].textContent = val;
+  }
+  function q(id) { return document.getElementById(id); }
+  var lb = q('liveListings') || q('aboutListings');
+  var cb = q('liveCities') || q('aboutCities');
+  if (!lb && !cb) return;
+  fetch('/api/properties/search.php?per_page=1')
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && d.success && d.data && d.data.pagination) {
+        var t = d.data.pagination.total_items || 0;
+        apply('liveListings', t.toLocaleString('en-IN'));
+        apply('aboutListings', t.toLocaleString('en-IN'));
+      }
+    }).catch(function () {});
+  fetch('/api/locations/cities.php?limit=50')
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && d.success && Array.isArray(d.data) && cb) {
+        apply('liveCities', d.data.length);
+        apply('aboutCities', d.data.length);
+      }
+    }).catch(function () {});
+})();
+</script>
+<script>
+(function(){
+  "use strict";
+  var grid = document.getElementById('propertyGrid');
+  var empty = document.getElementById('gridEmpty');
+  var pills = Array.prototype.slice.call(document.querySelectorAll('.city-pills .pill'));
+  var REN = 12, cur = '';
+  if (!grid || !pills.length) return;
+
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function money(n) { return "\u20B9" + Math.round(Number(n || 0)).toLocaleString("en-IN"); }
+  function authUser() { try { return JSON.parse(localStorage.getItem("stayrent_user") || "null"); } catch (e) { return null; } }
+
+  function iconFor(t) {
+    t = String(t || "").toLowerCase();
+    if (t.indexOf("hostel") !== -1 || t === "pg") return "fa-bed";
+    if (t.indexOf("apartment") !== -1 || t.indexOf("flat") !== -1) return "fa-building";
+    return "fa-bed";
+  }
+
+  function cardHtml(p) {
+    var img = p.primary_image;
+    var media;
+    if (img) {
+      media = '<img src="' + esc(img) + '" alt="' + esc(p.title || "Property") + '" loading="lazy" onerror="this.style.display=\'none\'">' +
+              '<i class="fas ' + iconFor(p.property_type) + ' m-fallback" aria-hidden="true"></i>';
+    } else {
+      media = '<i class="fas ' + iconFor(p.property_type) + '" aria-hidden="true"></i>';
+    }
+    var amens = (p.amenities || []).slice(0, 3).map(function (n) { return '<span class="m-amen">' + esc(n) + "</span>"; }).join("");
+    var avail = p.available_from && p.is_available === false
+      ? '<span class="m-badge m-badge-muted">Available ' + esc(p.available_from) + "</span>"
+      : '<span class="m-badge m-badge-ok">Available Now</span>';
+    var typeLine = [p.property_type, p.room_type].filter(Boolean).join(" &middot; ");
+    return (
+      '<article class="m-card">' +
+        '<a class="m-overlay" href="/property.php?id=' + esc(p.id) + '" aria-label="View ' + esc(p.title || 'property') + '"></a>' +
+        '<button type="button" class="m-fav" data-fav="' + esc(p.id) + '" aria-label="Save to wishlist"><i class="far fa-heart" aria-hidden="true"></i></button>' +
+        '<div class="m-media">' + media + avail + '</div>' +
+        '<div class="m-body">' +
+          '<div class="m-top">' +
+            '<h3>' + esc(p.title || "Property") + '</h3>' +
+            '<div class="m-loc"><i class="fas fa-location-dot"></i> ' + esc(p.city || "") + (p.state ? ", " + esc(p.state) : "") + '</div>' +
+          '</div>' +
+          '<div class="m-meta">' + esc(typeLine) + '</div>' +
+          (amens ? '<div class="m-amens">' + amens + "</div>" : "") +
+          '<div class="m-foot">' +
+            '<span class="m-price">' + money(p.rent_amount) + '<em>/mo</em></span>' +
+            '<span class="m-cta">View Details <i class="fas fa-arrow-right"></i></span>' +
+          '</div>' +
+        '</div>' +
+      '</article>'
+    );
+  }
+
+  function skeletonHtml() {
+    var s = "";
+    for (var i = 0; i < 4; i++) {
+      s += '<div class="m-card sk-card"><div class="m-media"></div><div class="m-body"><span class="sk-l sk-w60"></span><span class="sk-l sk-w40"></span><span class="sk-l sk-w80"></span></div></div>';
+    }
+    return s;
+  }
+
+  var JUNK = /e2e|test residence|dummy|unapproved|pending/i;
+
+  function usable(p) {
+    return !JUNK.test(String(p.title || ""));
+  }
+
+  function load() {
+    var qs = "sort_by=rating&per_page=50";
+    if (cur) qs += "&city=" + encodeURIComponent(cur);
+    grid.innerHTML = skeletonHtml();
+    if (empty) empty.style.display = "none";
+    fetch("/api/properties/search.php?" + qs)
+      .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); })
+      .then(function (res) {
+        var all = res.body.data && res.body.data.items ? res.body.data.items : [];
+        if (!res.body.success || all.length === 0) {
+          grid.innerHTML = "";
+          if (empty) empty.style.display = "block";
+          return;
+        }
+        var clean = all.filter(usable);
+        var withImg = clean.filter(function (p) { return !!p.primary_image; });
+        var ordered = [], seen = {};
+        withImg.concat(clean).forEach(function (p) {
+          if (!seen[p.id]) { seen[p.id] = true; ordered.push(p); }
+        });
+        var items = (ordered.length ? ordered : clean).slice(0, REN);
+        var html = "";
+        for (var i = 0; i < items.length; i++) html += cardHtml(items[i]);
+        grid.innerHTML = html;
+        bindFavs();
+      })
+      .catch(function () {
+        grid.innerHTML = '<div class="grid-empty"><i class="fas fa-wifi"></i><p>Could not load properties. Please try again.</p></div>';
+      });
+  }
+
+  function bindFavs() {
+    var btns = Array.prototype.slice.call(grid.querySelectorAll(".m-fav"));
+    btns.forEach(function (btn) {
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var pid = btn.getAttribute("data-fav");
+        var user = authUser();
+        if (!user) {
+          btn.setAttribute("data-modal", "login");
+          btn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+          return;
+        }
+        fetch("/api/favorites/toggle.php", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ property_id: Number(pid) })
+        })
+          .then(function (r) { return r.json().then(function (d) { return { status: r.status, body: d }; }); })
+          .then(function (res) {
+            if (res.body.success) {
+              btn.classList.toggle("liked", !!res.body.data.favorited);
+              var icon = btn.querySelector("i");
+              if (icon) {
+                icon.className = res.body.data.favorited ? "fas fa-heart" : "far fa-heart";
+              }
+            } else if (res.status === 401) {
+              btn.setAttribute("data-modal", "login");
+              btn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+            }
+          })
+          .catch(function () {});
+      });
+    });
+  }
+
+  pills.forEach(function (p) {
+    p.addEventListener("click", function () {
+      pills.forEach(function (x) { x.classList.remove("active"); x.setAttribute("aria-selected", "false"); });
+      p.classList.add("active");
+      p.setAttribute("aria-selected", "true");
+      cur = p.getAttribute("data-city") || "";
+      load();
+    });
+  });
+
+  load();
 })();
 </script>
 </body>

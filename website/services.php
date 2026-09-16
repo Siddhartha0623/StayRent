@@ -9,23 +9,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <script>document.documentElement.setAttribute('data-theme','dark');</script>
-  <link rel="stylesheet" href="/assets/css/premium.css?v=7">
-  <link rel="stylesheet" href="/assets/css/services.css?v=2">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=26">
+  <link rel="stylesheet" href="/assets/css/services.css?v=3">
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0F172A; color: #e2e8f0; overflow-x: hidden; }
+    body { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; overflow-x: hidden; }
     a { text-decoration: none; color: inherit; }
     ul { list-style: none; }
-    .navbar { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; height: 76px; display: flex; align-items: center; background: rgba(15,23,42,0.55); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); border-bottom: 1px solid rgba(255,255,255,0.05); }
-    .nav-inner { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
-    .nav-brand { display: flex; align-items: center; gap: 8px; font-size: 1.25rem; font-weight: 700; color: #fff; }
-    .nav-icon { color: #4F46E5; font-size: 1.1rem; }
-    .brand-accent { color: #4F46E5; }
-    .nav-links { display: flex; gap: 32px; }
-    .nav-links a { font-size: 0.875rem; font-weight: 500; color: #94a3b8; }
-    .nav-links a.active { color: #fff; }
-    .nav-actions { display: flex; gap: 12px; }
   </style>
 </head>
 <body class="svc-page">
@@ -38,11 +28,24 @@
     </a>
     <ul class="nav-links">
       <li><a href="/" data-home>Home</a></li>
-      <li><a href="/" data-rentals>Rentals</a></li>
+      <li><a href="/browse.php" data-rentals>Rentals</a></li>
       <li><a href="#" data-modal="search">Search Properties</a></li>
       <li><a href="/services.php" class="active">Services</a></li>
+      <li><a href="/#how-it-works">How It Works</a></li>
     </ul>
     <div class="nav-actions">
+      <a href="#" class="btn-glass btn-sm" data-modal="login">Sign In</a>
+      <a href="/register.php" class="btn-primary btn-sm">Get Started</a>
+    </div>
+    <button class="nav-toggle" id="navToggle" aria-label="Toggle menu"><i class="fas fa-bars"></i></button>
+  </div>
+  <div class="nav-menu-mobile" id="navMenuMobile">
+    <a href="/" data-home>Home</a>
+    <a href="/browse.php" data-rentals>Rentals</a>
+    <a href="#" data-modal="search">Search Properties</a>
+    <a href="/services.php" class="active">Services</a>
+    <a href="/#how-it-works">How It Works</a>
+    <div class="nav-actions-mobile">
       <a href="#" class="btn-glass btn-sm" data-modal="login">Sign In</a>
       <a href="/register.php" class="btn-primary btn-sm">Get Started</a>
     </div>
@@ -166,10 +169,10 @@
   </div>
 </main>
 
-<footer style="border-top:1px solid rgba(255,255,255,0.06);margin-top:40px;padding:48px 0 28px">
+<footer style="border-top:1px solid #E6EAF2;margin-top:40px;padding:48px 0 28px">
   <div class="container">
     <div class="footer-bottom" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
-      <span style="color:#64748b;font-size:0.85rem">&copy; 2026 StayRent Technologies. All rights reserved.</span>
+      <span style="color:#475569;font-size:0.85rem">&copy; 2026 StayRent Technologies. All rights reserved.</span>
       <div class="footer-social" id="footerSocial" style="display:flex;gap:14px"></div>
     </div>
   </div>
@@ -224,7 +227,7 @@
 <div class="svc-modal" id="svcBookModal">
   <div class="svc-modal-box">
     <div class="svc-modal-head">
-      <h3 style="color:#fff;font-weight:700" id="svcBookTitle">Book Service</h3>
+      <h3 style="color:#0F172A;font-weight:700" id="svcBookTitle">Book Service</h3>
       <button type="button" class="svc-modal-close" data-svc-close="svcBookModal">&times;</button>
     </div>
     <form id="svcBookForm">
@@ -259,7 +262,7 @@
 <div class="svc-modal" id="svcFoodModal">
   <div class="svc-modal-box">
     <div class="svc-modal-head">
-      <h3 style="color:#fff;font-weight:700" id="svcFoodTitle">Order Food</h3>
+      <h3 style="color:#0F172A;font-weight:700" id="svcFoodTitle">Order Food</h3>
       <button type="button" class="svc-modal-close" data-svc-close="svcFoodModal">&times;</button>
     </div>
     <div class="svc-seg" id="svcFoodSeg">
@@ -316,7 +319,7 @@
 <div class="svc-modal" id="svcReviewModal">
   <div class="svc-modal-box">
     <div class="svc-modal-head">
-      <h3 style="color:#fff;font-weight:700">Rate This Service</h3>
+      <h3 style="color:#0F172A;font-weight:700">Rate This Service</h3>
       <button type="button" class="svc-modal-close" data-svc-close="svcReviewModal">&times;</button>
     </div>
     <div class="svc-rating" id="svcRatingStars">
@@ -339,8 +342,9 @@
 
 <script src="/assets/js/avatar.js?v=1"></script>
 <script src="/assets/js/route.js?v=1"></script>
-<script src="/assets/js/premium.js"></script>
+<script src="/assets/js/premium.js?v=3"></script>
 <script src="/assets/js/services.js?v=2"></script>
+<script src="/assets/js/page.js?v=1"></script>
 <script src="/assets/js/social-links.js?v=2"></script>
 </body>
 </html>

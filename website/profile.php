@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
   <script>document.documentElement.setAttribute('data-theme','dark');</script>
-  <link rel="stylesheet" href="/assets/css/premium.css?v=3">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=26">
   <link rel="stylesheet" href="/assets/css/page.css?v=1">
   <link rel="stylesheet" href="/assets/css/profile.css?v=1">
   <link rel="stylesheet" href="/assets/css/college.css?v=1">
