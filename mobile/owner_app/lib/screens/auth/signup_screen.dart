@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
@@ -18,6 +19,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _aadhaarController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _obscurePassword = true;
@@ -32,6 +34,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
+    _aadhaarController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -57,6 +60,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       _verifiedPhone,
       _passwordController.text,
       _verifiedOtp,
+      _aadhaarController.text.trim(),
     );
     if (!mounted) return;
     final state = ref.read(authProvider);
@@ -147,6 +151,25 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     padding: const EdgeInsets.only(top: 4, left: 4),
                     child: Text('Phone verified', style: TextStyle(fontSize: 12, color: AppColors.success)),
                   ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _aadhaarController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(12),
+                  ],
+                  validator: (v) {
+                    final val = v?.trim() ?? '';
+                    if (val.isEmpty) return 'Aadhaar is required';
+                    if (!RegExp(r'^\d{12}$').hasMatch(val)) return 'Aadhaar must be exactly 12 digits';
+                    return null;
+                  },
+                  decoration: InputDecoration(
+                    labelText: 'Aadhaar Number',
+                    prefixIcon: const Icon(Icons.badge_outlined),
+                  ),
+                ),
                 const SizedBox(height: 16),
                 CustomTextField(
                   controller: _passwordController,

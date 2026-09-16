@@ -21,7 +21,7 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 64, color: AppColors.grey.withOpacity(0.4)),
+            Icon(icon, size: 64, color: AppColors.grey.withValues(alpha: 0.4)),
             const SizedBox(height: 16),
             Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.dark)),
             if (subtitle != null) ...[

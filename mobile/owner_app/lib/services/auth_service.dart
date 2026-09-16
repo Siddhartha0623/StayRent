@@ -30,6 +30,7 @@ class AuthService {
     required String phone,
     required String password,
     required String otp,
+    required String aadhaarNumber,
   }) async {
     final response = await _api.post(ApiConstants.register, data: {
       'full_name': fullName,
@@ -38,6 +39,7 @@ class AuthService {
       'password': password,
       'role': 'owner',
       'otp': otp,
+      'aadhaar_number': aadhaarNumber,
     });
 
     final data = _api.extractData(response);

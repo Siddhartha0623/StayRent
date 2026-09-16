@@ -29,7 +29,7 @@ class ImagePickerGrid extends StatelessWidget {
             },
             child: Container(
               decoration: BoxDecoration(
-                border: Border.all(color: AppColors.grey.withOpacity(0.3)),
+                border: Border.all(color: AppColors.grey.withValues(alpha: 0.3)),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Column(

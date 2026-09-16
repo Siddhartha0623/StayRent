@@ -39,7 +39,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
                       final c = msgState.conversations[i];
                       return ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: AppColors.primary.withOpacity(0.1),
+                          backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                           child: Text(
                             c.receiverName.isNotEmpty ? c.receiverName[0].toUpperCase() : '?',
                             style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),

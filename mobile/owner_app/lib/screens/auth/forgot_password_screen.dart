@@ -70,7 +70,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.lock_reset, size: 80, color: AppColors.primary.withOpacity(0.7)),
+                    Icon(Icons.lock_reset, size: 80, color: AppColors.primary.withValues(alpha: 0.7)),
                     const SizedBox(height: 24),
                     const Text('Reset Password', textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),

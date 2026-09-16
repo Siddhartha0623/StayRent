@@ -66,7 +66,7 @@ class PropertyCardOwner extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withOpacity(0.1),
+                            color: AppColors.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(roomType, style: TextStyle(fontSize: 11, color: AppColors.primary)),
@@ -76,8 +76,8 @@ class PropertyCardOwner extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: isAvailable
-                                ? AppColors.secondary.withOpacity(0.1)
-                                : AppColors.error.withOpacity(0.1),
+                                ? AppColors.secondary.withValues(alpha: 0.1)
+                                : AppColors.error.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(isAvailable ? 'Available' : 'Unavailable',

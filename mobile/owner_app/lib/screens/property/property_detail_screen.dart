@@ -107,7 +107,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withOpacity(0.1),
+                        color: AppColors.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(p.roomType, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 12)),
@@ -116,7 +116,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: p.isAvailable ? AppColors.secondary.withOpacity(0.1) : AppColors.error.withOpacity(0.1),
+                        color: p.isAvailable ? AppColors.secondary.withValues(alpha: 0.1) : AppColors.error.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(

@@ -92,12 +92,12 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: isActive ? _statusColor(step) : AppColors.lightGrey,
-                      border: Border.all(color: isActive ? _statusColor(step) : AppColors.grey.withOpacity(0.3), width: 2),
+                      border: Border.all(color: isActive ? _statusColor(step) : AppColors.grey.withValues(alpha: 0.3), width: 2),
                     ),
                     child: isActive ? const Icon(Icons.check, size: 12, color: Colors.white) : null,
                   ),
                   if (i < steps.length - 1)
-                    Container(width: 2, height: 32, color: isActive ? _statusColor(step).withOpacity(0.5) : AppColors.lightGrey),
+                    Container(width: 2, height: 32, color: isActive ? _statusColor(step).withValues(alpha: 0.5) : AppColors.lightGrey),
                 ],
               ),
               const SizedBox(width: 12),
@@ -183,7 +183,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: _statusColor(_booking!.status).withOpacity(0.1),
+                                    color: _statusColor(_booking!.status).withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(_booking!.statusLabel,

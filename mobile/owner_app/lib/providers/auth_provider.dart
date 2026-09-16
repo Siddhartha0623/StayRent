@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/user.dart';
+import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../utils/storage.dart';
 
@@ -56,11 +57,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<void> signup(String name, String email, String phone, String password, String otp) async {
+  Future<void> signup(String name, String email, String phone, String password, String otp, String aadhaarNumber) async {
     state = state.copyWith(status: AuthStatus.loading);
     try {
       final data = await _authService.signup(
-        fullName: name, email: email, phone: phone, password: password, otp: otp,
+        fullName: name, email: email, phone: phone, password: password, otp: otp, aadhaarNumber: aadhaarNumber,
       );
       final user = data['user'] != null ? User.fromJson(data['user']) : null;
       state = state.copyWith(status: AuthStatus.authenticated, user: user);
@@ -90,6 +91,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   String _extractError(dynamic e) {
+    if (e is ApiException) {
+      if (e.errors != null && e.errors!.isNotEmpty) {
+        return e.errors!.values.first.toString();
+      }
+      return e.message;
+    }
     if (e is Exception) return e.toString().replaceFirst('Exception: ', '');
     return 'An unexpected error occurred';
   }

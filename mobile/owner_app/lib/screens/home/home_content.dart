@@ -69,7 +69,7 @@ class _HomeContentState extends ConsumerState<HomeContent> {
                       children: [
                         CircleAvatar(
                           radius: 22,
-                          backgroundColor: Colors.white.withOpacity(0.2),
+                          backgroundColor: Colors.white.withValues(alpha: 0.2),
                           child: Text(
                             user?.initials ?? 'O',
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
@@ -83,7 +83,7 @@ class _HomeContentState extends ConsumerState<HomeContent> {
                               Text('Hello, ${user?.fullName ?? 'Owner'}!',
                                 style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
                               Text(user?.location ?? 'Manage your properties',
-                                style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 13)),
+                                style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 13)),
                             ],
                           ),
                         ),
@@ -109,8 +109,8 @@ class _HomeContentState extends ConsumerState<HomeContent> {
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
                           color: subState.currentSubscription!.isActive
-                              ? AppColors.secondary.withOpacity(0.2)
-                              : AppColors.warning.withOpacity(0.2),
+                              ? AppColors.secondary.withValues(alpha: 0.2)
+                              : AppColors.warning.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
@@ -178,7 +178,7 @@ class _HomeContentState extends ConsumerState<HomeContent> {
                               Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  color: AppColors.secondary.withOpacity(0.1),
+                                  color: AppColors.secondary.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: const Icon(Icons.account_balance_wallet, color: AppColors.secondary, size: 20),
@@ -252,7 +252,7 @@ class _HomeContentState extends ConsumerState<HomeContent> {
                       child: ListTile(
                         contentPadding: const EdgeInsets.all(12),
                         leading: CircleAvatar(
-                          backgroundColor: AppColors.primary.withOpacity(0.1),
+                          backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                           child: Text(
                             booking.studentName.isNotEmpty ? booking.studentName[0].toUpperCase() : '?',
                             style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
@@ -264,10 +264,10 @@ class _HomeContentState extends ConsumerState<HomeContent> {
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color: booking.status == 'pending'
-                                ? AppColors.warning.withOpacity(0.1)
+                                ? AppColors.warning.withValues(alpha: 0.1)
                                 : booking.status == 'confirmed'
-                                    ? AppColors.secondary.withOpacity(0.1)
-                                    : AppColors.grey.withOpacity(0.1),
+                                    ? AppColors.secondary.withValues(alpha: 0.1)
+                                    : AppColors.grey.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(

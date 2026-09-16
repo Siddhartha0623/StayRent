@@ -55,10 +55,10 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: current.isActive
-                                        ? AppColors.secondary.withOpacity(0.1)
+                                        ? AppColors.secondary.withValues(alpha: 0.1)
                                         : current.isPending
-                                            ? AppColors.warning.withOpacity(0.1)
-                                            : AppColors.error.withOpacity(0.1),
+                                            ? AppColors.warning.withValues(alpha: 0.1)
+                                            : AppColors.error.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(current.statusLabel,

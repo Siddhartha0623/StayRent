@@ -42,7 +42,7 @@ class BookingCard extends StatelessWidget {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: AppColors.primary.withOpacity(0.1),
+                  backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                   child: Text(studentName.isNotEmpty ? studentName[0].toUpperCase() : '?',
                     style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
                 ),
@@ -59,7 +59,7 @@ class BookingCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.1),
+                    color: statusColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(status.toUpperCase(),

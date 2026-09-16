@@ -104,7 +104,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen>
                                   children: [
                                     CircleAvatar(
                                       backgroundColor:
-                                          AppColors.primary.withOpacity(0.1),
+                                          AppColors.primary.withValues(alpha: 0.1),
                                       child: Text(
                                           b.studentName.isNotEmpty
                                               ? b.studentName[0].toUpperCase()
@@ -134,7 +134,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen>
                                           horizontal: 10, vertical: 4),
                                       decoration: BoxDecoration(
                                         color: _statusColor(b.status)
-                                            .withOpacity(0.1),
+                                            .withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                       child: Text(b.statusLabel,

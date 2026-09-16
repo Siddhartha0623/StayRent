@@ -20,7 +20,7 @@ class AvatarWidget extends StatelessWidget {
     }
     return CircleAvatar(
       radius: radius,
-      backgroundColor: AppColors.primary.withOpacity(0.1),
+      backgroundColor: AppColors.primary.withValues(alpha: 0.1),
       child: Text(initials, style: TextStyle(
         color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: radius * 0.7)),
     );

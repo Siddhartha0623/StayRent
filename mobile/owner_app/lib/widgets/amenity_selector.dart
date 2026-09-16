@@ -29,7 +29,7 @@ class AmenitySelector extends StatelessWidget {
             else updated.remove(amenity);
             onChanged(updated);
           },
-          selectedColor: AppColors.primary.withOpacity(0.15),
+          selectedColor: AppColors.primary.withValues(alpha: 0.15),
         );
       }).toList(),
     );
