@@ -41,8 +41,17 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
   DateTime? _availableFrom;
   List<String> _selectedAmenities = [];
   List<File> _images = [];
+  final List<String> _imageCategories = [];
   double? _latitude;
   double? _longitude;
+
+  static const List<String> _imageCategoryKeys = [
+    'building', 'bedroom', 'bathroom', 'kitchen', 'common_area', 'parking', 'balcony',
+  ];
+  static const Map<String, int> _imageCategoryCaps = {
+    'building': 1, 'bedroom': 3, 'bathroom': 3, 'kitchen': 3,
+    'common_area': 3, 'parking': 3, 'balcony': 3,
+  };
 
   final _propertyTypes = ['Apartment', 'House', 'PG', 'Hostel', 'Flat'];
   final _roomTypes = ['Single Room', 'Shared Room', '1 RK', '1 BHK', '2 BHK', '3 BHK', '4 BHK', 'PG', 'Hostel', 'Flat', 'House'];
@@ -116,12 +125,94 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
     final picker = ImagePicker();
     final files = await picker.pickMultiImage(imageQuality: 80);
     if (files.isNotEmpty) {
-      setState(() => _images.addAll(files.map((f) => File(f.path))));
+      final newFiles = files.map((f) => File(f.path)).toList();
+      setState(() {
+        _images.addAll(newFiles);
+        _imageCategories.addAll(_defaultCategoriesFor(newFiles.length));
+      });
+    }
+  }
+
+  List<String> _defaultCategoriesFor(int count) {
+    final used = <String, int>{};
+    for (final key in _imageCategories) {
+      used[key] = (used[key] ?? 0) + 1;
+    }
+    final result = <String>[];
+    var i = 0;
+    while (result.length < count) {
+      final key = _imageCategoryKeys[i % _imageCategoryKeys.length];
+      final usedCount = used[key] ?? 0;
+      if (usedCount < _imageCategoryCaps[key]!) {
+        result.add(key);
+        used[key] = usedCount + 1;
+      }
+      i++;
+      if (i > (count + _imageCategoryKeys.length) * _imageCategoryKeys.length) {
+        break;
+      }
+    }
+    while (result.length < count) {
+      result.add('bedroom');
+    }
+    return result;
+  }
+
+  Future<void> _showCategoryPicker(int index) async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Select photo category',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ),
+            for (final key in _imageCategoryKeys)
+              ListTile(
+                title: Text(_imageCategoryLabel(key)),
+                trailing: _imageCategories[index] == key
+                    ? const Icon(Icons.check, color: AppColors.primary)
+                    : null,
+                onTap: () => Navigator.pop(ctx, key),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (selected != null) {
+      setState(() => _imageCategories[index] = selected);
+    }
+  }
+
+  String _imageCategoryLabel(String key) {
+    switch (key) {
+      case 'building':
+        return 'Building Front View';
+      case 'bedroom':
+        return 'Room / Bedroom';
+      case 'bathroom':
+        return 'Bathroom';
+      case 'kitchen':
+        return 'Kitchen';
+      case 'common_area':
+        return 'Common Area';
+      case 'parking':
+        return 'Parking';
+      case 'balcony':
+        return 'Balcony / Garden';
+      default:
+        return 'Room / Bedroom';
     }
   }
 
   void _removeImage(int index) {
-    setState(() => _images.removeAt(index));
+    setState(() {
+      _images.removeAt(index);
+      _imageCategories.removeAt(index);
+    });
   }
 
   Future<void> _submit() async {
@@ -163,7 +254,8 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
     if (_images.isNotEmpty) {
       try {
         final service = PropertyService();
-        await service.uploadImages(propertyId.toString(), _images);
+        await service.uploadImages(propertyId.toString(), _images, categories: _imageCategories);
+        await ref.read(propertyProvider.notifier).fetchMyProperties(refresh: true);
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -429,7 +521,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                     }
                   });
                 },
-                selectedColor: AppColors.primary.withOpacity(0.15),
+                selectedColor: AppColors.primary.withValues(alpha: 0.15),
               );
             }).toList(),
           ),
@@ -468,7 +560,7 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
                   onTap: _pickImages,
                   child: Container(
                     decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.grey.withOpacity(0.3)),
+                      border: Border.all(color: AppColors.grey.withValues(alpha: 0.3)),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Column(
@@ -484,18 +576,48 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
               }
               return Stack(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.file(_images[i], fit: BoxFit.cover, width: double.infinity),
+                  Positioned.fill(
+                    child: GestureDetector(
+                      onTap: () => _showCategoryPicker(i),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.file(_images[i], fit: BoxFit.cover, width: double.infinity),
+                      ),
+                    ),
                   ),
                   Positioned(
-                    top: 4, right: 4,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: GestureDetector(
+                      onTap: () => _showCategoryPicker(i),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
+                        decoration: const BoxDecoration(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.vertical(bottom: Radius.circular(12)),
+                        ),
+                        child: Text(
+                          _imageCategoryLabel(_imageCategories[i]),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 10),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 4,
+                    right: 4,
                     child: GestureDetector(
                       onTap: () => _removeImage(i),
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: const BoxDecoration(
-                          color: AppColors.error, shape: BoxShape.circle),
+                          color: AppColors.error,
+                          shape: BoxShape.circle,
+                        ),
                         child: const Icon(Icons.close, size: 16, color: Colors.white),
                       ),
                     ),

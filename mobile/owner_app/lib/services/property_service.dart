@@ -45,19 +45,31 @@ class PropertyService {
     await _api.post(ApiConstants.deleteProperty(id));
   }
 
-  Future<List<dynamic>> uploadImages(String propertyId, List<File> files) async {
+  Future<List<dynamic>> uploadImages(
+    String propertyId,
+    List<File> files, {
+    List<String>? categories,
+  }) async {
+    final cats = categories ??
+        List<String>.filled(files.length, 'bedroom');
     final formData = FormData();
-    for (var file in files) {
+    for (var i = 0; i < files.length; i++) {
       formData.files.add(MapEntry(
         'images[]',
-        await MultipartFile.fromFile(file.path),
+        await MultipartFile.fromFile(files[i].path),
       ));
+      formData.fields.add(MapEntry('categories[]', cats[i]));
     }
     final response = await _api.upload(
       ApiConstants.propertyImages(propertyId),
       formData: formData,
     );
-    return response.data['images'] ?? [];
+    final data = _api.extractData(response);
+    if (data is Map<String, dynamic>) {
+      final images = data['images'];
+      return images is List ? images : <dynamic>[];
+    }
+    return <dynamic>[];
   }
 
   Future<void> deleteImage(String propertyId, String imageId) async {
