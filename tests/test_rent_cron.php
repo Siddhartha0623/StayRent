@@ -198,6 +198,138 @@ check('reminder dedup on rerun', (int) $remNotifs2 === 1, "got {$remNotifs2}");
 $lateCount = dbq("SELECT COUNT(*) FROM tenancy_settlements WHERE tenancy_id = ? AND type = 'late_fee'", array($tenancyId))->fetchColumn();
 check('no duplicate late-fee settlements', (int) $lateCount === 2);
 
+/* ═══════════════════════════════════════════════════════════════════
+   ZERO-VALUE CONFIG TESTS
+   Verifies that reminder_days_before=0 and grace_days=0 are
+   preserved (not replaced by platform defaults via NULLIF/<=0).
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ─── 2nd property + tenancy for zero-value tests ───────────── */
+$prop2Ins = dbq("INSERT INTO properties (owner_id, title, address, city, rent_amount, deposit_amount, is_available, status, total_rooms)
+    VALUES (?, 'Zero PG', 'Zero Addr', 'Bengaluru', 6000, 2000, true, 'active', 1) RETURNING id", array($ownerId));
+$prop2Id = (int) $prop2Ins->fetchColumn();
+
+$pastStart2 = date('Y-m-d', strtotime('-15 days'));
+$b2 = api_call("$base/api/bookings/create.php", array(
+    'property_id' => $prop2Id, 'start_date' => $pastStart2, 'num_months' => 3,
+    'payment_plan' => 'monthly',
+), $stoken);
+$booking2Id = (int) ($b2['json']['data']['id'] ?? 0);
+api_call("$base/api/bookings/approve.php", array('id' => $booking2Id), $otoken);
+$co2 = api_call("$base/api/payments/create-order.php", array('kind' => 'tenancy', 'id' => $booking2Id), $stoken);
+$gid2 = (string) ($co2['json']['data']['gateway_order_id'] ?? '');
+$amt2 = (float) ($co2['json']['data']['amount'] ?? 0);
+$gpid2 = "gpay_z_{$RUN}";
+$w2 = webhook_call(array(
+    'event' => 'payment.captured',
+    'payload' => array('payment' => array('entity' => array(
+        'id' => $gpid2, 'order_id' => $gid2, 'status' => 'captured', 'captured' => true,
+        'amount' => (int) round($amt2 * 100), 'currency' => 'INR', 'method' => 'upi',
+    ))),
+), $secret);
+check('zero-value tenancy captured', $w2['http'] === 200, $w2['raw']);
+
+$tenancy2Id = (int) dbq("SELECT id FROM tenancies WHERE booking_id = ?", array($booking2Id))->fetchColumn();
+// Reset schedule: month1=past due 10 days ago, month2=today, month3=future
+dbq("UPDATE rent_installments SET status = 'pending', paid_amount = NULL, payment_order_id = NULL, paid_at = NULL WHERE tenancy_id = ?", array($tenancy2Id));
+dbq("UPDATE tenancies SET rent_paid = 0 WHERE id = ?", array($tenancy2Id));
+dbq("UPDATE rent_installments SET due_date = ? WHERE tenancy_id = ? AND month_number = 1", array(date('Y-m-d', strtotime('-10 days')), $tenancy2Id));
+dbq("UPDATE rent_installments SET due_date = ? WHERE tenancy_id = ? AND month_number = 2", array(date('Y-m-d'), $tenancy2Id));
+dbq("UPDATE rent_installments SET due_date = ? WHERE tenancy_id = ? AND month_number = 3", array(date('Y-m-d', strtotime('+10 days')), $tenancy2Id));
+
+/* ─── Config: grace=0, reminder=0 (both zero) ─────────────── */
+dbq("INSERT INTO owner_reminder_config (owner_id, property_id, reminder_days_before, grace_days, enabled, created_at, updated_at)
+    VALUES (?, ?, 0, 0, true, now(), now())", array($ownerId, $prop2Id));
+
+$rcGet = api_call("$base/api/reminders/config.php?property_id={$prop2Id}", array(), $otoken, 'GET');
+check('zero config GET returns 200', $rcGet['http'] === 200, $rcGet['raw']);
+check('zero config reminder_days_before=0', ($rcGet['json']['data']['reminder_days_before'] ?? -1) === 0, $rcGet['raw']);
+check('zero config grace_days=0', ($rcGet['json']['data']['grace_days'] ?? -1) === 0, $rcGet['raw']);
+
+/* ─── Run 4: grace=0 means month1 overdue immediately ───────── */
+$r4 = api_call("$base/api/cron/rent_overdue.php", array(), null, 'GET');
+$stats4 = $r4['json']['data']['stats'] ?? array();
+check('cron run 4 http 200', $r4['http'] === 200, $r4['raw']);
+check('zero-grace: month1 marked overdue', ($stats4['marked_overdue'] ?? 0) === 1, $r4['raw']);
+
+$m1z = dbq("SELECT status FROM rent_installments WHERE tenancy_id = ? AND month_number = 1", array($tenancy2Id))->fetch();
+check('zero-grace: month1 status=overdue', $m1z['status'] === 'overdue');
+$m2z = dbq("SELECT status FROM rent_installments WHERE tenancy_id = ? AND month_number = 2", array($tenancy2Id))->fetch();
+check('zero-grace: month2 still pending (due today, not overdue)', $m2z['status'] === 'pending');
+
+/* ─── Reminder: grace=0 means overdue, reminder=0 means remind on due date ── */
+$remCountZ = dbq("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'rent_reminder' AND data LIKE ?", array($studentId, '%"tenancy_id":' . $tenancy2Id . '%'))->fetchColumn();
+check('zero-reminder: reminder sent on due date (month2)', (int) $remCountZ === 1, "got {$remCountZ}");
+$m3z = dbq("SELECT status FROM rent_installments WHERE tenancy_id = ? AND month_number = 3", array($tenancy2Id))->fetch();
+check('zero-reminder: month3 still pending (future, no reminder yet)', $m3z['status'] === 'pending');
+
+/* ─── Run 5: dedupe — no double overdue for month1 ──────────── */
+$r5 = api_call("$base/api/cron/rent_overdue.php", array(), null, 'GET');
+$stats5 = $r5['json']['data']['stats'] ?? array();
+check('cron run 5 no new overdue', ($stats5['marked_overdue'] ?? 0) === 0, $r5['raw']);
+$m1z2 = dbq("SELECT status FROM rent_installments WHERE tenancy_id = ? AND month_number = 1", array($tenancy2Id))->fetch();
+check('month1 still overdue (not double-flipped)', $m1z2['status'] === 'overdue');
+
+/* ─── Config update via PUT preserves zero ──────────────────── */
+$rcPut = api_call("$base/api/reminders/config.php", array(
+    'property_id' => $prop2Id, 'reminder_days_before' => 0, 'grace_days' => 0, 'enabled' => true,
+), $otoken);
+check('PUT zero config returns 200', $rcPut['http'] === 200, $rcPut['raw']);
+check('PUT preserves reminder=0', ($rcPut['json']['data']['reminder_days_before'] ?? -1) === 0, $rcPut['raw']);
+check('PUT preserves grace=0', ($rcPut['json']['data']['grace_days'] ?? -1) === 0, $rcPut['raw']);
+
+/* ─── Platform default of 0 test ─────────────────────────────── */
+// Save current platform defaults, set to 0, create a 3rd property with NO
+// owner override, verify the cron picks up platform 0.
+$origGraceZ = load_setting('rent_grace_days');
+$origRemindZ = load_setting('rent_reminder_days_before');
+save_setting('rent_grace_days', '0');
+save_setting('rent_reminder_days_before', '0');
+
+$prop3Ins = dbq("INSERT INTO properties (owner_id, title, address, city, rent_amount, deposit_amount, is_available, status, total_rooms)
+    VALUES (?, 'PlatformZero PG', 'PZ Addr', 'Bengaluru', 5000, 1000, true, 'active', 1) RETURNING id", array($ownerId));
+$prop3Id = (int) $prop3Ins->fetchColumn();
+
+$pastStart3 = date('Y-m-d', strtotime('-12 days'));
+$b3 = api_call("$base/api/bookings/create.php", array(
+    'property_id' => $prop3Id, 'start_date' => $pastStart3, 'num_months' => 2,
+    'payment_plan' => 'monthly',
+), $stoken);
+$booking3Id = (int) ($b3['json']['data']['id'] ?? 0);
+api_call("$base/api/bookings/approve.php", array('id' => $booking3Id), $otoken);
+$co3 = api_call("$base/api/payments/create-order.php", array('kind' => 'tenancy', 'id' => $booking3Id), $stoken);
+$gid3 = (string) ($co3['json']['data']['gateway_order_id'] ?? '');
+$amt3 = (float) ($co3['json']['data']['amount'] ?? 0);
+$gpid3 = "gpay_pz_{$RUN}";
+$w3 = webhook_call(array(
+    'event' => 'payment.captured',
+    'payload' => array('payment' => array('entity' => array(
+        'id' => $gpid3, 'order_id' => $gid3, 'status' => 'captured', 'captured' => true,
+        'amount' => (int) round($amt3 * 100), 'currency' => 'INR', 'method' => 'upi',
+    ))),
+), $secret);
+$tenancy3Id = (int) dbq("SELECT id FROM tenancies WHERE booking_id = ?", array($booking3Id))->fetchColumn();
+
+dbq("UPDATE rent_installments SET status = 'pending', paid_amount = NULL, payment_order_id = NULL, paid_at = NULL WHERE tenancy_id = ?", array($tenancy3Id));
+dbq("UPDATE tenancies SET rent_paid = 0 WHERE id = ?", array($tenancy3Id));
+dbq("UPDATE rent_installments SET due_date = ? WHERE tenancy_id = ? AND month_number = 1", array(date('Y-m-d', strtotime('-2 days')), $tenancy3Id));
+dbq("UPDATE rent_installments SET due_date = ? WHERE tenancy_id = ? AND month_number = 2", array(date('Y-m-d', strtotime('+1 day')), $tenancy3Id));
+
+$r6 = api_call("$base/api/cron/rent_overdue.php", array(), null, 'GET');
+$stats6 = $r6['json']['data']['stats'] ?? array();
+check('platform-zero: cron run 6 http 200', $r6['http'] === 200, $r6['raw']);
+check('platform-zero: month1 overdue (grace=0)', ($stats6['marked_overdue'] ?? 0) === 1, $r6['raw']);
+$m1pz = dbq("SELECT status FROM rent_installments WHERE tenancy_id = ? AND month_number = 1", array($tenancy3Id))->fetch();
+check('platform-zero: month1 overdue', $m1pz['status'] === 'overdue');
+$remPZ = dbq("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'rent_reminder' AND data LIKE ?", array($studentId, '%"tenancy_id":' . $tenancy3Id . '%'))->fetchColumn();
+check('platform-zero: no reminder sent', (int) $remPZ === 0, "got {$remPZ}");
+
+// Restore platform settings
+if ($origGraceZ === null) { dbq("DELETE FROM platform_settings WHERE setting_key = ?", array('rent_grace_days')); }
+else { save_setting('rent_grace_days', $origGraceZ); }
+if ($origRemindZ === null) { dbq("DELETE FROM platform_settings WHERE setting_key = ?", array('rent_reminder_days_before')); }
+else { save_setting('rent_reminder_days_before', $origRemindZ); }
+
 /* ─── Pay an overdue installment end-to-end (rent_installment) ── */
 $m1Inst = dbq("SELECT * FROM rent_installments WHERE tenancy_id = ? AND month_number = 1", array($tenancyId))->fetch();
 $m1InstId = (int) $m1Inst['id'];
@@ -245,16 +377,16 @@ check('schedule marks month 1 paid', $schRows[0]['status'] === 'paid');
 check('schedule month 1 total_due = 8800', abs((float) $schRows[0]['total_due'] - 8800.0) < 0.01, "got {$schRows[0]['total_due']}");
 
 /* ─── Cleanup ───────────────────────────────────────────────── */
-dbq("DELETE FROM payments WHERE transaction_id IN (?, ?)", array($gpid, $riGpid));
-dbq("DELETE FROM payment_orders WHERE gateway_payment_id IN (?, ?)", array($gpid, $riGpid));
-dbq("DELETE FROM rent_installments WHERE tenancy_id = ?", array($tenancyId));
-dbq("DELETE FROM tenancy_settlements WHERE tenancy_id = ?", array($tenancyId));
-dbq("DELETE FROM payment_extensions WHERE tenancy_id = ?", array($tenancyId));
+dbq("DELETE FROM payments WHERE transaction_id IN (?, ?, ?, ?)", array($gpid, $riGpid, $gpid2, $gpid3));
+dbq("DELETE FROM payment_orders WHERE gateway_payment_id IN (?, ?, ?, ?)", array($gpid, $riGpid, $gpid2, $gpid3));
+dbq("DELETE FROM rent_installments WHERE tenancy_id IN (?, ?, ?)", array($tenancyId, $tenancy2Id, $tenancy3Id));
+dbq("DELETE FROM tenancy_settlements WHERE tenancy_id IN (?, ?, ?)", array($tenancyId, $tenancy2Id, $tenancy3Id));
+dbq("DELETE FROM payment_extensions WHERE tenancy_id IN (?, ?, ?)", array($tenancyId, $tenancy2Id, $tenancy3Id));
 dbq("DELETE FROM notifications WHERE user_id = ?", array($studentId));
-dbq("DELETE FROM tenancies WHERE id = ?", array($tenancyId));
-dbq("DELETE FROM bookings WHERE id = ?", array($bookingId));
+dbq("DELETE FROM tenancies WHERE id IN (?, ?, ?)", array($tenancyId, $tenancy2Id, $tenancy3Id));
+dbq("DELETE FROM bookings WHERE id IN (?, ?, ?)", array($bookingId, $booking2Id, $booking3Id));
 dbq("DELETE FROM owner_reminder_config WHERE owner_id = ?", array($ownerId));
-dbq("DELETE FROM properties WHERE id = ?", array($propertyId));
+dbq("DELETE FROM properties WHERE id IN (?, ?, ?)", array($propertyId, $prop2Id, $prop3Id));
 dbq("DELETE FROM users WHERE id IN (?, ?)", array($studentId, $ownerId));
 foreach ($orig as $k => $v) {
     if ($v === null) { dbq("DELETE FROM platform_settings WHERE setting_key = ?", array($k)); }

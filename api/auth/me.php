@@ -77,13 +77,22 @@ try {
         $spStmt->execute([':user_id' => $userId]);
         $data['provider_profile'] = $spStmt->fetch();
 
-        // Pending request count
-        $reqStmt = $db->prepare("
-            SELECT COUNT(*) AS total FROM service_requests
-            WHERE provider_id = :provider_id AND status = 'pending'
-        ");
-        $reqStmt->execute([':provider_id' => $userId]);
-        $data['pending_requests'] = (int) $reqStmt->fetch()['total'];
+        // Pending request count — service_requests.provider_id references
+        // service_providers.id, NOT users.id.
+        $providerId = $data['provider_profile']
+            ? (int) $data['provider_profile']['id']
+            : null;
+
+        if ($providerId !== null) {
+            $reqStmt = $db->prepare("
+                SELECT COUNT(*) AS total FROM service_requests
+                WHERE provider_id = :provider_id AND status = 'pending'
+            ");
+            $reqStmt->execute([':provider_id' => $providerId]);
+            $data['pending_requests'] = (int) $reqStmt->fetch()['total'];
+        } else {
+            $data['pending_requests'] = 0;
+        }
     }
 
     sendSuccess($data, 'Profile retrieved successfully');

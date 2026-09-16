@@ -87,20 +87,21 @@ try {
     $fullMonths    = intdiv($days, 30);
     $remainingDays = $days - ($fullMonths * 30);
     $dailyRent     = round($rent / 30, 2);
-    $newEndComputed = $newEnd;
+    $addedRent     = 0.0;
 
     for ($i = 1; $i <= $fullMonths; $i++) {
-        $mo = $lastMonth + $i;
+        $mo  = $lastMonth + $i;
         $due = rent_date_add_months((string) $t['start_date'], $mo - 1);
+        $amt = round($rent, 2);
         $ins = $db->prepare("
             INSERT INTO rent_installments (tenancy_id, month_number, due_date, amount, status, created_at, updated_at)
             VALUES (:tid, :mo, :due, :amt, 'pending', :now, :now)
         ");
-        $ins->execute([':tid' => (int) $t['id'], ':mo' => $mo, ':due' => $due, ':amt' => round($rent, 2), ':now' => $now]);
-        $newEndComputed = dueDate_string($due);
+        $ins->execute([':tid' => (int) $t['id'], ':mo' => $mo, ':due' => $due, ':amt' => $amt, ':now' => $now]);
+        $addedRent += $amt;
     }
     if ($remainingDays > 0) {
-        $mo = $lastMonth + $fullMonths + 1;
+        $mo  = $lastMonth + $fullMonths + 1;
         $due = rent_date_add_months((string) $t['start_date'], $mo - 1);
         $amt = round($dailyRent * $remainingDays, 2);
         $ins = $db->prepare("
@@ -108,13 +109,17 @@ try {
             VALUES (:tid, :mo, :due, :amt, 'pending', :now, :now)
         ");
         $ins->execute([':tid' => (int) $t['id'], ':mo' => $mo, ':due' => $due, ':amt' => $amt, ':now' => $now]);
-        $newEndComputed = dueDate_string($due);
+        $addedRent += $amt;
     }
 
-    // Update the tenancy's end date and total rent (add extension rent).
-    $newTotalRent = round((float) $t['total_rent'] + ($fullMonths * $rent) + ($dailyRent * $remainingDays), 2);
-    $upd = $db->prepare("UPDATE tenancies SET end_date = :end, total_rent = :total, updated_at = :now WHERE id = :id");
-    $upd->execute([':end' => $newEnd, ':total' => $newTotalRent, ':now' => $now, ':id' => (int) $t['id']]);
+    // Update the tenancy's end date, total rent, and num_months so the
+    // metadata matches the actual installment schedule. num_months is derived
+    // from the real installments (last scheduled month number), never blindly
+    // incremented, so a repeated/retried review cannot double-count months.
+    $newNumMonths = $lastMonth + $fullMonths + ($remainingDays > 0 ? 1 : 0);
+    $newTotalRent = round((float) $t['total_rent'] + $addedRent, 2);
+    $upd = $db->prepare("UPDATE tenancies SET end_date = :end, total_rent = :total, num_months = :nm, updated_at = :now WHERE id = :id");
+    $upd->execute([':end' => $newEnd, ':total' => $newTotalRent, ':nm' => $newNumMonths, ':now' => $now, ':id' => (int) $t['id']]);
 
     $db->commit();
 
@@ -124,9 +129,10 @@ try {
     } catch (Throwable $e) {}
 
     sendSuccess([
-        'id'         => $extId,
-        'status'     => 'approved',
+        'id'           => $extId,
+        'status'       => 'approved',
         'new_end_date' => $newEnd,
+        'num_months'   => $newNumMonths,
     ], 'Extension approved.');
     return;
 
@@ -139,13 +145,4 @@ try {
     } else {
         sendServerError('Failed to review extension request.');
     }
-}
-
-/**
- * Return the same Y-m-d date string (helper to keep the computed end aligned
- * with the last scheduled installment due date).
- */
-function dueDate_string(string $date): string
-{
-    return $date;
 }

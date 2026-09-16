@@ -27,13 +27,13 @@ try {
     $stmt = $db->prepare("SELECT setting_value FROM platform_settings WHERE setting_key = 'rent_reminder_days_before' LIMIT 1");
     $stmt->execute();
     $v = $stmt->fetchColumn();
-    if ($v !== false && (int) $v > 0) {
+    if ($v !== false && (int) $v >= 0) {
         $defaultDaysBefore = (int) $v;
     }
     $stmt = $db->prepare("SELECT setting_value FROM platform_settings WHERE setting_key = 'rent_grace_days' LIMIT 1");
     $stmt->execute();
     $v = $stmt->fetchColumn();
-    if ($v !== false && (int) $v > 0) {
+    if ($v !== false && (int) $v >= 0) {
         $defaultGrace = (int) $v;
     }
 } catch (Throwable $e) {

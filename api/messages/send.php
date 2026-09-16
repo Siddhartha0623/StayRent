@@ -115,6 +115,12 @@ try {
     sendCreated([
         'message_id'      => $messageId,
         'conversation_id' => $conversationId,
+        'id'              => $messageId,
+        'sender_id'       => (int) $user['id'],
+        'receiver_id'     => $receiverId,
+        'message'         => $message,
+        'is_read'         => false,
+        'created_at'      => $now,
     ], 'Message sent successfully');
 
 } catch (PDOException $e) {

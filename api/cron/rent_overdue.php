@@ -51,8 +51,8 @@ try {
     $stmt = $db->prepare("
         SELECT t.id,
                t.student_id, t.owner_id, t.property_id, t.rent_per_month, t.payment_plan,
-               COALESCE(NULLIF(orc.grace_days, 0), :dg)            AS grace_days,
-               COALESCE(NULLIF(orc.reminder_days_before, 0), :dr)  AS remind_days,
+               COALESCE(orc.grace_days, :dg)            AS grace_days,
+               COALESCE(orc.reminder_days_before, :dr)  AS remind_days,
                CASE WHEN orc.enabled IS NULL THEN true ELSE orc.enabled END AS enabled
         FROM tenancies t
         LEFT JOIN owner_reminder_config orc
@@ -189,11 +189,14 @@ function insertNotification(PDO $db, int $userId, string $title, string $message
 
 function notificationExists(PDO $db, int $userId, string $type, int $installmentId): bool
 {
-    $needle = '"installment_id":' . $installmentId;
+    // Exact-safe: JSON containment matches the full key/value pair, so
+    // installment 2 never collides with 20/25/200 (the old LIKE '%..:2%'
+    // pattern did). notifications.data is always a json_encode'd object.
+    $payload = json_encode(['installment_id' => $installmentId]);
     $st = $db->prepare("
         SELECT COUNT(*) FROM notifications
-        WHERE user_id = :uid AND type = :type AND data LIKE :needle
+        WHERE user_id = :uid AND type = :type AND data::jsonb @> :payload::jsonb
     ");
-    $st->execute([':uid' => $userId, ':type' => $type, ':needle' => '%' . $needle . '%']);
+    $st->execute([':uid' => $userId, ':type' => $type, ':payload' => $payload]);
     return (int) $st->fetchColumn() > 0;
 }
