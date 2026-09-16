@@ -210,14 +210,21 @@ include __DIR__ . '/../includes/header.php';
 </div>
 
 <script>
+function postWithdrawalAction(payload) {
+    const csrf = window.CSRF_TOKEN || '';
+    fetch('/api/admin/withdrawals.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify(Object.assign({}, payload, { csrf_token: csrf })),
+    })
+        .then(r => r.json())
+        .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); })
+        .catch(() => showToast('Could not reach the server. Please try again.', 'error'));
+}
+
 function approveWithdrawal(id) {
     confirmAction('Approve this withdrawal? (status -> processing)', () => {
-        const fd = csrfAppend(new FormData());
-        fd.append('action', 'approve');
-        fd.append('id', id);
-        fetch('/api/admin/withdrawals.php', { method: 'POST', body: fd })
-            .then(r => r.json())
-            .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
+        postWithdrawalAction({ action: 'approve', id: parseInt(id, 10) });
     });
 }
 
@@ -260,13 +267,7 @@ function submitRemark() {
     const action = document.getElementById('remarkAction').value;
     const remark = document.getElementById('remarkText').value.trim();
     if (!remark) { showToast('Remark is required', 'error'); return; }
-    const fd = csrfAppend(new FormData());
-    fd.append('action', action);
-    fd.append('id', id);
-    fd.append('remark', remark);
-    fetch('/api/admin/withdrawals.php', { method: 'POST', body: fd })
-        .then(r => r.json())
-        .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
+    postWithdrawalAction({ action: action, id: parseInt(id, 10), remark: remark });
 }
 
 function submitComplete() {
@@ -274,14 +275,7 @@ function submitComplete() {
     const ref = document.getElementById('completeRefId').value.trim();
     const remark = document.getElementById('completeRemark').value.trim();
     if (!ref) { showToast('Reference ID is required', 'error'); return; }
-    const fd = csrfAppend(new FormData());
-    fd.append('action', 'complete');
-    fd.append('id', id);
-    fd.append('reference_id', ref);
-    if (remark) fd.append('remark', remark);
-    fetch('/api/admin/withdrawals.php', { method: 'POST', body: fd })
-        .then(r => r.json())
-        .then(data => { showToast(data.message, data.success ? 'success' : 'error'); if (data.success) setTimeout(() => location.reload(), 800); });
+    postWithdrawalAction({ action: 'complete', id: parseInt(id, 10), reference_id: ref, remark: remark });
 }
 </script>
 
