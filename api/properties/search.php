@@ -234,7 +234,6 @@ try {
             SELECT property_id, image_path
             FROM property_images
             WHERE property_id IN ($ph) AND is_cover = TRUE
-            LIMIT 1
         ");
         $imgStmt->execute($ids);
         while ($row = $imgStmt->fetch()) {
