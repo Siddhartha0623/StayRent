@@ -423,10 +423,10 @@ $wd2Row = dbq("SELECT * FROM provider_withdrawals WHERE provider_id = :p AND sta
 $wd2Id = (int) ($wd2Row['id'] ?? 0);
 track('withdrawals', $wd2Id);
 $appr2 = api_call("$base/api/admin/withdrawals.php", array('id' => $wd2Id, 'action' => 'approve'), $admTok);
-check('E admin approve ok', $appr2['http'] === 200 && ($appr2['json']['data']['status'] ?? '') === 'processed', $appr2['raw']);
+check('E admin approve ok', $appr2['http'] === 200 && ($appr2['json']['data']['status'] ?? '') === 'processing', $appr2['raw']);
 $wd2After = dbq("SELECT status FROM provider_withdrawals WHERE id = :id", array(':id' => $wd2Id))->fetch();
 $walAfterAppr = (float) dbq("SELECT balance FROM provider_wallets WHERE provider_id = :p", array(':p' => $spBid))->fetchColumn();
-check('E approved withdrawal keeps balance withdrawn', ($wd2After['status'] ?? '') === 'processed' && abs($walAfterAppr - 400) < 0.01, "status={$wd2After['status']} bal=$walAfterAppr");
+check('E approved withdrawal keeps balance withdrawn', ($wd2After['status'] ?? '') === 'processing' && abs($walAfterAppr - 400) < 0.01, "status={$wd2After['status']} bal=$walAfterAppr");
 
 /* ══════════════ F. Food capture amount tampering → no payout ══════════════ */
 echo "\n=== F. Amount tampering on food capture ===\n";

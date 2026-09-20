@@ -4,6 +4,7 @@ import '../models/service_category.dart';
 import '../models/user.dart';
 import 'api_service.dart';
 import '../utils/storage.dart';
+import 'fcm_service.dart';
 
 final authServiceProvider = Provider<AuthService>((ref) {
   return AuthService(ref.read(apiServiceProvider));
@@ -42,6 +43,8 @@ class AuthService {
     await StorageService.saveToken(data['token']);
     final user = User.fromJson(data['user']);
     await StorageService.saveUser(user);
+    // Bind this device's FCM token to the logged-in user (best effort).
+    await FcmService.instance.registerToken();
     return user;
   }
 
@@ -70,6 +73,8 @@ class AuthService {
     await StorageService.saveToken(data['token']);
     final user = User.fromJson(data['user']);
     await StorageService.saveUser(user);
+    // Bind this device's FCM token to the new provider (best effort).
+    await FcmService.instance.registerToken();
     return user;
   }
 
@@ -83,6 +88,8 @@ class AuthService {
   }
 
   Future<void> logout() async {
+    // Remove this device's FCM token from the backend (best effort).
+    await FcmService.instance.deleteToken();
     try {
       await _api.post(ApiConstants.logout);
     } catch (_) {}

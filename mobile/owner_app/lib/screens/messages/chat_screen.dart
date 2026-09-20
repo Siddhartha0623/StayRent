@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/theme.dart';
@@ -15,6 +16,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
+  Timer? _pollTimer;
 
   @override
   void initState() {
@@ -22,10 +24,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(messageProvider.notifier).fetchMessages(widget.conversationId);
     });
+    // Lightweight real-time: poll for new messages while this chat is open.
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) => _pollMessages());
+  }
+
+  Future<void> _pollMessages() async {
+    if (!mounted) return;
+    final previous = ref.read(messageProvider).currentMessages.length;
+    await ref.read(messageProvider.notifier).fetchMessages(widget.conversationId, silent: true);
+    if (!mounted) return;
+    if (ref.read(messageProvider).currentMessages.length > previous) {
+      _scrollToBottom();
+    }
+  }
+
+  void _scrollToBottom() {
+    if (!_scrollController.hasClients) return;
+    Future.delayed(const Duration(milliseconds: 100), () {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();

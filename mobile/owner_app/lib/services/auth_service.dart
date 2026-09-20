@@ -2,6 +2,7 @@ import '../config/constants.dart';
 import '../models/user.dart';
 import '../utils/storage.dart';
 import 'api_service.dart';
+import 'fcm_service.dart';
 
 class AuthService {
   final _api = ApiService();
@@ -49,6 +50,8 @@ class AuthService {
         await Storage.saveUser(User.fromJson(data['user']).toJson());
       }
     }
+    // Bind this device's FCM token to the new user (best effort).
+    await FcmService.instance.registerToken();
     return data ?? {};
   }
 
@@ -68,10 +71,14 @@ class AuthService {
         await Storage.saveUser(User.fromJson(data['user']).toJson());
       }
     }
+    // Bind this device's FCM token to the logged-in user (best effort).
+    await FcmService.instance.registerToken();
     return data ?? {};
   }
 
   Future<void> logout() async {
+    // Unregister the FCM device token before revoking the JWT.
+    await FcmService.instance.deleteToken();
     try {
       await _api.post(ApiConstants.logout);
     } catch (_) {}

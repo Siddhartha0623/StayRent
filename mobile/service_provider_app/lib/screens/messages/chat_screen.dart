@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -26,6 +27,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
   int? _receiverId;
+  Timer? _pollTimer;
 
   @override
   void initState() {
@@ -36,10 +38,39 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             int.parse(widget.conversationId),
           );
     });
+    // Lightweight real-time: poll for new messages while this chat is open.
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) => _pollMessages());
+  }
+
+  Future<void> _pollMessages() async {
+    if (!mounted) return;
+    final previous = ref.read(messageProvider).messages.length;
+    await ref.read(messageProvider.notifier).fetchMessages(
+          int.parse(widget.conversationId),
+          silent: true,
+        );
+    if (!mounted) return;
+    if (ref.read(messageProvider).messages.length > previous) {
+      _scrollToBottom();
+    }
+  }
+
+  void _scrollToBottom() {
+    if (!_scrollController.hasClients) return;
+    Future.delayed(const Duration(milliseconds: 100), () {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -49,8 +80,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
 
+    if (_receiverId == null || _receiverId == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(widget.receiverId == null
+              ? 'Unable to determine recipient. Please wait for the conversation to load.'
+              : 'Unable to open conversation.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
     ref.read(messageProvider.notifier).sendMessage(
-          receiverId: _receiverId ?? 0,
+          receiverId: _receiverId!,
           content: text,
           propertyId: null,
         );

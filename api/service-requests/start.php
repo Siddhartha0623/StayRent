@@ -68,6 +68,15 @@ try {
         ':now'     => $now,
     ]);
 
+    notification_push(
+        $db,
+        (int) $req['student_id'],
+        'Provider On The Way',
+        "Your service provider is on the way for '{$req['title']}'. Please be ready at the scheduled time.",
+        'service_request',
+        ['service_request_id' => (int) $input['id']],
+    );
+
     sendSuccess(['id' => (int) $input['id'], 'status' => 'in_progress'], 'Service marked as in progress.');
 
 } catch (PDOException $e) {

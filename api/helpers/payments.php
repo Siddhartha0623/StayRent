@@ -778,6 +778,8 @@ function payment_insert_ledger_row(PDO $db, int $userId, array $entityIds, int $
 
 /**
  * Best-effort notification helper used inside ledger transactions.
+ * Persists the in-app notification row (unchanged) and, in addition, sends a
+ * Firebase push to the user's registered devices when FCM is configured.
  */
 function payment_notify(PDO $db, int $userId, string $title, string $message, string $type = 'payment', array $data = []): void
 {
@@ -797,6 +799,10 @@ function payment_notify(PDO $db, int $userId, string $title, string $message, st
     } catch (Throwable $e) {
         // Notifications must never break the payment action.
     }
+
+    // Complement with an FCM push (silent no-op when FCM is not configured).
+    // Runs outside the DB try above so push failures can't affect payments.
+    notification_push($db, $userId, $title, $message, $type, $data);
 }
 
 /**

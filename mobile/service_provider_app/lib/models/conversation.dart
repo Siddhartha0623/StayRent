@@ -36,9 +36,11 @@ class Conversation {
               : DateTime.now(),
       unreadCount: json['unread_count'] ?? 0,
       propertyId: json['property_id'],
-      propertyTitle: json['property_title'] ?? json['property'] is Map<String, dynamic>
-          ? (json['property'] as Map<String, dynamic>)['title']
-          : null,
+      propertyTitle: json['property_title'] != null
+          ? json['property_title']
+          : json['property'] is Map<String, dynamic>
+              ? (json['property'] as Map<String, dynamic>)['title']
+              : null,
     );
   }
 

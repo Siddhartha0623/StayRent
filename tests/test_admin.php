@@ -16,7 +16,12 @@ $pages = [
     'pages/settings.php',
 ];
 
-$cookieFile = __DIR__ . '/cookie.txt';
+// Unique per-run jar so stale sessions from prior runs can't break the test.
+// Pre-create the file: some PHP/curl builds silently skip cookie-jar
+// persistence when the jar does not already exist.
+$cookieFile = sys_get_temp_dir() . '/stayrent_admin_' . getmypid() . '_' . uniqid() . '.jar';
+fclose(fopen($cookieFile, 'w'));
+register_shutdown_function(function () use ($cookieFile) { @unlink($cookieFile); });
 
 // First login (CUSTOMREQUEST + POSTFIELDS; plain CURLOPT_POST can
 // silently skip cookie-jar persistence on some PHP/curl builds)

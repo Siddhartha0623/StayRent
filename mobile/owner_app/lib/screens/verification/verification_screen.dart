@@ -49,13 +49,40 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
       'government_id_number': _idNumberController.text.trim(),
     };
     if (_governmentIdFile != null) {
-      data['government_id_photo'] = base64Encode(_governmentIdFile!.readAsBytesSync());
+      final bytes = _governmentIdFile!.readAsBytesSync();
+      if (bytes.length > 5 * 1024 * 1024) {
+        setState(() => _loading = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Government ID file must be under 5 MB'), backgroundColor: AppColors.error));
+        }
+        return;
+      }
+      data['government_id_doc'] = base64Encode(bytes);
     }
     if (_ownershipProofFile != null) {
-      data['ownership_proof_photo'] = base64Encode(_ownershipProofFile!.readAsBytesSync());
+      final bytes = _ownershipProofFile!.readAsBytesSync();
+      if (bytes.length > 5 * 1024 * 1024) {
+        setState(() => _loading = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Ownership proof file must be under 5 MB'), backgroundColor: AppColors.error));
+        }
+        return;
+      }
+      data['ownership_proof_doc'] = base64Encode(bytes);
     }
     if (_policeVerificationFile != null) {
-      data['police_verification_doc'] = base64Encode(_policeVerificationFile!.readAsBytesSync());
+      final bytes = _policeVerificationFile!.readAsBytesSync();
+      if (bytes.length > 5 * 1024 * 1024) {
+        setState(() => _loading = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Police verification file must be under 5 MB'), backgroundColor: AppColors.error));
+        }
+        return;
+      }
+      data['police_verification_doc'] = base64Encode(bytes);
     }
     final success = await ref.read(verificationProvider.notifier).submitVerification(data);
     setState(() => _loading = false);

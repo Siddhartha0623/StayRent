@@ -26,6 +26,10 @@
     return (first + last).toUpperCase() || "?";
   }
 
+  function escapeAttr(val) {
+    return String(val == null ? "" : val).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  }
+
   function renderAvatar(user, el, size) {
     if (!el) return null;
     size = size || 44;
@@ -35,7 +39,7 @@
 
     if (user && user.profile_photo) {
       el.className = "avatar avatar-has-photo";
-      el.innerHTML = '<img class="avatar-img" src="' + user.profile_photo + '" alt="' + (user.full_name || "User") + '">';
+      el.innerHTML = '<img class="avatar-img" src="' + escapeAttr(user.profile_photo) + '" alt="' + escapeAttr(user.full_name || "User") + '">';
     } else {
       var meta = roleMeta(user && user.role);
       el.className = "avatar " + meta.cls;

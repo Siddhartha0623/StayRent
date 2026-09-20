@@ -31,9 +31,11 @@ class Conversation {
       receiverName: json['receiver_name'] ?? json['other_user_name'] ?? 'Student',
       receiverPhoto: json['receiver_photo'] ?? json['other_user_photo'],
       propertyId: json['property_id'],
-      propertyTitle: json['property_title'] ?? json['property'] is Map<String, dynamic>
-          ? (json['property'] as Map<String, dynamic>)['title']
-          : null,
+      propertyTitle: json['property_title'] != null
+          ? json['property_title']
+          : json['property'] is Map<String, dynamic>
+              ? (json['property'] as Map<String, dynamic>)['title']
+              : null,
       lastMessage: json['last_message'],
       lastMessageTime: json['last_message_time'] ?? json['last_message_at'],
       unreadCount: json['unread_count'] ?? 0,

@@ -51,8 +51,21 @@ try {
         $provStmt = $db->prepare("SELECT id FROM service_providers WHERE user_id = :uid");
         $provStmt->execute([':uid' => $user['id']]);
         $prov = $provStmt->fetch();
-        if (!$prov || ($r['provider_id'] != $prov['id'] && $r['provider_id'] !== null)) {
+        if (!$prov) {
             sendForbidden('Access denied');
+        }
+        // Assigned request: only the assigned provider may view it.
+        if ($r['provider_id'] !== null) {
+            if ((int) $r['provider_id'] !== (int) $prov['id']) {
+                sendForbidden('Access denied');
+            }
+        } else {
+            // Unassigned request: provider must cover this category.
+            $catStmt = $db->prepare("SELECT 1 FROM service_providers WHERE id = :pid AND category_id = :cid");
+            $catStmt->execute([':pid' => (int) $prov['id'], ':cid' => (int) $r['category_id']]);
+            if (!$catStmt->fetchColumn()) {
+                sendForbidden('Access denied');
+            }
         }
     }
 

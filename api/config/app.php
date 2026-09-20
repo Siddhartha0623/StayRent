@@ -143,6 +143,18 @@ if (APP_ENV === 'production') {
     }
 }
 
+// ─── Firebase Cloud Messaging ───────────────────────────────
+// FCM_PROJECT_ID / FCM_CLIENT_EMAIL / FCM_PRIVATE_KEY come from a
+// Firebase service-account JSON (Project settings -> Service accounts ->
+// "Generate new private key"). Paste the three fields into .env. Push is a
+// complement to the in-app notifications table: when these are unset, all
+// notification_push() calls are silent no-ops and DB notifications still work.
+define('FCM_PROJECT_ID',    env('FCM_PROJECT_ID', ''));
+define('FCM_CLIENT_EMAIL',  env('FCM_CLIENT_EMAIL', ''));
+define('FCM_PRIVATE_KEY',   env('FCM_PRIVATE_KEY', ''));
+define('FCM_API_BASE',      env('FCM_API_BASE', 'https://fcm.googleapis.com/v1/projects/' . (env('FCM_PROJECT_ID', '') ?: 'stayrent-fb0a9') . '/messages:send'));
+define('FCM_TIMEOUT_SECS',  (int) env('FCM_TIMEOUT_SECS', 10));
+
 // ─── Google Maps ─────────────────────────────────────────────
 // Server key (GOOGLE_MAPS_API_KEY): IP-restricted, used for server-side geocoding.
 // Browser key (GOOGLE_MAPS_BROWSER_KEY): referrer-restricted, injected into HTML

@@ -7,7 +7,7 @@
  * whenever users.id != service_providers.id (the common case).
  */
 
-$base = getenv('BASE_URL') ?: 'http://127.0.0.1:8600';
+$base = getenv('BASE_URL') ?: 'http://127.0.0.1:8000';
 $base = rtrim($base, '/');
 
 $passed = 0;

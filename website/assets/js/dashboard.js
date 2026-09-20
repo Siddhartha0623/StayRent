@@ -7,6 +7,15 @@
   function q(s) { return document.querySelector(s); }
   function qa(s) { return document.querySelectorAll(s); }
 
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   /* ─── Toast (reuse premium.js container if present) ─── */
   function showToast(message, type) {
     type = type || "info";
@@ -104,8 +113,8 @@
     }
     panel.innerHTML =
       '<div class="sub-plan">' +
-      '<div><div class="plan-name">' + (sub.plan || "Plan") + "</div>" +
-      '<span class="plan-badge ' + (sub.status === "active" ? "active" : "inactive") + '">' + (sub.status || "unknown") + "</span></div>" +
+      '<div><div class="plan-name">' + escapeHtml(sub.plan || "Plan") + "</div>" +
+      '<span class="plan-badge ' + (sub.status === "active" ? "active" : "inactive") + '">' + escapeHtml(sub.status || "unknown") + "</span></div>" +
       '<div class="sub-row"><span class="k">Renews on</span><span class="v">' + fmtDate(sub.end_date) + "</span></div>" +
       '<p class="sub-note">Your plan limits how many properties you can list. Reach out to StayRent support to upgrade.</p>' +
       "</div>";
@@ -124,10 +133,10 @@
       var b = list[i];
       html +=
         "<tr>" +
-        "<td>" + (b.property || "—") + "</td>" +
-        "<td>" + (b.student || "—") + "</td>" +
+        "<td>" + escapeHtml(b.property || "—") + "</td>" +
+        "<td>" + escapeHtml(b.student || "—") + "</td>" +
         "<td>" + money(b.amount) + "</td>" +
-        '<td><span class="status-pill ' + (b.status || "pending") + '">' + (b.status || "pending") + "</span></td>" +
+        '<td><span class="status-pill ' + (b.status || "pending") + '">' + escapeHtml(b.status || "pending") + "</span></td>" +
         "<td>" + fmtDate(b.start_date) + "</td>" +
         "</tr>";
     }

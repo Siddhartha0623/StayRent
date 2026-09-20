@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import '../config/constants.dart';
@@ -21,6 +22,13 @@ class ApiException implements Exception {
 class ApiService {
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;
+
+  /// Fires when an authenticated request returns 401 and the local session is
+  /// cleared, so auth state can react (e.g. redirect to the login screen).
+  static final StreamController<void> _sessionExpired = StreamController.broadcast();
+  static Stream<void> get onSessionExpired => _sessionExpired.stream;
+
+  static bool _wipingSession = false;
 
   late final Dio _dio;
 
@@ -64,14 +72,32 @@ class ApiService {
           }
 
           if (error.response?.statusCode == 401) {
-            await StorageService.clearToken();
-            await StorageService.clearUser();
+            await _handleSessionFailure(error);
           }
 
           handler.next(error);
         },
       ),
     );
+  }
+
+  /// Clears the local session for a 401 that invalidated an authenticated
+  /// request. Public-endpoint 401s (login, OTP, etc.) never destroy an
+  /// existing valid session. Concurrent 401s are coalesced.
+  static Future<void> _handleSessionFailure(DioException error) async {
+    if (error.requestOptions.headers['Authorization'] == null) return;
+    if (await StorageService.getToken() == null) return;
+    if (_wipingSession) return;
+    _wipingSession = true;
+    try {
+      await StorageService.clearToken();
+      await StorageService.clearUser();
+      if (!_sessionExpired.isClosed) {
+        _sessionExpired.add(null);
+      }
+    } finally {
+      _wipingSession = false;
+    }
   }
 
   /// Extract data from the API response wrapper.

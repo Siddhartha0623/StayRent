@@ -213,6 +213,15 @@
     return String(val).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   }
 
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   window.__srPropImgFail = function (img) {
     var icon = img.getAttribute && img.getAttribute("data-fallback-icon") || "fa-bed";
     var el = document.createElement("i");
@@ -245,12 +254,12 @@
     if (rating > 0) {
       badge = '<span class="prop-badge"><i class="fas fa-star"></i> ' + rating.toFixed(1) + '</span>';
     } else {
-      badge = '<span class="prop-badge"><i class="fas fa-map-marker-alt"></i> ' + (p.city || "Available") + '</span>';
+      badge = '<span class="prop-badge"><i class="fas fa-map-marker-alt"></i> ' + escapeHtml(p.city || "Available") + '</span>';
     }
 
     var details = [];
-    if (p.city) details.push(p.city);
-    if (p.room_type) details.push(p.room_type);
+    if (p.city) details.push(escapeHtml(p.city));
+    if (p.room_type) details.push(escapeHtml(p.room_type));
     if (p.total_rooms) details.push(p.total_rooms + " room" + (p.total_rooms > 1 ? "s" : ""));
     var detailLine = details.join(" - ");
 
@@ -258,7 +267,7 @@
       '<a class="prop-card" href="/property.php?id=' + (p.id || "") + '">' +
       '<div class="prop-img" style="background:linear-gradient(135deg,' + imgColor + ',' + imgColor + '88);color:#fff">' + media + "</div>" +
       '<div class="prop-body">' +
-      "<h4>" + (p.title || "Property") + "</h4>" +
+      "<h4>" + escapeHtml(p.title || "Property") + "</h4>" +
       '<p>&#x20B9;' + (p.rent_amount ? Number(p.rent_amount).toLocaleString("en-IN") : "N/A") + "/mo" + (detailLine ? " - " + detailLine : "") + "</p>" +
       badge +
       "</div>" +
@@ -1349,33 +1358,33 @@
     }
     var distParts = [];
     if (p.college_distance !== null && p.college_distance !== undefined) {
-      distParts.push('<span class="srch-card-dist"><i class="fas fa-graduation-cap"></i> ' + p.college_distance + " km from college</span>");
+      distParts.push('<span class="srch-card-dist"><i class="fas fa-graduation-cap"></i> ' + escapeHtml(p.college_distance) + " km from college</span>");
     } else if (p.distance_km !== null && p.distance_km !== undefined) {
-      distParts.push('<span class="srch-card-dist"><i class="fas fa-map-marker-alt"></i> ' + p.distance_km + " km away</span>");
+      distParts.push('<span class="srch-card-dist"><i class="fas fa-map-marker-alt"></i> ' + escapeHtml(p.distance_km) + " km away</span>");
     }
-    var amens = (p.amenities || []).slice(0, 4).map(function (n) { return '<span class="srch-card-amen-chip">' + n + "</span>"; }).join("");
+    var amens = (p.amenities || []).slice(0, 4).map(function (n) { return '<span class="srch-card-amen-chip">' + escapeHtml(n) + "</span>"; }).join("");
 
     return (
       '<div class="srch-card" style="animation-delay:' + (i * 50) + 'ms">' +
       '<div class="srch-card-media" style="background:' + color + '">' +
-      (img ? '<img src="' + img + '" alt="' + (p.title || "") + '" loading="lazy" onerror="this.style.display=\'none\'">' : "") +
+      (img ? '<img src="' + escapeAttr(img) + '" alt="' + escapeAttr(p.title || "") + '" loading="lazy" onerror="this.style.display=\'none\'">' : "") +
       '<div class="srch-card-ph"><i class="fas fa-bed"></i></div>' +
       (p.is_verified ? '<span class="srch-badge-verified"><i class="fas fa-check-circle"></i> Verified</span>' : "") +
-      '<button type="button" class="srch-wish' + (p.is_favorited ? " liked" : "") + '" data-wish="' + p.id + '" title="Save"><i class="fas fa-heart"></i></button>' +
+      '<button type="button" class="srch-wish' + (p.is_favorited ? " liked" : "") + '" data-wish="' + escapeAttr(p.id) + '" title="Save"><i class="fas fa-heart"></i></button>' +
       "</div>" +
       '<div class="srch-card-body">' +
       '<div class="srch-card-top">' +
-      "<h4>" + (p.title || "Property") + "</h4>" +
+      "<h4>" + escapeHtml(p.title || "Property") + "</h4>" +
       '<span class="srch-card-price">₹' + money(p.rent_amount) + '<em>/mo</em></span>' +
       "</div>" +
-      '<div class="srch-card-loc"><i class="fas fa-map-marker-alt"></i> ' + (p.city || "") + (p.state ? ", " + p.state : "") + (p.room_type ? " · " + p.room_type : "") + "</div>" +
+      '<div class="srch-card-loc"><i class="fas fa-map-marker-alt"></i> ' + escapeHtml(p.city || "") + (p.state ? ", " + escapeHtml(p.state) : "") + (p.room_type ? " · " + escapeHtml(p.room_type) : "") + "</div>" +
       '<div class="srch-card-meta">' +
       '<span class="srch-card-rating"><i class="fas fa-star"></i> ' + (rating ? rating.toFixed(1) : "New") + (reviews ? " (" + reviews + ")" : "") + "</span>" +
       distParts.join("") +
       "</div>" +
       (amens ? '<div class="srch-card-amens">' + amens + "</div>" : "") +
       '<div class="srch-card-actions">' +
-      '<button type="button" class="srch-book" data-book="' + p.id + '"><i class="fas fa-calendar-plus"></i> Book Now</button>' +
+      '<button type="button" class="srch-book" data-book="' + escapeAttr(p.id) + '"><i class="fas fa-calendar-plus"></i> Book Now</button>' +
       "</div>" +
       "</div>" +
       "</div>"

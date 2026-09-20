@@ -36,6 +36,16 @@ if (!empty($errors)) {
     sendValidationErrors($errors);
 }
 
+// Validate Aadhaar format (12 digits or XXXX-XXXX-XXXX) if type is Aadhaar
+if (strtoupper($input['government_id_type'] ?? '') === 'AADHAAR CARD') {
+    $raw = preg_replace('/[\s\-]/', '', $input['government_id_number']);
+    if (!preg_match('/^\d{12}$/', $raw)) {
+        sendValidationErrors(['government_id_number' => 'Aadhaar must be 12 digits (e.g. 1234-5678-9012)']);
+    }
+}
+
+define('DOC_MAX_SIZE', 5 * 1024 * 1024); // 5 MB
+
 try {
     $db = db();
     $now = date('Y-m-d H:i:s');
@@ -45,16 +55,41 @@ try {
         mkdir($uploadDir, 0755, true);
     }
 
-    // Helper to save base64 doc
-    $saveDoc = function (?string $base64, string $name) use ($uploadDir, $user): ?string {
+    // Helpers for base64 document upload with validation
+    $detectExt = function (string $binary): string {
+        $len = strlen($binary);
+        if ($len >= 3 && ord($binary[0]) === 0xFF && ord($binary[1]) === 0xD8 && ord($binary[2]) === 0xFF) {
+            return 'jpg';
+        }
+        if ($len >= 4 && ord($binary[0]) === 0x89 && substr($binary, 1, 3) === 'PNG') {
+            return 'png';
+        }
+        if ($len >= 4 && substr($binary, 0, 4) === '%PDF') {
+            return 'pdf';
+        }
+        if ($len >= 12 && substr($binary, 0, 4) === 'RIFF' && substr($binary, 8, 4) === 'WEBP') {
+            return 'webp';
+        }
+        return 'bin';
+    };
+
+    $saveDoc = function (?string $base64, string $name) use ($uploadDir, $user, $detectExt): ?string {
         if (empty($base64)) {
             return null;
         }
+        // Strip data-URL prefix if present (e.g. "data:image/jpeg;base64,")
+        $base64 = preg_replace('#^data:[^;]+;base64,#i', '', $base64);
         $data = base64_decode($base64, true);
-        if ($data === false) {
+        if ($data === false || strlen($data) === 0) {
             return null;
         }
-        $ext   = 'jpg';
+        if (strlen($data) > DOC_MAX_SIZE) {
+            sendValidationErrors([$name => 'File must be under 5 MB.']);
+        }
+        $ext = $detectExt($data);
+        if ($ext === 'bin') {
+            sendValidationErrors([$name => 'File must be a JPEG, PNG, WEBP, or PDF.']);
+        }
         $fname = $user['id'] . '_' . $name . '_' . time() . '.' . $ext;
         file_put_contents($uploadDir . '/' . $fname, $data);
         return '/api/uploads/verification/' . $fname;

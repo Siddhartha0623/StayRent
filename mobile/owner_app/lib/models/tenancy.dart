@@ -88,7 +88,7 @@ class OwnerTenancy {
   String get planLabel => isFullUpfront ? 'Pay in Full' : 'Monthly';
 
   double get paymentPercent =>
-      totalRent <= 0 ? 0 : (rentPaid / totalRent * 100).clamp(0, 100);
+      totalRent <= 0 ? 0 : (rentPaid / totalRent).clamp(0.0, 1.0);
 
   bool get hasUnpaidRent => schedule.any((i) => i.isPayable);
 }

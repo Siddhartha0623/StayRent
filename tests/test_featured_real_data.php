@@ -212,7 +212,7 @@ if ($noImgId > 0) {
 $home = http2('GET', "$BASE/");
 record($home['status'] === 200, 'Homepage loads (invalid/missing images don\'t break it)', "HTTP {$home['status']}");
 record(stripos($home['body'], 'E2E Property') === false, 'Homepage markup has no E2E property names');
-record(strpos($home['body'], 'featured-empty') !== false, 'Homepage has clean featured empty-state fallback');
+record(strpos($home['body'], 'propertyGrid') !== false && strpos($home['body'], 'sk-card') !== false, 'Homepage has skeleton-card fallback for empty featured grid');
 
 echo "\nFEATURED REAL-DATA SUMMARY: {$results['pass']} passed, {$results['reach']} reachable, {$results['fail']} failed\n";
 echo "cleanup: verification owner #$ownerId flagged is_demo (removed from production featured)\n";

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,12 @@ import '../config/constants.dart';
 import '../utils/storage.dart';
 
 final apiServiceProvider = Provider<ApiService>((ref) => ApiService());
+
+/// Fires when an authenticated request returns 401 and the local session is
+/// cleared, so auth state can react (e.g. redirect to the login screen).
+final StreamController<void> _sessionExpired = StreamController.broadcast();
+Stream<void> get onSessionExpired => _sessionExpired.stream;
+bool _wipingSession = false;
 
 class ApiException implements Exception {
   final String message;
@@ -56,12 +63,30 @@ class ApiService {
             debugPrint('ERROR[${error.response?.statusCode}] => ${error.requestOptions.uri}');
           }
           if (error.response?.statusCode == 401) {
-            await StorageService.clearAll();
+            await _handleSessionFailure(error);
           }
           handler.next(error);
         },
       ),
     );
+  }
+
+  /// Clears the local session for a 401 that invalidated an authenticated
+  /// request. Public-endpoint 401s (login, OTP, etc.) never destroy an
+  /// existing valid session. Concurrent 401s are coalesced.
+  Future<void> _handleSessionFailure(DioException error) async {
+    if (error.requestOptions.headers['Authorization'] == null) return;
+    if (await StorageService.getToken() == null) return;
+    if (_wipingSession) return;
+    _wipingSession = true;
+    try {
+      await StorageService.clearAll();
+      if (!_sessionExpired.isClosed) {
+        _sessionExpired.add(null);
+      }
+    } finally {
+      _wipingSession = false;
+    }
   }
 
   Dio get dio => _dio;

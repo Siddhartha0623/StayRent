@@ -190,14 +190,104 @@ switch ($action) {
 
     case 'update_booking_status':
         $bookingId = (int)($_POST['booking_id'] ?? 0);
-        $status = $_POST['status'] ?? '';
-        if ($bookingId > 0 && in_array($status, ['confirmed', 'cancelled', 'active', 'completed'])) {
-            $stmt = $pdo->prepare("UPDATE bookings SET status = :status, updated_at = NOW() WHERE id = :id");
-            $stmt->execute([':status' => $status, ':id' => $bookingId]);
-            logAction($pdo, $adminId, 'update_status', 'booking', $bookingId, "Booking #{$bookingId} set to {$status}", $ip);
-            echo json_encode(['success' => true, 'message' => "Booking status updated to {$status}"]);
-        } else {
+        $status    = $_POST['status'] ?? '';
+        $reason    = isset($_POST['reason']) && $_POST['reason'] !== '' ? trim((string) $_POST['reason']) : null;
+
+        // Only transitions that mirror the public booking lifecycle are allowed.
+        // 'active' / 'completed' are system-derived (created by the payment +
+        // tenancy flow) and must not be forced by a bare admin status update.
+        if ($bookingId <= 0 || !in_array($status, ['confirmed', 'cancelled'], true)) {
             echo json_encode(['success' => false, 'message' => 'Invalid parameters']);
+            break;
+        }
+
+        try {
+            $pdo->beginTransaction();
+
+            $stmt = $pdo->prepare("SELECT * FROM bookings WHERE id = :id FOR UPDATE");
+            $stmt->execute([':id' => $bookingId]);
+            $booking = $stmt->fetch();
+            if (!$booking) {
+                $pdo->rollBack();
+                echo json_encode(['success' => false, 'message' => 'Booking not found']);
+                break;
+            }
+            $current = $booking['status'];
+            $now = date('Y-m-d H:i:s');
+
+            if ($status === 'confirmed') {
+                // pending -> confirmed (mirrors api/bookings/approve.php)
+                if ($current !== 'pending') {
+                    $pdo->rollBack();
+                    echo json_encode(['success' => false, 'message' => 'Only pending bookings can be confirmed']);
+                    break;
+                }
+                $pdo->prepare("UPDATE bookings SET status = 'confirmed', updated_at = :now WHERE id = :id")
+                    ->execute([':now' => $now, ':id' => $bookingId]);
+
+                $pdo->prepare("INSERT INTO notifications (user_id, title, message, type, data, created_at) VALUES (:uid, :title, :message, 'booking', :data, :now)")
+                    ->execute([
+                        ':uid'     => (int) $booking['student_id'],
+                        ':title'   => 'Booking Confirmed',
+                        ':message' => "Your booking for property #{$booking['property_id']} has been confirmed by the admin.",
+                        ':data'    => json_encode(['booking_id' => $bookingId, 'source' => 'admin']),
+                        ':now'     => $now,
+                    ]);
+            } else {
+                // pending|confirmed|active -> cancelled (mirrors cancel.php,
+                // reject.php and api/tenancies/cancel.php)
+                if (!in_array($current, ['pending', 'confirmed', 'active'], true)) {
+                    $pdo->rollBack();
+                    echo json_encode(['success' => false, 'message' => "A {$current} booking cannot be cancelled"]);
+                    break;
+                }
+
+                // Cancelling an active booking must also cancel its active tenancy
+                // and release the property (mirrors api/tenancies/cancel.php).
+                if ($current === 'active') {
+                    $tStmt = $pdo->prepare("SELECT id, property_id, student_id FROM tenancies WHERE booking_id = :bid AND status = 'active' FOR UPDATE");
+                    $tStmt->execute([':bid' => $bookingId]);
+                    $tenancy = $tStmt->fetch();
+                    if ($tenancy) {
+                        $pdo->prepare("UPDATE tenancies SET status = 'cancelled', cancelled_at = :now, updated_at = :now WHERE id = :id AND status = 'active'")
+                            ->execute([':now' => $now, ':id' => (int) $tenancy['id']]);
+                        $pdo->prepare("UPDATE properties SET is_available = true, updated_at = :now WHERE id = :id")
+                            ->execute([':now' => $now, ':id' => (int) $tenancy['property_id']]);
+                    }
+                }
+
+                $pdo->prepare("UPDATE bookings SET status = 'cancelled', cancellation_reason = :reason, updated_at = :now WHERE id = :id")
+                    ->execute([':reason' => $reason, ':now' => $now, ':id' => $bookingId]);
+
+                // Notify both affected parties.
+                $notif = $pdo->prepare("INSERT INTO notifications (user_id, title, message, type, data, created_at) VALUES (:uid, :title, :message, 'booking', :data, :now)");
+                $notif->execute([
+                    ':uid'     => (int) $booking['student_id'],
+                    ':title'   => 'Booking Cancelled',
+                    ':message' => "Your booking for property #{$booking['property_id']} has been cancelled by the admin." . ($reason !== null ? " Reason: {$reason}" : ''),
+                    ':data'    => json_encode(['booking_id' => $bookingId, 'source' => 'admin']),
+                    ':now'     => $now,
+                ]);
+                $notif->execute([
+                    ':uid'     => (int) $booking['owner_id'],
+                    ':title'   => $current === 'active' ? 'Tenancy Cancelled' : 'Booking Cancelled',
+                    ':message' => ($current === 'active'
+                            ? "The tenancy for property #{$booking['property_id']} has been cancelled by the admin."
+                            : "A booking for property #{$booking['property_id']} has been cancelled by the admin.")
+                        . ($reason !== null ? " Reason: {$reason}" : ''),
+                    ':data'    => json_encode(['booking_id' => $bookingId, 'source' => 'admin']),
+                    ':now'     => $now,
+                ]);
+            }
+
+            logAction($pdo, $adminId, 'update_status', 'booking', $bookingId, "Booking #{$bookingId} set to {$status}", $ip);
+            $pdo->commit();
+            echo json_encode(['success' => true, 'message' => "Booking status updated to {$status}"]);
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            echo json_encode(['success' => false, 'message' => 'Failed to update booking status']);
         }
         break;
 

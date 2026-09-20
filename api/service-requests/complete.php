@@ -141,6 +141,23 @@ try {
         ':now'     => $now,
     ]);
 
+    notification_push(
+        $db,
+        (int) $req['student_id'],
+        'Service Completed',
+        "Your service request '{$req['title']}' has been completed.",
+        'service_request',
+        ['service_request_id' => (int) $input['id']],
+    );
+    notification_push(
+        $db,
+        (int) $req['student_id'],
+        'Payment Received',
+        "Payment of ₹" . number_format((float) $req['service_amount'], 2) . " for '{$req['title']}' has been received. Thank you!",
+        'service_request',
+        ['service_request_id' => (int) $input['id']],
+    );
+
     $db->commit();
 
     sendSuccess(['id' => (int) $input['id'], 'status' => 'completed'], 'Service request completed.');

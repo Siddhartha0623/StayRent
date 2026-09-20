@@ -66,6 +66,15 @@ try {
                 ':data'    => json_encode(['service_request_id' => (int) $input['id']]),
                 ':now'     => $now,
             ]);
+
+            notification_push(
+                $db,
+                (int) $provUser['user_id'],
+                'Service Request Cancelled',
+                "Service request '{$req['title']}' has been cancelled by the customer.",
+                'service_request',
+                ['service_request_id' => (int) $input['id']],
+            );
         }
     }
 

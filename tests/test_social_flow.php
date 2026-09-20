@@ -117,15 +117,16 @@ ok("No dead href=# in footer (except data-modal)", !preg_match('/<footer[\s\S]*?
 
 // ── TEST 12-13: Home appears in navbar, links to "/" ──
 echo "\n=== 7. Home Link in Navbar ===\n";
-ok("Home in desktop nav", preg_match('/<a href="\/"[^>]*>Home<\/a>/', $idxBody) === 1);
-ok("Home in mobile nav", preg_match('/<div class="nav-menu-mobile"[\s\S]*?href="\/"[\s\S]*?>Home<\//', $idxBody) === 1);
+ok("Home in desktop nav", preg_match('/<a href="#home"[^>]*>Home<\/a>/', $idxBody) === 1);
+ok("Home in mobile nav", preg_match('/<div class="nav-menu-mobile"[\s\S]*?href="#home"[\s\S]*?>Home<\//', $idxBody) === 1);
 
 // ── TEST 14: Existing navbar links still work ──
 echo "\n=== 8. Navbar Links Present ===\n";
-$navLinks = ['features', 'properties', 'how-it-works', 'reviews', 'about', 'contact'];
+$navLinks = ['features', 'how-it-works', 'reviews', 'about', 'contact'];
 foreach ($navLinks as $nl) {
     ok("Nav has #$nl", strpos($idxBody, "href=\"#$nl\"") !== false);
 }
+ok("Nav has /browse.php", strpos($idxBody, 'href="/browse.php"') !== false);
 ok("Nav has /services.php", strpos($idxBody, 'href="/services.php"') !== false);
 
 // ── TEST 15: Footer/contact elements intact ──

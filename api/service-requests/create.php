@@ -117,6 +117,15 @@ try {
             ':data'    => json_encode(['service_request_id' => $requestId]),
             ':now'     => $now,
         ]);
+
+        notification_push(
+            $db,
+            $provUserId,
+            'New Service Request',
+            "You have a new {$category['name']} service request: {$input['title']}",
+            'service_request',
+            ['service_request_id' => $requestId],
+        );
     }
 
     sendCreated([

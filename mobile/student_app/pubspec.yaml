@@ -33,6 +33,7 @@ dependencies:
   cupertino_icons: ^1.0.6
   firebase_core: 4.13.0
   firebase_core_web: 3.10.0
+  firebase_messaging: ^16.0.0
 
 dev_dependencies:
   flutter_test:

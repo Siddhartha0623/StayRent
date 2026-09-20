@@ -46,44 +46,88 @@ class MessageState {
 
 class MessageNotifier extends StateNotifier<MessageState> {
   final MessageService _service = MessageService();
+  bool _conversationsInFlight = false;
+  bool _messagesInFlight = false;
 
   MessageNotifier() : super(MessageState()) {
     fetchConversations();
   }
 
-  Future<void> fetchConversations() async {
-    state = state.copyWith(isLoadingConversations: true, clearError: true);
+  static bool _sameConversations(List<Conversation> a, List<Conversation> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].unreadCount != b[i].unreadCount ||
+          a[i].lastMessage != b[i].lastMessage ||
+          a[i].lastMessageTime != b[i].lastMessageTime) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _sameMessages(List<Message> a, List<Message> b) {
+    if (a.length != b.length) return false;
+    if (a.isEmpty) return true;
+    final x = a.last, y = b.last;
+    return x.id == y.id && x.content == y.content && x.senderId == y.senderId;
+  }
+
+  Future<void> fetchConversations({bool silent = false}) async {
+    if (_conversationsInFlight) return;
+    _conversationsInFlight = true;
+    if (!silent) {
+      state = state.copyWith(isLoadingConversations: true, clearError: true);
+    }
     try {
       final conversations = await _service.getConversations();
-      state = state.copyWith(
-        conversations: conversations,
-        isLoadingConversations: false,
-      );
+      if (!silent || !_sameConversations(state.conversations, conversations)) {
+        state = state.copyWith(
+          conversations: conversations,
+          isLoadingConversations: false,
+        );
+      } else {
+        state = state.copyWith(isLoadingConversations: false);
+      }
     } catch (e) {
       state = state.copyWith(
         isLoadingConversations: false,
-        error: e.toString(),
+        error: silent ? state.error : e.toString(),
       );
+    } finally {
+      _conversationsInFlight = false;
     }
   }
 
-  Future<void> fetchMessages(String conversationId) async {
-    state = state.copyWith(
-      isLoadingMessages: true,
-      currentConversationId: conversationId,
-      clearError: true,
-    );
+  Future<void> fetchMessages(String conversationId, {bool silent = false}) async {
+    if (_messagesInFlight) return;
+    _messagesInFlight = true;
+    if (!silent) {
+      state = state.copyWith(
+        isLoadingMessages: true,
+        currentConversationId: conversationId,
+        clearError: true,
+      );
+    } else {
+      state = state.copyWith(currentConversationId: conversationId);
+    }
     try {
       final messages = await _service.getMessages(conversationId);
-      state = state.copyWith(
-        currentMessages: messages,
-        isLoadingMessages: false,
-      );
+      if (!silent || !_sameMessages(state.currentMessages, messages)) {
+        state = state.copyWith(
+          currentMessages: messages,
+          isLoadingMessages: false,
+        );
+      } else {
+        state = state.copyWith(isLoadingMessages: false);
+      }
     } catch (e) {
       state = state.copyWith(
         isLoadingMessages: false,
-        error: e.toString(),
+        error: silent ? state.error : e.toString(),
       );
+    } finally {
+      _messagesInFlight = false;
     }
   }
 

@@ -89,17 +89,13 @@ class RequestsNotifier extends StateNotifier<RequestsState> {
   }
 
   Future<void> accept(String id, {double? serviceAmount}) async {
-    try {
-      final updated = await _service.acceptRequest(id, serviceAmount: serviceAmount);
-      state = state.copyWith(
-        availableRequests: state.availableRequests
-            .where((r) => r.id.toString() != id)
-            .toList(),
-        myRequests: [updated, ...state.myRequests],
-      );
-    } catch (e) {
-      state = state.copyWith(error: e.toString());
-    }
+    final updated = await _service.acceptRequest(id, serviceAmount: serviceAmount);
+    state = state.copyWith(
+      availableRequests: state.availableRequests
+          .where((r) => r.id.toString() != id)
+          .toList(),
+      myRequests: [updated, ...state.myRequests],
+    );
   }
 
   Future<void> complete(String id) async {

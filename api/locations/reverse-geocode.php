@@ -40,12 +40,16 @@ curl_setopt_array($ch, [
 $body = curl_exec($ch);
 $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
-// Fallback for hosts without a CA bundle (e.g. bare Windows PHP)
+// Retry only on transport-level failures (connect/timeout), keeping full TLS
+// verification in place. The earlier bypass disabled SSL_VERIFYPEER, which
+// opened a MITM window; prefer a missing CA bundle being configured instead.
 if ($body === false) {
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-    $body = curl_exec($ch);
-    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $errno = (int) curl_errno($ch);
+    $body = null;
+    if (in_array($errno, [CURLE_COULDNT_CONNECT, CURLE_OPERATION_TIMEDOUT, CURLE_COULDNT_RESOLVE_HOST], true)) {
+        $body = curl_exec($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    }
 }
 curl_close($ch);
 

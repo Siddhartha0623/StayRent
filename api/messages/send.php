@@ -112,6 +112,11 @@ try {
         ':now'   => $now,
     ]);
 
+    // Complement with an FCM push (silent no-op when FCM is not configured).
+    notification_push($db, $receiverId, 'New Message',
+        $user['full_name'] . ' sent you a message', 'message',
+        ['conversation_id' => $conversationId, 'message_id' => $messageId]);
+
     sendCreated([
         'message_id'      => $messageId,
         'conversation_id' => $conversationId,

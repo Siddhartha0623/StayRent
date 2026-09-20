@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/user.dart';
+import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../utils/storage.dart';
 
@@ -38,9 +40,21 @@ class AuthState {
 
 class AuthNotifier extends StateNotifier<AuthState> {
   final AuthService _authService = AuthService();
+  late final StreamSubscription<void> _sessionSub;
 
   AuthNotifier() : super(AuthState()) {
     checkAuth();
+    _sessionSub = ApiService.onSessionExpired.listen((_) {
+      if (state.status == AuthStatus.authenticated) {
+        state = state.copyWith(status: AuthStatus.unauthenticated);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _sessionSub.cancel();
+    super.dispose();
   }
 
   Future<void> checkAuth() async {

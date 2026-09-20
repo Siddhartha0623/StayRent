@@ -132,6 +132,9 @@ class ApiConstants {
   static const String markNotificationsRead = '/notifications/read.php';
   static const String unreadNotifications = '/notifications/unread-count.php';
 
+  // Devices (FCM push)
+  static const String deviceToken = '/devices/token.php';
+
   // Complaints
   static const String complaints = '/complaints/list.php';
   static const String createComplaint = '/complaints/create.php';

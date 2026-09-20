@@ -119,6 +119,15 @@ try {
         ':now'     => $now,
     ]);
 
+    notification_push(
+        $db,
+        (int) $req['student_id'],
+        'Service Request Accepted',
+        "Your service request '{$req['title']}' has been accepted. Amount: ₹{$serviceAmount}",
+        'service_request',
+        ['service_request_id' => (int) $input['id']],
+    );
+
     $db->commit();
 
     sendSuccess([

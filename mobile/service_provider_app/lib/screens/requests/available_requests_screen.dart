@@ -180,16 +180,31 @@ class _AvailableRequestsScreenState
             onTap: () =>
                 context.push('/service-request/${request.id}'),
             onAccept: () async {
-              await ref
-                  .read(serviceRequestProvider.notifier)
-                  .accept(request.id.toString());
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Request accepted!'),
-                    backgroundColor: AppColors.success,
-                  ),
-                );
+              try {
+                await ref
+                    .read(serviceRequestProvider.notifier)
+                    .accept(request.id.toString());
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Request accepted!'),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Could not accept request: $e',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
               }
             },
           );
