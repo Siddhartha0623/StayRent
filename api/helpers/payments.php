@@ -913,8 +913,38 @@ function payment_wallet_debit(PDO $db, int $providerId, float $amount, string $s
  * Reverse a food payout that was already credited, after a fully refunded
  * payment. Runs inside the payment_process_refund transaction:
  *   1. debit the provider wallet by the net payout (balance clamped at 0),
- *   2. flip the commission row to 'refunded',
- * both recorded in wallet_transactions for the full audit trail.
+ *   2. if the commission had already been SETTLED into the platform wallet
+ *      ('paid'), compensate on the platform side too: balance -= commission
+ *      amount with EXACTLY ONE immutable platform_transactions row
+ *      (source = 'refund', kind = 'debit', commission_id = the commission).
+ *      uk_plt_once  (source, source_id, kind) on platform_transactions is the
+ *      DB-level guard that prevents the same commission from ever being
+ *      reversed twice - a duplicate insert would roll back the whole refund.
+ *      A 'deducted' commission ("withheld from the payout, never settled")
+ *      keeps the original behavior: provider clawback + flip to 'refunded',
+ *      with NO platform ledger involvement.
+ *   3. a settled 'paid' commission keeps its status; see note below.
+ *
+ * Both reversals are recorded in wallet_transactions / platform_transactions
+ * for the full audit trail. Locking order inside this transaction is
+ * commission -> provider_wallets -> platform_wallets, matching the settlement
+ * helper so concurrent refunds/settlements cannot deadlock.
+ *
+ * Insufficient available platform balance (the admin already withdrew part of
+ * the commission): there is no receivable/debt ledger in the existing
+ * architecture, so the reversal is REFUSED - an exception rolls back the
+ * ENTIRE refund (student refund not applied on our side, provider not
+ * clawed back, platform untouched). A negative platform balance is never
+ * written.
+ *
+ * Commission status semantics: a 'paid' commission is deliberately NOT moved
+ * back to 'refunded'. In this codebase 'refunded' means "provider was paid
+ * out then clawed back and the commission was never settled to the platform"
+ * - a different economic event from "settled into the platform wallet then
+ * reversed out". Keeping 'paid' preserves platform_settle_commission()'s
+ * already_settled idempotency (no re-credit) and the paid<->credit parity the
+ * backfill/audit tooling relies on. The reversal itself is fully audited by
+ * the platform 'refund'/'debit' ledger row.
  */
 function payment_reverse_food_payout(PDO $db, array $po, string $gatewayPaymentId, string $gatewayRefundId, array $metadata): void
 {
@@ -930,16 +960,32 @@ function payment_reverse_food_payout(PDO $db, array $po, string $gatewayPaymentI
     }
     $providerId = (int) $item['provider_id'];
 
-    $commStmt = $db->prepare("SELECT * FROM commissions WHERE {$entCol} = :id AND status = 'deducted' LIMIT 1 FOR UPDATE");
+    // Lock the commission row regardless of status so the reversal decision is
+    // made under the lock and concurrent refunds serialize on it. Only one
+    // commission row exists per food order/subscription.
+    $commStmt = $db->prepare("SELECT * FROM commissions WHERE {$entCol} = :id ORDER BY id LIMIT 1 FOR UPDATE");
     $commStmt->execute([':id' => (int) $po['ref_id']]);
     $comm = $commStmt->fetch();
     if (!$comm) {
-        // Provider was never paid out (no 'deducted' commission) - nothing to
-        // claw back. The ledger/order are still marked refunded above.
+        // Provider was never paid out (no commission row) - nothing to claw
+        // back or reverse. The ledger/order are still marked refunded above.
+        return;
+    }
+    if ($comm['status'] === 'refunded') {
+        // Already reversed by a prior refund (the po-level idempotency check in
+        // payment_process_refund should normally stop a re-entry before this).
+        return;
+    }
+    if (!in_array($comm['status'], ['deducted', 'paid'], true)) {
+        // 'pending' (payout/commission not yet applied) or unknown state:
+        // nothing reversible on the provider or platform side.
         return;
     }
 
-    $payout = round((float) $comm['service_amount'] - (float) $comm['commission_amount'], 2);
+    $commissionAmount = round((float) $comm['commission_amount'], 2);
+    $payout           = round((float) $comm['service_amount'] - $commissionAmount, 2);
+
+    // ── 1. Provider payout clawback (identical for 'deducted' and 'paid') ──
     if ($payout > 0) {
         payment_wallet_debit($db, $providerId, $payout, 'refund', (int) $po['id'], [
             'payment_order_id'   => (int) $po['id'],
@@ -951,8 +997,72 @@ function payment_reverse_food_payout(PDO $db, array $po, string $gatewayPaymentI
         ]);
     }
 
-    $upd = $db->prepare("UPDATE commissions SET status = 'refunded', updated_at = :now WHERE id = :id");
-    $upd->execute([':now' => date('Y-m-d H:i:s'), ':id' => $comm['id']]);
+    // ── 2. Platform commission reversal when it was already settled ──
+    if ($comm['status'] === 'paid' && $commissionAmount > 0) {
+        // Lock the shared platform wallet so the balance read + update are
+        // serialized against concurrent settlements, withdrawals and refunds.
+        $walStmt = $db->prepare("SELECT balance FROM platform_wallets WHERE account_key = 'default' FOR UPDATE");
+        $walStmt->execute();
+        $wallet       = $walStmt->fetch();
+        $balance      = (float) ($wallet['balance'] ?? 0);
+
+        if ($balance < $commissionAmount) {
+            // The admin already withdrew part/all of this commission and there
+            // is no receivable/debt ledger to record the exposure. Refuse the
+            // reversal rather than write a negative balance or half-reverse:
+            // the exception rolls back the whole refund atomically.
+            error_log("[platform-commission] refund {$gatewayRefundId}: insufficient platform balance ({$balance}) to reverse settled commission #{$comm['id']} ({$commissionAmount}); refund rejected.");
+            throw new RuntimeException(
+                "Insufficient platform wallet balance to reverse settled commission {$comm['id']} (need {$commissionAmount}, have {$balance})."
+            );
+        }
+        $balanceAfter = round($balance - $commissionAmount, 2);
+
+        $upd = $db->prepare("UPDATE platform_wallets SET balance = :bal, updated_at = CURRENT_TIMESTAMP WHERE account_key = 'default'");
+        $upd->execute([':bal' => $balanceAfter]);
+
+        // Append EXACTLY ONE immutable ledger row. uk_plt_once refuses a
+        // duplicate (source, source_id, kind) at the DB level; a 23505 below
+        // rolls back the whole transaction (platform + provider + order).
+        $ins = $db->prepare("
+            INSERT INTO platform_transactions
+                (kind, amount, balance_after, source, source_id, commission_id, description, metadata, created_at)
+            VALUES
+                ('debit', :amt, :bal, 'refund', :sid, :cid, :desc, :meta, CURRENT_TIMESTAMP)
+        ");
+        try {
+            $ins->execute([
+                ':amt'  => $commissionAmount,
+                ':bal'  => $balanceAfter,
+                ':sid'  => (int) $comm['id'],
+                ':cid'  => (int) $comm['id'],
+                ':desc' => 'Commission refund reversal (settled commission) #' . $comm['id'],
+                ':meta' => json_encode([
+                    'payment_order_id'   => (int) $po['id'],
+                    'gateway_payment_id' => $gatewayPaymentId,
+                    'gateway_refund_id'  => $gatewayRefundId,
+                    'full_refund'        => (bool) ($metadata['full_refund'] ?? true),
+                    'refund_amount'      => round((float) ($metadata['refund_amount'] ?? 0), 2),
+                ], JSON_UNESCAPED_UNICODE),
+            ]);
+        } catch (PDOException $e) {
+            if ((int) $e->getCode() === 23505) {
+                // uk_plt_once fired: this commission was already reversed by a
+                // prior refund. Refuse - nothing may be double-applied.
+                error_log("[platform-commission] refund {$gatewayRefundId}: duplicate reversal attempt for settled commission #{$comm['id']}; refund rejected.");
+                throw new RuntimeException("Duplicate platform commission reversal for settled commission {$comm['id']} (refund {$gatewayRefundId}).");
+            }
+            throw $e;
+        }
+    }
+
+    // ── 3. Commission status ──
+    // 'deducted' -> 'refunded' (unchanged original behavior). A settled 'paid'
+    // commission keeps 'paid' by design (see the docblock note above).
+    if ($comm['status'] === 'deducted') {
+        $upd = $db->prepare("UPDATE commissions SET status = 'refunded', updated_at = :now WHERE id = :id");
+        $upd->execute([':now' => date('Y-m-d H:i:s'), ':id' => $comm['id']]);
+    }
 }
 
 /**
