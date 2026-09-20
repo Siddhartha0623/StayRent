@@ -37,14 +37,14 @@ function run(storage, pathname) {
 }
 
 const cases = [
-  ["guest (no auth)", {}, "/", { home: "/", rentals: "/", bounce: null }],
-  ["student", { stayrent_token: "t", stayrent_user: '{"id":2,"role":"student"}' }, "/", { home: "/student/dashboard", rentals: "/", bounce: "/student/dashboard" }],
-  ["citizen", { stayrent_token: "t", stayrent_user: '{"id":2,"role":"citizen"}' }, "/", { home: "/student/dashboard", rentals: "/", bounce: "/student/dashboard" }],
+  ["guest (no auth)", {}, "/", { home: "/", rentals: "/browse.php", bounce: null }],
+  ["student", { stayrent_token: "t", stayrent_user: '{"id":2,"role":"student"}' }, "/", { home: "/student/dashboard", rentals: "/browse.php", bounce: "/student/dashboard" }],
+  ["citizen", { stayrent_token: "t", stayrent_user: '{"id":2,"role":"citizen"}' }, "/", { home: "/student/dashboard", rentals: "/browse.php", bounce: "/student/dashboard" }],
   ["owner", { stayrent_token: "t", stayrent_user: '{"id":3,"role":"owner"}' }, "/", { home: "/owner/dashboard", rentals: "/owner/dashboard", bounce: "/owner/dashboard" }],
   ["service_provider", { stayrent_token: "t", stayrent_user: '{"id":17,"role":"service_provider"}' }, "/", { home: "/service/dashboard", rentals: null, bounce: "/service/dashboard" }],
   ["admin", { stayrent_token: "t", stayrent_user: '{"id":1,"role":"admin"}' }, "/", { home: "/admin/dashboard", rentals: null, bounce: "/admin/dashboard" }],
-  ["invalid role (missing)", { stayrent_token: "t", stayrent_user: '{"id":9}' }, "/", { home: "/", rentals: "/", bounce: null }],
-  ["invalid role (unknown)", { stayrent_token: "t", stayrent_user: '{"id":9,"role":"mystery"}' }, "/", { home: "/", rentals: "/", bounce: null }],
+  ["invalid role (missing)", { stayrent_token: "t", stayrent_user: '{"id":9}' }, "/", { home: "/", rentals: "/browse.php", bounce: null }],
+  ["invalid role (unknown)", { stayrent_token: "t", stayrent_user: '{"id":9,"role":"mystery"}' }, "/", { home: "/", rentals: "/browse.php", bounce: null }],
 ];
 
 let failed = 0;

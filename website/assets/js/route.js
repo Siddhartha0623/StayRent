@@ -62,15 +62,15 @@
   }
 
   /* The "Rentals" target:
-   * - Guest / Student / Citizen -> public rental search page ("/")
+   * - Guest / Student / Citizen -> public property listing page (/browse.php)
    * - Owner                     -> owner property management (/owner/dashboard)
    * - Portal roles (provider/admin) -> null (hide the link: not relevant) */
   function rentalsHref() {
     var role = roleOf();
-    if (!role) return "/";
+    if (!role) return "/browse.php";
     if (role === "owner") return "/owner/dashboard";
     if (PORTAL_ROLES[role]) return null;
-    return "/";
+    return "/browse.php";
   }
 
   /* Root URL guard: signed-in users at "/" are sent to their own dashboard.
