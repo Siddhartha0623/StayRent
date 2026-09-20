@@ -81,9 +81,9 @@ include __DIR__ . '/../includes/header.php';
 <div class="table-card mb-4">
     <div class="table-header">
         <h6><i class="fas fa-money-bill-wave me-2 text-primary"></i>Withdrawal History</h6>
-        <div class="d-flex align-items-center gap-2">
-            <button class="btn btn-sm btn-outline-secondary" onclick="loadData()" title="Refresh balance and history"><i class="fas fa-sync-alt me-1"></i>Refresh</button>
-            <button class="btn btn-sm btn-primary btn-action" onclick="openRequestModal()"><i class="fas fa-plus me-1"></i>Request Withdrawal</button>
+        <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+            <button class="btn btn-sm btn-outline-secondary text-nowrap" onclick="loadData()" title="Refresh balance and history"><i class="fas fa-sync-alt me-1"></i>Refresh</button>
+            <button class="btn btn-sm btn-primary text-nowrap" onclick="openRequestModal()"><i class="fas fa-plus me-1"></i>Request Withdrawal</button>
         </div>
     </div>
     <div class="table-responsive">
