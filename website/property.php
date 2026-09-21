@@ -81,7 +81,7 @@
   </div>
 
   <div class="container" style="padding-bottom: 90px;">
-    <div class="prop-layout" id="propLayout" style="display:none;">
+    <div class="prop-layout" id="propLayout">
       <div id="propMain"></div>
       <div id="propSide"><div class="rent-side-card"></div></div>
     </div>

@@ -431,12 +431,12 @@
       var bookBtn = q("#bookBtn");
       if (!bookBtn) return;
       if (user) {
-        bookBtn.classList.remove("glass");
+        bookBtn.classList.remove("btn-glass");
         bookBtn.classList.add("btn-primary");
         bookBtn.innerHTML = '<i class="fas fa-calendar-check"></i> Request Booking';
         bookBtn.setAttribute("data-role-ok", "1");
       } else {
-        bookBtn.classList.add("glass");
+        bookBtn.classList.add("btn-glass");
         bookBtn.classList.remove("btn-primary");
         bookBtn.innerHTML = '<i class="fas fa-clock"></i> Request Booking';
         bookBtn.setAttribute("data-modal", "login");
@@ -589,7 +589,7 @@
 
   function setSideBookStateFromUser(user, btn) {
     if (user) {
-      btn.classList.remove("glass");
+      btn.classList.remove("btn-glass");
       btn.classList.add("btn-primary");
       btn.innerHTML = '<i class="fas fa-calendar-check"></i> Request Booking';
       btn.setAttribute("data-role-ok", "1");
