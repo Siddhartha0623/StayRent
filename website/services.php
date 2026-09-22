@@ -163,7 +163,7 @@
     <div id="svcBookingsContent"></div>
   </div>
 
-  <!-- ─── My Food (subscriptions + orders) ─── -->
+  <!-- ─── My Food (subscriptions) ─── -->
   <div id="svcFood" style="display:none">
     <div id="svcFoodContent"></div>
   </div>
@@ -258,48 +258,22 @@
   </div>
 </div>
 
-<!-- Food booking modal (subscribe to plan / one-time order) -->
+<!-- Food subscription modal (subscribe to a meal plan) -->
 <div class="svc-modal" id="svcFoodModal">
   <div class="svc-modal-box">
     <div class="svc-modal-head">
-      <h3 style="color:#0F172A;font-weight:700" id="svcFoodTitle">Order Food</h3>
+      <h3 style="color:#0F172A;font-weight:700" id="svcFoodTitle">Subscribe to Meal Plan</h3>
       <button type="button" class="svc-modal-close" data-svc-close="svcFoodModal">&times;</button>
-    </div>
-    <div class="svc-seg" id="svcFoodSeg">
-      <button type="button" class="svc-seg-btn" data-svc-food-mode="order"><i class="fas fa-bowl-food"></i> One-time Order</button>
-      <button type="button" class="svc-seg-btn active" data-svc-food-mode="subscribe"><i class="fas fa-calendar-week"></i> Subscribe</button>
     </div>
     <form id="svcFoodForm" autocomplete="off">
       <div class="svc-field" id="svcFoodPlanField">
         <label>Meal Plan</label>
         <select id="svcFoodPlan" required></select>
       </div>
-      <div class="svc-field svc-form-row" id="svcFoodOrderRow" style="display:none">
-        <div>
-          <label>Meal</label>
-          <select id="svcFoodMeal" required></select>
-        </div>
-        <div>
-          <label>Quantity</label>
-          <div class="svc-qty">
-            <button type="button" class="svc-qty-btn" data-svc-qty="-1">&minus;</button>
-            <input type="number" id="svcFoodQty" value="1" min="1" max="50" readonly>
-            <button type="button" class="svc-qty-btn" data-svc-qty="1">+</button>
-          </div>
-        </div>
-      </div>
-      <div class="svc-field" id="svcFoodItemField" style="display:none">
-        <label>Item (optional)</label>
-        <input type="text" id="svcFoodItem" placeholder="e.g. Special thali">
-      </div>
       <div class="svc-field svc-form-row">
         <div>
-          <label>Date</label>
+          <label>Start Date</label>
           <input type="date" id="svcFoodDate" required>
-        </div>
-        <div id="svcFoodTimeWrap">
-          <label>Time (optional)</label>
-          <input type="time" id="svcFoodTime">
         </div>
       </div>
       <div class="svc-field">
@@ -310,7 +284,7 @@
         <span>Estimated total</span><b id="svcFoodPrice">₹0</b>
       </div>
       <div class="svc-err" id="svcFoodErr"></div>
-      <button type="submit" class="svc-btn svc-btn-book" id="svcFoodSubmit"><i class="fas fa-utensils"></i> Confirm</button>
+      <button type="submit" class="svc-btn svc-btn-book" id="svcFoodSubmit"><i class="fas fa-calendar-week"></i> Subscribe</button>
     </form>
   </div>
 </div>

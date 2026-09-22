@@ -65,6 +65,76 @@ const FOOD_DAYS = [
 const FOOD_UPLOAD_DIR = 'food';
 
 /**
+ * Publishing requires the full media set: exactly 1 menu card image
+ * (menu_image) plus exactly 3 food photos (food_photo). Draft plans may
+ * be saved incomplete; they only go live once all four uploads exist.
+ */
+const FOOD_REQUIRE_MENU_IMAGES = 1;
+const FOOD_REQUIRE_FOOD_PHOTOS = 3;
+
+/**
+ * Upload-time caps: at most 1 menu card image and 3 food photos.
+ */
+const FOOD_MAX_MENU_IMAGES = 1;
+const FOOD_MAX_FOOD_PHOTOS = 3;
+
+/**
+ * Existing food media counts for a provider, grouped by media type.
+ *
+ * @param PDO  $db
+ * @param int  $providerId
+ * @return array['menu_image' => int, 'food_photo' => int]
+ */
+function food_media_counts(PDO $db, int $providerId): array
+{
+    $counts = ['menu_image' => 0, 'food_photo' => 0];
+    $stmt = $db->prepare("SELECT media_type, COUNT(*) AS c FROM food_media WHERE provider_id = :pid GROUP BY media_type");
+    $stmt->execute([':pid' => $providerId]);
+    while ($row = $stmt->fetch()) {
+        $type = $row['media_type'] ?? '';
+        if (isset($counts[$type])) {
+            $counts[$type] = (int) $row['c'];
+        }
+    }
+    return $counts;
+}
+
+/**
+ * Whether a provider's media set meets the publish requirement
+ * (exactly 1 menu card image + exactly 3 food photos).
+ *
+ * @param array $counts output of food_media_counts()
+ */
+function food_media_complete(array $counts): bool
+{
+    return (int) ($counts['menu_image'] ?? 0) === FOOD_REQUIRE_MENU_IMAGES
+        && (int) ($counts['food_photo'] ?? 0) === FOOD_REQUIRE_FOOD_PHOTOS;
+}
+
+/**
+ * Human-readable description of what is missing to publish a plan.
+ *
+ * @param array $counts output of food_media_counts()
+ */
+function food_publish_media_missing(array $counts): array
+{
+    $missing = [];
+    $menu = (int) ($counts['menu_image'] ?? 0);
+    $food = (int) ($counts['food_photo'] ?? 0);
+    if ($menu < FOOD_REQUIRE_MENU_IMAGES) {
+        $missing[] = FOOD_REQUIRE_MENU_IMAGES . ' menu card image'; 
+    } elseif ($menu > FOOD_REQUIRE_MENU_IMAGES) {
+        $missing[] = 'at most ' . FOOD_REQUIRE_MENU_IMAGES . ' menu card image';
+    }
+    if ($food < FOOD_REQUIRE_FOOD_PHOTOS) {
+        $missing[] = FOOD_REQUIRE_FOOD_PHOTOS . ' food photos';
+    } elseif ($food > FOOD_REQUIRE_FOOD_PHOTOS) {
+        $missing[] = 'exactly ' . FOOD_REQUIRE_FOOD_PHOTOS . ' food photos';
+    }
+    return $missing;
+}
+
+/**
  * Save a validated menu PDF into the food upload folder.
  * Mirrors the shared handleFileUpload() result shape.
  *

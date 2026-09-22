@@ -202,7 +202,7 @@
     foodType: "", foodPref: "",
     categories: [], providers: [],
     locating: false, bookProvider: null, reviewRequest: null,
-    foodMode: "subscribe", foodProvider: null,
+    foodProvider: null,
   };
 
   /* ─── Location resolution ─── */
@@ -499,7 +499,7 @@
       (p.description ? '<p class="svc-card-desc">' + esc(p.description) + "</p>" : "") +
       '<div class="svc-card-actions">' +
       (p.food && p.food.is_food
-        ? '<button type="button" class="svc-btn svc-btn-book" data-svc-food="' + p.id + '"><i class="fas fa-utensils"></i> Order Food</button>'
+        ? '<button type="button" class="svc-btn svc-btn-book" data-svc-food="' + p.id + '"><i class="fas fa-calendar-week"></i> Subscribe</button>'
         : '<button type="button" class="svc-btn svc-btn-book" data-svc-book="' + p.id + '"><i class="fas fa-calendar-plus"></i> Book Now</button>') +
       '<button type="button" class="svc-btn svc-btn-call" data-svc-call="' + esc(p.phone || "") + '" title="Call"><i class="fas fa-phone"></i></button>' +
       "</div>" +
@@ -651,7 +651,7 @@
         bookFromDetail.setAttribute("data-provider-id", p.id);
         bookFromDetail.setAttribute("data-provider-food", isFood ? "1" : "");
         bookFromDetail.innerHTML = isFood
-          ? '<i class="fas fa-utensils"></i> Order Food'
+          ? '<i class="fas fa-calendar-week"></i> Subscribe'
           : '<i class="fas fa-calendar-plus"></i> Book Now';
         bookFromDetail.style.display = "";
       }
@@ -866,7 +866,7 @@
     });
   }
 
-  /* ─── Food booking modal (subscribe / one-time) ─── */
+  /* ─── Food subscription modal (subscribe to a meal plan) ─── */
   var foodModal = q("#svcFoodModal");
   var foodErr = q("#svcFoodErr");
   var foodPrice = q("#svcFoodPrice");
@@ -908,38 +908,15 @@
     var p = foodProviderData();
     var total = 0;
     var suffix = "";
-    if (state.foodMode === "subscribe") {
-      var plans = (p && p.food && p.food.plans) || [];
-      for (var i = 0; i < plans.length; i++) {
-        if (String(plans[i].id) === String(foodPlanSel.value)) {
-          total = Number(plans[i].price);
-          suffix = " / " + String(FOOD_DURATION_NAMES[plans[i].duration] || plans[i].duration || "").toLowerCase();
-          break;
-        }
+    var plans = (p && p.food && p.food.plans) || [];
+    for (var i = 0; i < plans.length; i++) {
+      if (String(plans[i].id) === String(foodPlanSel.value)) {
+        total = Number(plans[i].price);
+        suffix = " / " + String(FOOD_DURATION_NAMES[plans[i].duration] || plans[i].duration || "").toLowerCase();
+        break;
       }
-    } else {
-      var qtyEl = q("#svcFoodQty");
-      var qty = qtyEl ? Number(qtyEl.value) || 1 : 1;
-      var perPlate = p ? (Number(p.base_price) || 150) : 150;
-      total = perPlate * qty;
     }
     foodPrice.textContent = money(total) + suffix;
-  }
-
-  function syncFoodMode() {
-    var segBtns = qa("#svcFoodSeg .svc-seg-btn");
-    for (var i = 0; i < segBtns.length; i++) {
-      segBtns[i].classList.toggle("active", segBtns[i].getAttribute("data-svc-food-mode") === state.foodMode);
-    }
-    var planField = q("#svcFoodPlanField");
-    var orderRow = q("#svcFoodOrderRow");
-    var itemField = q("#svcFoodItemField");
-    var timeWrap = q("#svcFoodTimeWrap");
-    if (planField) planField.style.display = state.foodMode === "subscribe" ? "" : "none";
-    if (orderRow) orderRow.style.display = state.foodMode === "order" ? "" : "none";
-    if (itemField) itemField.style.display = state.foodMode === "order" ? "" : "none";
-    if (timeWrap) timeWrap.style.display = state.foodMode === "order" ? "" : "none";
-    updateFoodPrice();
   }
 
   function openFoodBooking(p, planId) {
@@ -948,7 +925,6 @@
     var pp = foodProviderData();
     if (!pp) { toast("Food details are not available yet.", "error"); return; }
     if (foodErr) foodErr.innerHTML = "";
-    state.foodMode = planId ? "subscribe" : "order";
     populateFoodPlanSelect();
     populateFoodMealSelect();
     if (planId && foodPlanSel) foodPlanSel.value = String(planId);
@@ -958,7 +934,7 @@
     if (addr) addr.value = state.address || "";
     var t = q("#svcFoodTime");
     if (t) t.value = "";
-    syncFoodMode();
+    updateFoodPrice();
     if (foodModal) foodModal.classList.add("open");
     document.body.classList.add("svc-modal-open");
   }
@@ -968,114 +944,46 @@
     foodForm.addEventListener("submit", function (e) {
       e.preventDefault();
       if (!isCustomer()) { openLoginModal(); return; }
-      var p = foodProviderData();
-      if (!p) { if (foodErr) foodErr.innerHTML = "Provider data missing."; return; }
+      if (!foodProviderData()) { if (foodErr) foodErr.innerHTML = "Provider data missing."; return; }
       var address = q("#svcFoodAddress").value;
       var dateVal = q("#svcFoodDate").value;
       if (!address) { if (foodErr) foodErr.innerHTML = "Please add a delivery address."; return; }
-      if (!dateVal) { if (foodErr) foodErr.innerHTML = "Please choose a date."; return; }
+      if (!dateVal) { if (foodErr) foodErr.innerHTML = "Please choose a start date."; return; }
       if (foodErr) foodErr.innerHTML = "";
       var submitBtn = q("#svcFoodSubmit");
       var busy = function (txt) {
         if (submitBtn) { submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + txt + "…"; }
       };
       var idle = function () {
-        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = '<i class="fas fa-utensils"></i> Confirm'; }
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = '<i class="fas fa-calendar-week"></i> Subscribe'; }
       };
-      var base = {
+      var planId = foodPlanSel && foodPlanSel.value;
+      if (!planId) { if (foodErr) foodErr.innerHTML = "Please choose a meal plan."; return; }
+      busy("Starting subscription");
+      post("/food/subscribe.php", {
+        plan_id: planId,
+        start_date: dateVal,
         address: address,
         latitude: state.lat,
         longitude: state.lng,
-      };
-      if (state.foodMode === "subscribe") {
-        var planId = foodPlanSel && foodPlanSel.value;
-        if (!planId) { if (foodErr) foodErr.innerHTML = "Please choose a meal plan."; return; }
-        busy("Starting subscription");
-        post("/food/subscribe.php", {
-          plan_id: planId,
-          start_date: dateVal,
-          address: address,
-          latitude: state.lat,
-          longitude: state.lng,
-        }).then(function (res) {
-          idle();
-          if (res.body.success) {
-            closeAllModals();
-            toast(res.body.message || "Subscription started!", "success");
-            switchTab("food");
-          } else {
-            if (foodErr) foodErr.innerHTML = esc(res.body.message || "Could not start subscription.");
-          }
-        }).catch(function () {
-          idle();
-          if (foodErr) foodErr.innerHTML = "Connection error while subscribing.";
-        });
-      } else {
-        var meal = foodMealSel ? foodMealSel.value : "lunch";
-        var qtyEl = q("#svcFoodQty");
-        var qty = qtyEl ? Number(qtyEl.value) || 1 : 1;
-        var item = q("#svcFoodItem").value;
-        var time = q("#svcFoodTime").value || null;
-        busy("Placing order");
-        post("/food/order.php", {
-          provider_id: p.id,
-          meal: meal,
-          item_name: item || null,
-          quantity: qty,
-          scheduled_date: dateVal,
-          scheduled_time: time,
-          address: address,
-          latitude: state.lat,
-          longitude: state.lng,
-        }).then(function (res) {
-          idle();
-          if (res.body.success) {
-            closeAllModals();
-            toast(res.body.message || "Food order placed!", "success");
-            switchTab("food");
-          } else if (res.body && res.body.errors) {
-            var msgs = [];
-            for (var k in res.body.errors) msgs.push(esc(res.body.errors[k]));
-            if (foodErr) foodErr.innerHTML = msgs.join("<br>");
-          } else {
-            if (foodErr) foodErr.innerHTML = esc(res.body.message || "Could not place order.");
-          }
-        }).catch(function () {
-          idle();
-          if (foodErr) foodErr.innerHTML = "Connection error while ordering.";
-        });
-      }
+      }).then(function (res) {
+        idle();
+        if (res.body.success) {
+          closeAllModals();
+          toast(res.body.message || "Subscription started!", "success");
+          switchTab("food");
+        } else {
+          if (foodErr) foodErr.innerHTML = esc(res.body.message || "Could not start subscription.");
+        }
+      }).catch(function () {
+        idle();
+        if (foodErr) foodErr.innerHTML = "Connection error while subscribing.";
+      });
     });
   }
 
   if (foodPlanSel) foodPlanSel.addEventListener("change", updateFoodPrice);
   if (foodMealSel) foodMealSel.addEventListener("change", updateFoodPrice);
-
-  var qtyWrap = q("#svcFoodOrderRow");
-  if (qtyWrap) {
-    qtyWrap.addEventListener("click", function (e) {
-      var btn = e.target.closest("[data-svc-qty]");
-      if (!btn) return;
-      var qtyEl = q("#svcFoodQty");
-      if (!qtyEl) return;
-      var v = Number(qtyEl.value) || 1;
-      v += Number(btn.getAttribute("data-svc-qty")) || 0;
-      if (v < 1) v = 1;
-      if (v > 50) v = 50;
-      qtyEl.value = v;
-      updateFoodPrice();
-    });
-  }
-
-  var foodSeg = q("#svcFoodSeg");
-  if (foodSeg) {
-    foodSeg.addEventListener("click", function (e) {
-      var btn = e.target.closest("[data-svc-food-mode]");
-      if (!btn) return;
-      state.foodMode = btn.getAttribute("data-svc-food-mode");
-      syncFoodMode();
-    });
-  }
 
   /* ─── My Bookings tab ─── */
   var bookingsCache = [];
@@ -1137,63 +1045,40 @@
     });
   }
 
-  /* ─── My Food tab (subscriptions + orders) ─── */
+  /* ─── My Food tab (subscriptions) ─── */
   var myFoodCache = { subscriptions: [], orders: [] };
 
   function myFoodHtml() {
     var subs = myFoodCache.subscriptions || [];
-    var orders = myFoodCache.orders || [];
-    if (!subs.length && !orders.length) {
-      return '<div class="svc-empty"><i class="fas fa-utensils"></i><h4>No food orders yet</h4><p>Subscribe to a meal plan or order from a Home Cook or Home Kitchen near you.</p></div>';
+    if (!subs.length) {
+      return '<div class="svc-empty"><i class="fas fa-calendar-week"></i><h4>No food subscriptions yet</h4><p>Subscribe to a meal plan from a Home Cook, Home Kitchen or Restaurant near you.</p></div>';
     }
-    var html = "";
-    if (subs.length) {
-      html += '<h3 class="svc-food-group-title"><i class="fas fa-calendar-week"></i> Subscriptions</h3>';
-      for (var i = 0; i < subs.length; i++) {
-        var s = subs[i];
-        var st = s.status || "active";
-        var sPayBtn = (s.payment_status || "unpaid") === "paid"
-          ? ""
-          : '<button type="button" class="svc-btn svc-btn-pay" data-food-pay="subscription" data-food-id="' + s.id + '"><i class="fas fa-credit-card"></i> Pay ' + money(s.total_amount) + "</button>";
-        html +=
-          '<div class="svc-booking">' +
-          '<div class="svc-booking-side" style="background:linear-gradient(135deg,#FB923C,#DB2777)"><i class="fas fa-calendar-week"></i><span class="svc-status svc-status-' + esc(st) + '">' + (FOOD_SUB_STATUS[st] || st) + "</span>" + sPayBtn + "</div>" +
-          '<div class="svc-booking-main">' +
-          '<div class="svc-booking-title"><h4>' + esc(s.plan_name) + "</h4></div>" +
-          '<div class="svc-booking-sub">' +
-          "<span><i class='fas fa-utensils'></i> " + esc(s.provider_name) + "</span>" +
-          "<span><i class='fas fa-clock'></i> " + esc(FOOD_DURATION_NAMES[s.duration] || s.duration) + "</span>" +
-          "<span><i class='fas fa-calendar-day'></i> " + esc(s.start_date) + " → " + esc(s.end_date) + "</span>" +
-          (s.address ? "<span><i class='fas fa-location-dot'></i> " + esc(s.address) + "</span>" : "") +
-          "</div>" +
-          "</div>" +
-          '<div class="svc-booking-side"><span class="svc-booking-amount">' + money(s.total_amount) + "<small>per " + esc(FOOD_DURATION_NAMES[s.duration] || s.duration).toLowerCase() + "</small></span></div>" +
-          "</div>";
-      }
-    }
-    if (orders.length) {
-      html += '<h3 class="svc-food-group-title"><i class="fas fa-bowl-food"></i> One-time Orders</h3>';
-      for (var j = 0; j < orders.length; j++) {
-        var o = orders[j];
-        var ost = o.status || "pending";
-        var oPayBtn = (o.payment_status || "unpaid") === "paid"
-          ? ""
-          : '<button type="button" class="svc-btn svc-btn-pay" data-food-pay="order" data-food-id="' + o.id + '"><i class="fas fa-credit-card"></i> Pay ' + money(o.amount) + "</button>";
-        html +=
-          '<div class="svc-booking">' +
-          '<div class="svc-booking-side" style="background:linear-gradient(135deg,#0EA5E9,#2563EB)"><i class="fas fa-bowl-food"></i><span class="svc-status svc-status-' + esc(ost) + '">' + (FOOD_ORDER_STATUS[ost] || ost) + "</span>" + oPayBtn + "</div>" +
-          '<div class="svc-booking-main">' +
-          '<div class="svc-booking-title"><h4>' + esc(o.item_name || FOOD_MEAL_NAMES[o.meal] || o.meal) + '</h4></div>' +
-          '<div class="svc-booking-sub">' +
-          "<span><i class='fas fa-utensils'></i> " + esc(o.provider_name) + "</span>" +
-          "<span><i class='fas fa-bowl-food'></i> " + esc(FOOD_MEAL_NAMES[o.meal] || o.meal) + " × " + o.quantity + "</span>" +
-          "<span><i class='fas fa-calendar-day'></i> " + esc(o.scheduled_date) + (o.scheduled_time ? " at " + esc(String(o.scheduled_time).slice(0, 5)) : "") + "</span>" +
-          (o.address ? "<span><i class='fas fa-location-dot'></i> " + esc(o.address) + "</span>" : "") +
-          "</div>" +
-          "</div>" +
-          '<div class="svc-booking-side"><span class="svc-booking-amount">' + money(o.amount) + "<small>total</small></span></div>" +
-          "</div>";
-      }
+    var html = '<h3 class="svc-food-group-title"><i class="fas fa-calendar-week"></i> Subscriptions</h3>';
+    for (var i = 0; i < subs.length; i++) {
+      var s = subs[i];
+      var st = s.status || "active";
+      var sPayBtn = (s.payment_status || "unpaid") === "paid"
+        ? ""
+        : '<button type="button" class="svc-btn svc-btn-pay" data-food-pay="subscription" data-food-id="' + s.id + '"><i class="fas fa-credit-card"></i> Pay ' + money(s.total_amount) + "</button>";
+      var stateBtn = st === "active"
+        ? '<button type="button" class="svc-btn svc-btn-ghost svc-btn-xs" data-food-pause="' + s.id + '"><i class="fas fa-pause"></i> Pause</button>'
+        : (st === "paused"
+          ? '<button type="button" class="svc-btn svc-btn-xs" data-food-resume="' + s.id + '"><i class="fas fa-play"></i> Resume</button>'
+          : "");
+      html +=
+        '<div class="svc-booking">' +
+        '<div class="svc-booking-side" style="background:linear-gradient(135deg,#FB923C,#DB2777)"><i class="fas fa-calendar-week"></i><span class="svc-status svc-status-' + esc(st) + '">' + (FOOD_SUB_STATUS[st] || st) + "</span>" + sPayBtn + stateBtn + "</div>" +
+        '<div class="svc-booking-main">' +
+        '<div class="svc-booking-title"><h4>' + esc(s.plan_name) + "</h4></div>" +
+        '<div class="svc-booking-sub">' +
+        "<span><i class='fas fa-utensils'></i> " + esc(s.provider_name) + "</span>" +
+        "<span><i class='fas fa-clock'></i> " + esc(FOOD_DURATION_NAMES[s.duration] || s.duration) + "</span>" +
+        "<span><i class='fas fa-calendar-day'></i> " + esc(s.start_date) + " → " + esc(s.end_date) + "</span>" +
+        (s.address ? "<span><i class='fas fa-location-dot'></i> " + esc(s.address) + "</span>" : "") +
+        "</div>" +
+        "</div>" +
+        '<div class="svc-booking-side"><span class="svc-booking-amount">' + money(s.total_amount) + "<small>per " + esc(FOOD_DURATION_NAMES[s.duration] || s.duration).toLowerCase() + "</small></span></div>" +
+        "</div>";
     }
     return html;
   }
@@ -1202,21 +1087,21 @@
     var wrap = q("#svcFoodContent");
     if (!wrap) return;
     if (!authUser) {
-      wrap.innerHTML = '<div class="svc-empty"><i class="fas fa-user-lock"></i><h4>Sign in required</h4><p>Sign in to view your food orders and subscriptions.</p></div>';
+      wrap.innerHTML = '<div class="svc-empty"><i class="fas fa-user-lock"></i><h4>Sign in required</h4><p>Sign in to view your food subscriptions.</p></div>';
       return;
     }
-    wrap.innerHTML = '<div class="svc-loading"><div class="svc-spinner"></div> Loading your food orders…</div>';
+    wrap.innerHTML = '<div class="svc-loading"><div class="svc-spinner"></div> Loading your food subscriptions…</div>';
     get("/food/my.php").then(function (res) {
       if (res.body.success && res.body.data) {
         myFoodCache = res.body.data;
         wrap.innerHTML = myFoodHtml();
       } else if (res.status === 401) {
-        wrap.innerHTML = '<div class="svc-empty"><i class="fas fa-user-lock"></i><h4>Session expired</h4><p>Sign in again to view your food orders.</p></div>';
+        wrap.innerHTML = '<div class="svc-empty"><i class="fas fa-user-lock"></i><h4>Session expired</h4><p>Sign in again to view your food subscriptions.</p></div>';
       } else {
-        wrap.innerHTML = '<div class="svc-empty"><i class="fas fa-exclamation-circle"></i><h4>Could not load your orders</h4><p>' + esc(res.body.message || "Try again later.") + "</p></div>";
+        wrap.innerHTML = '<div class="svc-empty"><i class="fas fa-exclamation-circle"></i><h4>Could not load your subscriptions</h4><p>' + esc(res.body.message || "Try again later.") + "</p></div>";
       }
     }).catch(function () {
-      wrap.innerHTML = '<div class="svc-empty"><i class="fas fa-plug"></i><h4>Connection error</h4><p>Could not load your food orders.</p></div>';
+      wrap.innerHTML = '<div class="svc-empty"><i class="fas fa-plug"></i><h4>Connection error</h4><p>Could not load your food subscriptions.</p></div>';
     });
   }
 
@@ -1415,17 +1300,42 @@
     if (foodWrap) {
       foodWrap.addEventListener("click", function (e) {
         var pay = e.target.closest("[data-food-pay]");
-        if (!pay) return;
-        var kind = pay.getAttribute("data-food-pay");
-        var id = pay.getAttribute("data-food-id");
-        pay.disabled = true;
-        payFoodOrder(kind, id).then(function () {
-          toast("Payment recorded. The provider has been notified.", "success");
-          refreshMyFood();
-        }).catch(function (err) {
-          pay.disabled = false;
-          toast(err && err.message ? err.message : "Could not process payment.", "error");
-        });
+        var pause = e.target.closest("[data-food-pause]");
+        var resume = e.target.closest("[data-food-resume]");
+        if (pay) {
+          var kind = pay.getAttribute("data-food-pay");
+          var id = pay.getAttribute("data-food-id");
+          pay.disabled = true;
+          payFoodOrder(kind, id).then(function () {
+            toast("Payment recorded. The provider has been notified.", "success");
+            refreshMyFood();
+          }).catch(function (err) {
+            pay.disabled = false;
+            toast(err && err.message ? err.message : "Could not process payment.", "error");
+          });
+        } else if (pause) {
+          var pId = pause.getAttribute("data-food-pause");
+          pause.disabled = true;
+          post("/food/pause.php", { subscription_id: pId }).then(function (res) {
+            if (res.body && res.body.success) toast(res.body.message || "Subscription paused.", "success");
+            else toast((res.body && res.body.message) || "Could not pause the subscription.", "error");
+            refreshMyFood();
+          }).catch(function () {
+            toast("Could not pause the subscription.", "error");
+            refreshMyFood();
+          });
+        } else if (resume) {
+          var rId = resume.getAttribute("data-food-resume");
+          resume.disabled = true;
+          post("/food/resume.php", { subscription_id: rId }).then(function (res) {
+            if (res.body && res.body.success) toast(res.body.message || "Subscription resumed.", "success");
+            else toast((res.body && res.body.message) || "Could not resume the subscription.", "error");
+            refreshMyFood();
+          }).catch(function () {
+            toast("Could not resume the subscription.", "error");
+            refreshMyFood();
+          });
+        }
       });
     }
 

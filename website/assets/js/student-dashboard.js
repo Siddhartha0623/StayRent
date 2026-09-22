@@ -183,16 +183,14 @@
         if (res.status === 401) { onUnauthorized(); return; }
         if (!res.body.success) return;
         var subs = (res.body.data.subscriptions || []).filter(function (s) { return s.status === "active"; });
-        var orders = res.body.data.orders || [];
         setValue("#statFoodSub", subs.length);
-        setValue("#statSubFood", (orders.length ? orders.length + " order" + (orders.length === 1 ? "" : "s") + " placed" : "No orders yet"));
-        setValue("#statFoodOrders", orders.length);
+        setValue("#statSubFood", subs.length ? "Weekly & monthly" : "No active subscriptions");
         var list = q("#foodList");
         if (!list) return;
-        if (!subs.length && !orders.length) {
-          list.innerHTML = '<li><span class="sd-list-ic"><i class="fas fa-utensils"></i></span>' +
-            '<span class="sd-list-main"><span class="sd-list-title">No food yet</span>' +
-            '<span class="sd-list-sub">Subscribe to a home cook or home kitchen meal plan or order on demand.</span></span></li>';
+        if (!subs.length) {
+          list.innerHTML = '<li><span class="sd-list-ic"><i class="fas fa-calendar-week"></i></span>' +
+            '<span class="sd-list-main"><span class="sd-list-title">No subscriptions yet</span>' +
+            '<span class="sd-list-sub">Subscribe to a home cook or home kitchen meal plan.</span></span></li>';
           return;
         }
         var html = "";
@@ -203,18 +201,10 @@
             '<span class="sd-list-sub">' + (s.duration || "") + " · " + fmtDate(s.start_date) + " – " + fmtDate(s.end_date) + "</span></span>" +
             badge(s.status) + "</li>";
         }
-        for (var j = 0; j < orders.length && j < 3; j++) {
-          var o = orders[j];
-          html += '<li><span class="sd-list-ic"><i class="fas fa-bowl-food"></i></span>' +
-            '<span class="sd-list-main"><span class="sd-list-title">' + escapeHtml(o.item_name || o.meal || "Meal order") + "</span>" +
-            '<span class="sd-list-sub">' + escapeHtml(o.provider_name) + " · " + fmtDate(o.scheduled_date) + " · " + fmtMoney(o.amount) + "</span></span>" +
-            badge(o.status) + "</li>";
-        }
         list.innerHTML = html;
       })
       .catch(function () {
         setValue("#statFoodSub", "—");
-        setValue("#statFoodOrders", "—");
       });
   }
 

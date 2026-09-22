@@ -173,16 +173,10 @@
           <div class="stat-sub">All time</div>
         </div>
         <div class="stat-card amber">
-          <div class="stat-icon"><i class="fas fa-utensils"></i></div>
+          <div class="stat-icon"><i class="fas fa-calendar-week"></i></div>
           <div class="stat-label">Food Subscriptions</div>
           <div class="stat-value" id="statFoodSub">—</div>
           <div class="stat-sub" id="statSubFood"></div>
-        </div>
-        <div class="stat-card violet">
-          <div class="stat-icon"><i class="fas fa-bowl-food"></i></div>
-          <div class="stat-label">Food Orders</div>
-          <div class="stat-value" id="statFoodOrders">—</div>
-          <div class="stat-sub">All time</div>
         </div>
         <div class="stat-card rose">
           <div class="stat-icon"><i class="fas fa-heart"></i></div>
@@ -208,8 +202,8 @@
           <span><span class="sq-t">Book Services</span><br><span class="sq-s">Electrician, plumber, cleaning &amp; more</span></span>
         </a>
         <a href="/services.php?tab=food">
-          <span class="sq-ic"><i class="fas fa-utensils"></i></span>
-          <span><span class="sq-t">Order Food</span><br><span class="sq-s">Subscriptions &amp; on-demand meals</span></span>
+          <span class="sq-ic"><i class="fas fa-calendar-week"></i></span>
+          <span><span class="sq-t">Food Subscription</span><br><span class="sq-s">Weekly &amp; monthly meal plans</span></span>
         </a>
         <a href="/profile.php">
           <span class="sq-ic"><i class="fas fa-user-pen"></i></span>
@@ -231,9 +225,9 @@
         </div>
 
         <div class="dash-panel" id="foodPanel">
-          <h3><i class="fas fa-utensils"></i> My Food</h3>
+          <h3><i class="fas fa-calendar-week"></i> Food Subscriptions</h3>
           <ul class="sd-list" id="foodList"></ul>
-          <a href="/services.php?tab=food" class="btn-glass btn-sm" style="margin-top:12px;display:inline-flex;"><i class="fas fa-bowl-food"></i> Order food</a>
+          <a href="/services.php?tab=food" class="btn-glass btn-sm" style="margin-top:12px;display:inline-flex;"><i class="fas fa-calendar-week"></i> Manage subscriptions</a>
         </div>
 
         <div class="dash-panel" id="favPanel">

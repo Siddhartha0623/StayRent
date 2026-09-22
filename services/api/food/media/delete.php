@@ -46,4 +46,27 @@ if ($row['file_path']) {
     deleteFile($row['file_path']);
 }
 
-sendSuccess(['id' => $mediaId], 'Media deleted.');
+// Deleting media never touches existing subscriptions, but if the remaining
+// set no longer meets the publish rule (1 menu card + 3 food photos) the
+// provider's live plans are non-destructively moved back to draft. They can
+// publish again once the full media set is restored.
+$counts = food_media_counts(db(), $pid);
+$autoDrafted = null;
+if (!food_media_complete($counts)) {
+    $draft = db()->prepare("UPDATE meal_plans SET is_active = FALSE, updated_at = NOW()
+        WHERE provider_id = :pid AND is_active = TRUE");
+    $draft->execute([':pid' => $pid]);
+    if ($draft->rowCount() > 0) {
+        $autoDrafted = (int) $draft->rowCount();
+    }
+}
+
+$payload = ['id' => $mediaId];
+$message = 'Media deleted.';
+if ($autoDrafted !== null) {
+    $payload['auto_drafted'] = true;
+    $payload['auto_drafted_plans'] = $autoDrafted;
+    $message .= ' Your meal plans were moved to draft because the publish requirement '
+        . '(1 menu card image + 3 food photos) is no longer met. Active subscriptions are unaffected.';
+}
+sendSuccess($payload, $message);

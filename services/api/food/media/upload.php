@@ -37,6 +37,16 @@ if (!hasValidUpload('file')) {
     sendError('Please choose a file to upload.', 422);
 }
 
+// Upload-time caps enforce the publish rule at the source: at most 1 menu
+// card image and 3 food photos per provider.
+$counts = food_media_counts(db(), $pid);
+if ($mediaType === 'menu_image' && $counts['menu_image'] >= FOOD_MAX_MENU_IMAGES) {
+    sendError('Only ' . FOOD_MAX_MENU_IMAGES . ' menu card image is allowed. Delete the existing menu card image to replace it.', 422);
+}
+if ($mediaType === 'food_photo' && $counts['food_photo'] >= FOOD_MAX_FOOD_PHOTOS) {
+    sendError('Only ' . FOOD_MAX_FOOD_PHOTOS . ' food photos are allowed. Delete one before uploading another.', 422);
+}
+
 $file = $_FILES['file'];
 if ($file['size'] > MAX_UPLOAD_SIZE) {
     sendError('File must be under 5MB.', 422);

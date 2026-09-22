@@ -130,6 +130,10 @@ include __DIR__ . '/includes/header.php';
             <div class="card-head">
                 <h3><i class="fa-solid fa-images"></i> Menu &amp; Food Photos</h3>
             </div>
+            <div class="form-hint" style="background:#FFF7ED;border:1px solid #FDBA74;padding:10px 14px;border-radius:10px;color:#9A3412;font-weight:600;">
+                <i class="fa-solid fa-circle-info"></i> To <b>publish</b> meal plans you need exactly <b>1 Menu Card image</b> + <b>3 Food photos</b> (4 uploads total).
+                You may save plans as drafts while the media set is incomplete — they go live automatically once the full set is uploaded.
+            </div>
             <div class="food-upload-grid">
                 <div class="food-upload-zone" data-media-type="menu_pdf">
                     <i class="fa-solid fa-file-pdf"></i>
@@ -233,6 +237,7 @@ include __DIR__ . '/includes/header.php';
                     <div class="form-group">
                         <label>Active</label>
                         <label class="switch" style="margin-top:8px;"><input type="checkbox" id="fpActive" checked><span class="trk"></span></label>
+                        <p class="form-hint" style="margin-top:8px;">Plans publish only after 1 Menu Card image + 3 Food photos are uploaded. Save with "Active" off to keep a draft.</p>
                     </div>
                     <div class="form-group span-2">
                         <label>Available Days <span class="req">*</span></label>

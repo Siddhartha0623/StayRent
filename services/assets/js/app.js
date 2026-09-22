@@ -1406,7 +1406,11 @@
         var del = e.target.closest('[data-del-media]');
         if (del && confirm('Delete this media?')) {
           api('/services/api/food/media/delete.php', { method: 'POST', body: { id: del.getAttribute('data-del-media') } })
-            .then(function () { toast('Media deleted.', 'success'); loadFoodMedia(); })
+            .then(function (res) {
+              toast(res.message || 'Media deleted.', 'success');
+              loadFoodMedia();
+              if (res.data && res.data.auto_drafted) loadFoodPlans();
+            })
             .catch(function (err) { toast(err.message || 'Could not delete media.', 'error'); });
         }
       });

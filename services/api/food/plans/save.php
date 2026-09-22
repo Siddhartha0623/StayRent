@@ -70,6 +70,18 @@ if (!empty($errors)) {
     sendValidationErrors($errors);
 }
 
+// Publish gate: an active plan is only visible to customers after the full
+// media set is uploaded (exactly 1 menu card image + exactly 3 food photos).
+// Drafts (is_active = 0) may be saved incomplete.
+if ($active) {
+    $media = food_media_counts(db(), $pid);
+    if (!food_media_complete($media)) {
+        $missing = food_publish_media_missing($media);
+        sendValidationErrors(['media' => 'Plans can only be published after uploading exactly 1 menu card image + 3 food photos. Missing: '
+            . implode(', ', $missing) . '. Save the plan as inactive (draft) to keep it unpublished.']);
+    }
+}
+
 // Ownership check for edits
 if ($planId) {
     $owns = db()->prepare("SELECT id FROM meal_plans WHERE id = :id AND provider_id = :pid");
