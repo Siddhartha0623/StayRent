@@ -57,17 +57,21 @@
 
 <script>
   (function () {
-    var home = window.StayRentRoute ? StayRentRoute.homeHref() : "/";
-    var rentals = window.StayRentRoute ? StayRentRoute.rentalsHref() : "/";
-    var brand = document.querySelector(".nav-brand");
-    var links = document.querySelectorAll("[data-home]");
-    var rentalsLinks = document.querySelectorAll("[data-rentals]");
-    if (brand) brand.setAttribute("href", home);
-    for (var i = 0; i < links.length; i++) links[i].setAttribute("href", home);
-    for (var j = 0; j < rentalsLinks.length; j++) {
-      if (rentals === null) { rentalsLinks[j].style.display = "none"; }
-      else { rentalsLinks[j].setAttribute("href", rentals); }
+    function applyRoutes() {
+      var home = window.StayRentRoute ? StayRentRoute.homeHref() : "/";
+      var rentals = window.StayRentRoute ? StayRentRoute.rentalsHref() : "/browse.php";
+      var brand = document.querySelector(".nav-brand");
+      var links = document.querySelectorAll("[data-home]");
+      var rentalsLinks = document.querySelectorAll("[data-rentals]");
+      if (brand) brand.setAttribute("href", home);
+      for (var i = 0; i < links.length; i++) links[i].setAttribute("href", home);
+      for (var j = 0; j < rentalsLinks.length; j++) {
+        if (rentals === null) { rentalsLinks[j].style.display = "none"; }
+        else { rentalsLinks[j].setAttribute("href", rentals); }
+      }
     }
+    if (window.StayRentRoute) applyRoutes();
+    else document.addEventListener("DOMContentLoaded", applyRoutes);
   })();
 </script>
 
@@ -238,7 +242,7 @@
 
 <div class="toast-container" id="toastContainer"></div>
 
-  <script src="/assets/js/route.js?v=1"></script>
+  <script src="/assets/js/route.js?v=2"></script>
   <script src="/assets/js/premium.js"></script>
   <script src="/assets/js/page.js"></script>
   <script src="/assets/js/social-links.js?v=2"></script>

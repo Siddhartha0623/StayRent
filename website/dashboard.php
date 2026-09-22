@@ -284,7 +284,7 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <script src="/assets/js/avatar.js?v=1"></script>
-<script src="/assets/js/route.js?v=1"></script>
+<script src="/assets/js/route.js?v=2"></script>
 <script src="/assets/js/premium.js?v=3"></script>
 <script src="/assets/js/page.js?v=1"></script>
 <script src="/assets/js/profile-card.js?v=1"></script>

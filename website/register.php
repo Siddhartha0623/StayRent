@@ -251,7 +251,7 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="/assets/js/avatar.js?v=1"></script>
-  <script src="/assets/js/route.js?v=1"></script>
+  <script src="/assets/js/route.js?v=2"></script>
   <script src="/assets/js/college-autocomplete.js?v=1"></script>
 <script src="/assets/js/register.js?v=3"></script>
 </body>
