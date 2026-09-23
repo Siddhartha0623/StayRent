@@ -404,6 +404,24 @@ CREATE TABLE IF NOT EXISTS service_providers (
 ) ENGINE=InnoDB;
 
 -- ============================================================
+-- 18b. SERVICE_PROVIDER_SERVICES (More Services — provider multi-category)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS service_provider_services (
+    id                  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    provider_id         INT UNSIGNED NOT NULL,
+    service_category_id INT UNSIGNED NOT NULL,
+    is_primary          TINYINT(1) NOT NULL DEFAULT 0,
+    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uk_sps_provider_category (provider_id, service_category_id),
+    INDEX idx_sps_provider (provider_id),
+    INDEX idx_sps_category (service_category_id),
+    INDEX idx_sps_primary (provider_id, is_primary),
+    CONSTRAINT fk_sps_provider FOREIGN KEY (provider_id) REFERENCES service_providers(id) ON DELETE CASCADE,
+    CONSTRAINT fk_sps_category FOREIGN KEY (service_category_id) REFERENCES service_categories(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
 -- 19. SERVICE_REQUESTS
 -- ============================================================
 CREATE TABLE IF NOT EXISTS service_requests (

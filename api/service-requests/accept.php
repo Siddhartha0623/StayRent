@@ -74,9 +74,9 @@ try {
         $db->rollBack();
         sendForbidden('This request is assigned to another provider');
     }
-    if ($req['provider_id'] === null && $req['category_id'] != $prov['category_id']) {
+    if ($req['provider_id'] === null && !provider_services_matches($db, (int) $prov['id'], (int) $req['category_id'])) {
         $db->rollBack();
-        sendForbidden('This request is not in your service category');
+        sendForbidden('This request is not in one of your service categories');
     }
 
     // Calculate commission from the server-validated amount

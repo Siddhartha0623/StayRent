@@ -37,10 +37,12 @@ try {
         if (!$prov) {
             sendError('Provider profile not found');
         }
-        // Requests assigned to this provider OR unassigned in their category
-        $where[] = '(sr.provider_id = :pid OR (sr.provider_id IS NULL AND sr.status = \'pending\' AND sr.category_id IN (SELECT category_id FROM service_providers WHERE id = :pid2)))';
+        // Requests assigned to this provider OR unassigned in one of their
+        // service categories (primary OR additional).
+        $where[] = '(sr.provider_id = :pid OR (sr.provider_id IS NULL AND sr.status = \'pending\' AND (sr.category_id IN (SELECT category_id FROM service_providers WHERE id = :pid2) OR sr.category_id IN (SELECT service_category_id FROM service_provider_services WHERE provider_id = :pid3))))';
         $params[':pid']  = $prov['id'];
         $params[':pid2'] = $prov['id'];
+        $params[':pid3'] = $prov['id'];
     } else {
         sendForbidden('Access denied');
     }

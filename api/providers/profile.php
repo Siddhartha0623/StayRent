@@ -4,7 +4,8 @@
  *
  * PUT /api/providers/profile.php
  *
- * Body: { "business_name": "...", "description": "...", "experience_years": 5, "base_price": 500, ... }
+ * Body: { "business_name": "...", "description": "...", "experience_years": 5, "base_price": 500,
+ *        "additional_service_ids": [2,5] }  // optional — replaces non-primary services
  *
  * Auth: service_provider only
  */
@@ -61,14 +62,31 @@ try {
         $params[':certs'] = is_array($input['certificates']) ? json_encode($input['certificates']) : $input['certificates'];
     }
 
-    if (empty($updates)) {
+    if (empty($updates) && !array_key_exists('additional_service_ids', $input)) {
         sendValidationErrors(['body' => 'No fields to update']);
     }
 
-    $updates[] = 'updated_at = :now';
-    $sql = "UPDATE service_providers SET " . implode(', ', $updates) . " WHERE id = :pid";
-    $stmt = $db->prepare($sql);
-    $stmt->execute($params);
+    $db->beginTransaction();
+
+    if (!empty($updates)) {
+        $updates[] = 'updated_at = :now';
+        $sql = "UPDATE service_providers SET " . implode(', ', $updates) . " WHERE id = :pid";
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+    }
+
+    // "More Services": replace the provider's non-primary service links.
+    if (array_key_exists('additional_service_ids', $input)) {
+        $additionalIds = provider_services_existing_active(
+            $db,
+            provider_services_normalize($input['additional_service_ids'])
+        );
+        $primaryCategoryId = (int) $db->query("SELECT category_id FROM service_providers WHERE id = {$prov['id']}")->fetchColumn();
+        $additionalIds = array_values(array_diff($additionalIds, [$primaryCategoryId]));
+        provider_services_sync($db, (int) $prov['id'], $primaryCategoryId, $additionalIds);
+    }
+
+    $db->commit();
 
     sendSuccess([], 'Provider profile updated successfully.');
 

@@ -721,14 +721,16 @@
       else { chip.className = 'badge badge-pending'; chip.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Pending verification'; }
     }
 
-    // Police status
-    var pol = $('#policeStatus');
-    if (pol) {
-      var st = p.police_verification_status || 'pending';
-      var cls = st === 'verified' ? 'badge-verified' : (st === 'rejected' ? 'badge-cancelled' : 'badge-pending');
-      pol.innerHTML = '<span class="badge ' + cls + '">' + esc(st.charAt(0).toUpperCase() + st.slice(1)) + '</span>';
+    // Verification status (admin is_verified — no police verification)
+    var gov = $('#govStatus');
+    if (gov) {
+      var hasId = !!(p.government_id_type && p.government_id_number);
+      var st = p.is_verified ? 'verified' : (hasId ? 'submitted' : 'incomplete');
+      var cls = st === 'verified' ? 'badge-verified' : (st === 'submitted' ? 'badge-pending' : 'badge-cancelled');
+      gov.innerHTML = '<span class="badge ' + cls + '">' + (st === 'verified' ? 'Verified' : (st === 'submitted' ? 'Under review' : 'ID required')) + '</span>';
     }
 
+    renderMoreServices(p.categories || []);
     buildHoursEditor(p.working_hours || {});
 
     var photo = $('#photoPreview');
@@ -755,6 +757,19 @@
 
     var save = $('#saveProfile');
     if (save) save.addEventListener('click', saveProfile);
+
+    var moreSel = $('#moreServicesSelect');
+    if (moreSel) {
+      moreSel.addEventListener('change', function () {
+        var val = parseInt(moreSel.value, 10);
+        moreSel.value = '';
+        if (!val || MORE_SERVICE_IDS.indexOf(val) !== -1) return;
+        var cat = null;
+        for (var i = 0; i < CATALOG.length; i++) { if (CATALOG[i].id === val) { cat = CATALOG[i]; break; } }
+        if (!cat) { cat = { id: val, name: 'Service ' + val, slug: '', is_primary: false }; }
+        renderMoreServices(MORE_CATEGORIES.concat([cat]));
+      });
+    }
   }
 
   function uploadPhoto(file) {
@@ -769,6 +784,91 @@
         toast('Profile photo updated.', 'success');
       })
       .catch(function (err) { toast(err.message || 'Upload failed.', 'error'); });
+  }
+
+  /* ── More Services (additional categories) ── */
+  var MORE_CATEGORIES = [];
+  var MORE_SERVICE_IDS = [];
+  var CATALOG = [];
+  var CATALOG_LOADED = false;
+
+  function svcCatIcon(slug) {
+    var m = {
+      electrician: 'fa-bolt', plumber: 'fa-shower', carpenter: 'fa-hammer',
+      'ac-repair': 'fa-snowflake', 'water-supplier': 'fa-tint',
+      'house-cleaning': 'fa-broom', 'tv-repair': 'fa-tv', 'home-cook': 'fa-utensils',
+      'home-kitchen': 'fa-kitchen-set', 'ro-repair': 'fa-glass-water', cleaning: 'fa-broom',
+      'pest-control': 'fa-bug', painting: 'fa-paint-roller', moving: 'fa-truck',
+      internet: 'fa-wifi', laundry: 'fa-shirt', 'gas-cylinder': 'fa-fire', appliance: 'fa-plug',
+    };
+    return m[slug] || 'fa-tools';
+  }
+
+  function renderMoreServices(categories) {
+    MORE_CATEGORIES = categories || [];
+    var primaryId = (SVC.provider && SVC.provider.category_id) ? SVC.provider.category_id : 0;
+    MORE_SERVICE_IDS = MORE_CATEGORIES.filter(function (c) {
+      return !c.is_primary && (!primaryId || c.id !== primaryId);
+    }).map(function (c) { return c.id; });
+
+    var chips = $('#moreServicesChips');
+    if (chips) {
+      var html = '';
+      MORE_SERVICE_IDS.forEach(function (id) {
+        var cat = null;
+        for (var i = 0; i < MORE_CATEGORIES.length; i++) { if (MORE_CATEGORIES[i].id === id) { cat = MORE_CATEGORIES[i]; break; } }
+        if (!cat) return;
+        html += '<span class="svc-chip" data-id="' + id + '">' +
+                  '<i class="fa-solid ' + svcCatIcon(cat.slug) + '"></i>' +
+                  '<span>' + esc(cat.name) + '</span>' +
+                  '<button type="button" class="svc-chip-x" data-remove="' + id + '" aria-label="Remove ' + esc(cat.name) + '"><i class="fa-solid fa-xmark"></i></button>' +
+                '</span>';
+      });
+      chips.innerHTML = html || '<p class="form-hint" style="margin-top:0;">No additional services. Customers can only find you under your primary category.</p>';
+
+      $$('.svc-chip-x', chips).forEach(function (x) {
+        x.addEventListener('click', function () {
+          var id = parseInt(x.getAttribute('data-remove'), 10);
+          renderMoreServices(MORE_CATEGORIES.filter(function (c) { return c.id !== id; }));
+        });
+      });
+    }
+
+    loadCatalog(primaryId);
+  }
+
+  function loadCatalog(primaryId) {
+    var sel = $('#moreServicesSelect');
+    if (!sel) return;
+    function fill() {
+      var opts = CATALOG.filter(function (c) {
+        return c.id !== primaryId && MORE_SERVICE_IDS.indexOf(c.id) === -1;
+      });
+      if (opts.length === 0) {
+        sel.innerHTML = '<option value="">No more services to add</option>';
+        sel.disabled = true;
+        return;
+      }
+      var html = '<option value="">+ Add another service</option>';
+      opts.forEach(function (c) {
+        html += '<option value="' + c.id + '">' + esc(c.name) + '</option>';
+      });
+      sel.innerHTML = html;
+      sel.disabled = false;
+    }
+    if (!CATALOG_LOADED) {
+      api('/api/services/categories.php')
+        .then(function (res) {
+          CATALOG = (res.data || []).map(function (c) {
+            return { id: c.id, name: c.name, slug: c.slug, icon: c.icon, is_primary: false };
+          });
+          CATALOG_LOADED = true;
+          fill();
+        })
+        .catch(function () { fill(); });
+    } else {
+      fill();
+    }
   }
 
   function buildHoursEditor(existing) {
@@ -832,7 +932,8 @@
       service_radius_km: parseFloat($('#fRadius').value) || 10,
       working_hours: JSON.stringify(collectHours()),
       government_id_type: $('#fIdType').value,
-      government_id_number: $('#fIdNumber').value.trim()
+      government_id_number: $('#fIdNumber').value.trim(),
+      additional_service_ids: MORE_SERVICE_IDS
     };
     if (lat !== null && lng !== null) { body.latitude = lat; body.longitude = lng; }
 

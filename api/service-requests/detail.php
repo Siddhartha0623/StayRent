@@ -60,10 +60,9 @@ try {
                 sendForbidden('Access denied');
             }
         } else {
-            // Unassigned request: provider must cover this category.
-            $catStmt = $db->prepare("SELECT 1 FROM service_providers WHERE id = :pid AND category_id = :cid");
-            $catStmt->execute([':pid' => (int) $prov['id'], ':cid' => (int) $r['category_id']]);
-            if (!$catStmt->fetchColumn()) {
+            // Unassigned request: provider must cover this category
+            // (primary or additional service).
+            if (!provider_services_matches($db, (int) $prov['id'], (int) $r['category_id'])) {
                 sendForbidden('Access denied');
             }
         }

@@ -113,7 +113,7 @@ echo str_repeat('=', 72) . "\n";
 
 /* ══════════════ A. Service payout (portal) — one payout + audit ══════════════ */
 echo "\n=== A. Service completion (portal): one payout + audit row ===\n";
-$provA = registerUser(array('full_name' => 'Safety Electrician', 'email' => "sfy.prov.$RUN@e2e.test", 'password' => 'Secret@123', 'role' => 'service_provider', 'service_category_id' => '1'));
+$provA = registerUser(array('full_name' => 'Safety Electrician', 'email' => "sfy.prov.$RUN@e2e.test", 'password' => 'Secret@123', 'role' => 'service_provider', 'service_category_id' => '1', 'government_id_type' => 'aadhaar', 'government_id_number' => '123412341234'));
 check('A register provider', isset($provA['token']), json_encode($provA));
 $provAId = (int) ($provA['user']['id'] ?? 0);
 $provATok = $provA['token'] ?? '';
@@ -186,7 +186,7 @@ check('A no double credit on replay', $wtA2 === 1 && abs($walA2 - $walA) < 0.01,
 
 /* ══════════════ B. Service payout (mobile API) — same math ══════════════ */
 echo "\n=== B. Service completion (mobile API): one payout + audit row ===\n";
-$provB = registerUser(array('full_name' => 'Safety Electrician B', 'email' => "sfy.provb.$RUN@e2e.test", 'password' => 'Secret@123', 'role' => 'service_provider', 'service_category_id' => '1'));
+$provB = registerUser(array('full_name' => 'Safety Electrician B', 'email' => "sfy.provb.$RUN@e2e.test", 'password' => 'Secret@123', 'role' => 'service_provider', 'service_category_id' => '1', 'government_id_type' => 'aadhaar', 'government_id_number' => '123412341234'));
 check('B register provider', isset($provB['token']), json_encode($provB));
 $provBId = (int) ($provB['user']['id'] ?? 0);
 $provBTok = $provB['token'] ?? '';

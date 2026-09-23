@@ -72,6 +72,8 @@ $sp = registerUser([
     'password'  => 'Test@1234',
     'role'      => 'service_provider',
     'service_category_id' => $categoryId,
+    'government_id_type' => 'aadhaar',
+    'government_id_number' => '123412341234',
 ]);
 check('service_provider user registered', !isset($sp['error']), $sp['error'] ?? '');
 $userId = (int) ($sp['user']['id'] ?? 0);
@@ -165,6 +167,8 @@ $sp2b = registerUser([
     'password'  => 'Test@1234',
     'role'      => 'service_provider',
     'service_category_id' => $categoryId,
+    'government_id_type' => 'aadhaar',
+    'government_id_number' => '123412341234',
 ]);
 $noProvUserId2 = (int) ($sp2b['user']['id'] ?? 0);
 $noProvToken2  = $sp2b['token'] ?? '';

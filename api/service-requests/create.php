@@ -67,7 +67,7 @@ try {
         if (!$provider) {
             sendNotFound('Provider not found or not available');
         }
-        if ((int) $provider['provider_category'] !== (int) $input['category_id']) {
+        if (!provider_services_matches($db, (int) $provider['id'], (int) $input['category_id'])) {
             sendValidationErrors(['provider_id' => 'Provider does not offer this service category']);
         }
         $providerId = $provider['id'];

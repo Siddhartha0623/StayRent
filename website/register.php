@@ -181,6 +181,36 @@
                   <input type="hidden" id="regServiceCategory">
                   <span class="field-note"></span>
                 </div>
+                <div class="field full">
+                  <label>Additional Services <span class="req-less">(optional)</span></label>
+                  <div class="reg-chips" id="regMoreChips"></div>
+                  <div class="cdd reg-more-add">
+                    <button type="button" class="cdd-trigger" id="regMoreTrigger" aria-haspopup="listbox" aria-expanded="false">
+                      <span class="cdd-value"><span class="cdd-label"></span></span>
+                      <span class="cdd-caret"><i class="fas fa-chevron-down"></i></span>
+                    </button>
+                    <div class="cdd-menu" id="regMoreMenu" role="listbox"></div>
+                  </div>
+                  <input type="hidden" id="regAdditionalServices">
+                  <span class="field-note">Optional — customers can also find and book you under these categories.</span>
+                </div>
+                <div class="field full">
+                  <label>Government ID Type <span class="req">*</span></label>
+                  <div class="cdd">
+                    <button type="button" class="cdd-trigger" id="govTypeTrigger" aria-haspopup="listbox" aria-expanded="false">
+                      <span class="cdd-value"><span class="cdd-label"></span></span>
+                      <span class="cdd-caret"><i class="fas fa-chevron-down"></i></span>
+                    </button>
+                    <div class="cdd-menu" id="govTypeMenu" role="listbox"></div>
+                  </div>
+                  <input type="hidden" id="regGovIdType">
+                  <span class="field-note">Required — used for provider verification.</span>
+                </div>
+                <div class="field full">
+                  <label>Government ID Number <span class="req">*</span></label>
+                  <input type="text" class="reg-input" id="regGovIdNumber" placeholder="e.g. 1234-5678-9012" maxlength="40" autocomplete="off">
+                  <span class="field-note"></span>
+                </div>
               </div>
             </div>
 

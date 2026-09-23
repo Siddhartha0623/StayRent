@@ -16,6 +16,7 @@
 
 // Load env helper first (used by session config below)
 require_once dirname(__DIR__, 2) . '/api/helpers/env.php';
+require_once dirname(__DIR__, 2) . '/api/helpers/provider_services.php';
 
 // Session security BEFORE session_start()
 ini_set('session.cookie_httponly', 1);
@@ -278,8 +279,9 @@ function svc_money($amount): string
 
 /**
  * Nearby OPEN requests offered to this provider's feed.
- * Only requests in the provider's own category, still pending, within
- * service radius, and not already declined by this provider.
+ * Only requests in one of the provider's service categories (primary or
+ * additional), still pending, within service radius, and not already declined
+ * by this provider.
  */
 function svc_nearby_requests(int $limit = 50): array
 {
@@ -288,7 +290,6 @@ function svc_nearby_requests(int $limit = 50): array
         return [];
     }
     $pid    = (int) $prov['id'];
-    $catId  = (int) $prov['category_id'];
     $lat    = $prov['latitude']  !== null ? (float) $prov['latitude']  : null;
     $lng    = $prov['longitude'] !== null ? (float) $prov['longitude'] : null;
     $radius = $prov['service_radius_km'] !== null ? (float) $prov['service_radius_km'] : 10.0;
@@ -302,15 +303,19 @@ function svc_nearby_requests(int $limit = 50): array
             JOIN users u ON u.id = sr.student_id
             WHERE sr.status = 'pending'
               AND sr.provider_id IS NULL
-              AND sr.category_id = :cat
+              AND (sr.category_id = :cat OR sr.category_id IN (
+                  SELECT sps.service_category_id
+                  FROM service_provider_services sps
+                  WHERE sps.provider_id = :pid
+              ))
               AND NOT EXISTS (
                   SELECT 1 FROM service_request_declines d
-                  WHERE d.service_request_id = sr.id AND d.provider_id = :pid
+                  WHERE d.service_request_id = sr.id AND d.provider_id = :pid2
               )
             ORDER BY sr.created_at DESC
             LIMIT 200
         ");
-        $stmt->execute([':cat' => $catId, ':pid' => $pid]);
+        $stmt->execute([':cat' => (int) $prov['category_id'], ':pid' => $pid, ':pid2' => $pid]);
         $rows = $stmt->fetchAll();
     } catch (PDOException $e) {
         return [];
@@ -387,9 +392,6 @@ function svc_provider_summary(): array
         'working_hours'           => $prov['working_hours'] ? json_decode($prov['working_hours'], true) : [],
         'government_id_type'      => $prov['government_id_type'],
         'government_id_number'    => $prov['government_id_number'],
-        'government_id_photo'     => $prov['government_id_photo'],
-        'police_verification_status' => $prov['police_verification_status'],
-        'police_verification_doc' => $prov['police_verification_doc'],
         'is_verified'             => (bool) $prov['is_verified'],
         'is_available'            => (bool) $prov['is_available'],
         'rating'                  => (float) $prov['rating'],
@@ -399,6 +401,7 @@ function svc_provider_summary(): array
         'category'                => $prov['category_name'],
         'category_icon'           => svc_icon($prov['category_icon'] ?? ''),
         'category_id'             => (int) $prov['category_id'],
+        'categories'              => provider_services_categories(db(), (int) $prov['id']),
         'full_name'               => $user['full_name'] ?? '',
         'phone'                   => $user['phone'] ?? '',
         'email'                   => $user['email'] ?? '',

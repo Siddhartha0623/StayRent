@@ -469,9 +469,31 @@ input, select, textarea { font-family: inherit; }
 .hours-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
 .hours-row:last-child { border-bottom: none; }
 .hours-row .hr-day { width: 90px; font-size: 0.8rem; font-weight: 600; color: #fff; }
-.hours-row .hr-input { width: 84px; }
+.hours-row .hr-input { width: 120px; flex: none; font-variant-numeric: tabular-nums; }
 .hours-day-ic { width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.05); color: var(--text-2); font-size: 0.8rem; flex: none; }
 .hours-toggle { margin-left: auto; }
+
+/* More Services chips */
+.svc-more-label { display: block; font-size: 0.76rem; font-weight: 600; color: var(--text-2); margin-bottom: 7px; letter-spacing: 0.01em; }
+.svc-more-label .req-less { font-weight: 500; color: var(--text-3); }
+.svc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.svc-chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 10px 7px 12px; border-radius: 999px;
+  background: rgba(99, 102, 241, 0.12);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  color: #E2E8F0; font-size: 0.78rem; font-weight: 500;
+}
+.svc-chip i { color: var(--accent, #6366F1); font-size: 0.8rem; }
+.svc-chip-x {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12); color: #CBD5E1; cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.svc-chip-x:hover { background: rgba(248, 113, 113, 0.35); color: #fff; }
+.svc-add { margin-top: 12px; max-width: 320px; }
+.svc-add .select:disabled { cursor: not-allowed; opacity: 0.7; }
 
 /* ============================================================
    TOGGLE SWITCH
@@ -712,6 +734,11 @@ input, select, textarea { font-family: inherit; }
   .row-price { text-align: left; }
   .tabs button { padding: 8px 12px; font-size: 0.74rem; }
   .login-card { padding: 30px 22px 24px; }
+  .hours-row { flex-wrap: wrap; gap: 8px 10px; }
+  .hours-row .hr-day { width: auto; flex: 1 1 auto; }
+  .hours-row .hr-input { width: 112px; }
+  .hours-row .hours-toggle { margin-left: 0; }
+  .svc-add { max-width: 100%; }
 }
 
 /* ============================================================

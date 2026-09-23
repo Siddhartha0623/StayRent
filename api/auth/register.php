@@ -20,7 +20,13 @@
  *                       college_latitude, college_longitude, college_city,
  *                       college_state, college_country (all optional)
  *   owner:              aadhaar_number, pan_number, property_verification
- *   service_provider:   service_category_id
+ *   service_provider:   service_category_id,
+ *                       government_id_type (required — aadhaar | pan |
+ *                       passport | voter_id | driving_license | other),
+ *                       government_id_number (required),
+ *                       additional_service_ids (optional — comma-separated
+ *                       "2,5,8" or a JSON array; extra service categories the
+ *                       provider offers. Invalid/inactive ids are ignored.)
  *
  * Response (201):
  *   { "success": true, "message": "Registration successful", "data": { token, user } }
@@ -87,6 +93,13 @@ if ($role === 'service_provider') {
     $catId = $input['service_category_id'] ?? '';
     if (!is_numeric($catId) || (int) $catId <= 0) {
         $roleErrors['service_category_id'] = 'Please select a service category';
+    }
+    $govErr = provider_services_gov_id_error(
+        $input['government_id_type'] ?? '',
+        $input['government_id_number'] ?? ''
+    );
+    if ($govErr !== null) {
+        $roleErrors['government_id_type'] = $govErr;
     }
 }
 if (!empty($roleErrors)) {
@@ -230,16 +243,32 @@ try {
 
     // ─── If service_provider: create provider profile ───────
     if ($role === 'service_provider') {
+        $db->beginTransaction();
         $spStmt = $db->prepare("
-            INSERT INTO service_providers (user_id, category_id, created_at, updated_at)
-            VALUES (:user_id, :cat_id, :created_at, :updated_at)
+            INSERT INTO service_providers (user_id, category_id, government_id_type, government_id_number, created_at, updated_at)
+            VALUES (:user_id, :cat_id, :gov_type, :gov_number, :created_at, :updated_at)
         ");
         $spStmt->execute([
             ':user_id'    => $userId,
             ':cat_id'     => (int) $input['service_category_id'],
+            ':gov_type'   => trim((string) $input['government_id_type']),
+            ':gov_number' => trim((string) $input['government_id_number']),
             ':created_at' => $now,
             ':updated_at' => $now,
         ]);
+        $providerId = (int) $db->lastInsertId();
+
+        // "More Services": link any additional (active) categories supplied.
+        // The primary category is always linked first (is_primary = TRUE).
+        $primaryCategoryId = (int) $input['service_category_id'];
+        $additionalIds = provider_services_existing_active(
+            $db,
+            provider_services_normalize($input['additional_service_ids'] ?? '')
+        );
+        $additionalIds = array_values(array_diff($additionalIds, [$primaryCategoryId]));
+        provider_services_sync($db, $providerId, $primaryCategoryId, $additionalIds);
+
+        $db->commit();
     }
 
     // ─── Consume the OTP verification (single use) ──────────

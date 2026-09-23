@@ -46,8 +46,8 @@ try {
         sendError('This request is no longer available.', 409);
     }
 
-    if ($req['provider_id'] === null && (int) $req['category_id'] !== (int) $prov['category_id']) {
-        sendError('This request is outside your service category.', 422);
+    if ($req['provider_id'] === null && !provider_services_matches($db, $pid, (int) $req['category_id'])) {
+        sendError('This request is outside your service categories.', 422);
     }
 
     // Double-check the provider hasn't already declined it

@@ -19,7 +19,8 @@ if ($search !== '') {
     $params[':search3'] = "%{$search}%";
 }
 if ($catFilter !== '') {
-    $where .= " AND sp.category_id = :cat";
+    // Match providers offering this category — primary OR additional.
+    $where .= " AND (sp.category_id = :cat OR EXISTS (SELECT 1 FROM service_provider_services sps WHERE sps.provider_id = sp.id AND sps.service_category_id = :cat))";
     $params[':cat'] = (int)$catFilter;
 }
 

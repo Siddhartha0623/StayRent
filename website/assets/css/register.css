@@ -428,6 +428,26 @@ ul { list-style: none; }
 }
 .check-line input[type="checkbox"] { accent-color: #4F46E5; margin-top: 2px; flex-shrink: 0; }
 
+/* Additional services (More Services) chips */
+.req-less { font-weight: 500; color: var(--reg-faint); font-size: 0.72rem; }
+.reg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.reg-chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 8px 6px 12px; border-radius: 999px;
+  background: rgba(45,212,191,0.10);
+  border: 1px solid rgba(45,212,191,0.35);
+  color: rgba(255,255,255,0.92); font-size: 0.78rem; font-weight: 600;
+}
+.reg-chip-x {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%;
+  background: rgba(255,255,255,0.12); color: var(--reg-muted); cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.reg-chip-x:hover { background: rgba(248,113,113,0.35); color: #fff; }
+.reg-more-add { margin-top: 4px; max-width: 320px; }
+@media (max-width: 520px) { .reg-more-add { max-width: 100%; } }
+
 /* Terms */
 .terms-line {
   display: flex; align-items: flex-start; gap: 10px;

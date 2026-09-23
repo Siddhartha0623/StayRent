@@ -575,6 +575,7 @@ echo "\n=== PHASE 3: Service Provider E2E ===\n";
 $prov = registerUser([
     'full_name' => 'E2E Electrician', 'email' => uid('provider'), 'password' => 'Secret@123',
     'role' => 'service_provider', 'service_category_id' => '1',
+    'government_id_type' => 'aadhaar', 'government_id_number' => '123412341234',
 ]);
 if ($prov && !isset($prov['error'])) {
     record(true, 'P3 provider register via OTP', "id={$prov['user']['id']}");

@@ -75,7 +75,12 @@ try {
             LIMIT 1
         ");
         $spStmt->execute([':user_id' => $userId]);
-        $data['provider_profile'] = $spStmt->fetch();
+        $providerProfile = $spStmt->fetch();
+
+        if ($providerProfile) {
+            $providerProfile['categories'] = provider_services_categories($db, (int) $providerProfile['id']);
+        }
+        $data['provider_profile'] = $providerProfile;
 
         // Pending request count — service_requests.provider_id references
         // service_providers.id, NOT users.id.

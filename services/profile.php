@@ -78,6 +78,18 @@ include __DIR__ . '/includes/header.php';
             <p class="form-hint">Format: latitude, longitude</p>
         </div>
     </div>
+    <div class="svc-more" style="margin-top:18px;">
+        <label class="svc-more-label">Additional Services <span class="req-less">(optional)</span></label>
+        <div class="svc-chips" id="moreServicesChips">
+            <p class="form-hint" id="moreServicesEmpty" style="margin-top:0;">No additional services. Customers can only find you under your primary category.</p>
+        </div>
+        <div class="svc-add">
+            <select class="select" id="moreServicesSelect" aria-label="Add another service">
+                <option value="">+ Add another service</option>
+            </select>
+        </div>
+        <p class="form-hint">Customers will be able to find and book you under your primary category and every service you add here.</p>
+    </div>
 </div>
 
 <div class="card fade-up fade-up-2" style="margin-top:20px;">
@@ -93,25 +105,27 @@ include __DIR__ . '/includes/header.php';
     </div>
     <div class="form-grid">
         <div class="form-group">
-            <label>Government ID Type</label>
+            <label>Government ID Type <span class="req">*</span></label>
             <select class="select" id="fIdType">
                 <option value="">Select type</option>
                 <option value="aadhaar">Aadhaar</option>
                 <option value="pan">PAN Card</option>
-                <option value="driving_license">Driving Licence</option>
                 <option value="passport">Passport</option>
+                <option value="voter_id">Voter ID</option>
+                <option value="driving_license">Driving Licence</option>
+                <option value="other">Other Government ID</option>
             </select>
         </div>
         <div class="form-group">
-            <label>Government ID Number</label>
+            <label>Government ID Number <span class="req">*</span></label>
             <input class="input" type="text" id="fIdNumber" placeholder="ID number">
         </div>
     </div>
     <div class="doc-card" style="margin-top:14px;">
         <div class="dc-ic"><i class="fa-solid fa-file-shield"></i></div>
         <div>
-            <div class="dc-name">Police Verification</div>
-            <div class="dc-status" id="policeStatus"><span class="badge badge-pending">Pending</span></div>
+            <div class="dc-name">Verification Status</div>
+            <div class="dc-status" id="govStatus"><span class="badge badge-pending">Pending</span></div>
         </div>
     </div>
 </div>

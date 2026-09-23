@@ -11,6 +11,8 @@
     countryCode: "+91",
     role: "",
     serviceCategory: "",
+    moreServices: [],
+    govIdType: "",
     otpPhone: "",
     otpVerified: false,
     otpCode: "",
@@ -306,6 +308,16 @@
       onChange: function (value) {
         state.serviceCategory = value;
         q("#regServiceCategory").value = value;
+        // If the primary changes to a category already added as additional,
+        // drop it from the additional set to avoid a duplicate.
+        if (value) {
+          var n = parseInt(value, 10);
+          if (state.moreServices.indexOf(n) !== -1) {
+            state.moreServices = state.moreServices.filter(function (id) { return id !== n; });
+            renderRegChips();
+            refreshRegMoreItems();
+          }
+        }
         checkCreateEligibility();
       },
     });
@@ -314,6 +326,7 @@
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (res && res.success && res.data && res.data.length) {
+          CATS = res.data;
           catDD.setItems(res.data.map(function (c) {
             return {
               value: String(c.id),
@@ -324,10 +337,121 @@
         } else {
           catDD.setItems([]);
         }
+        initRegMoreDropdown();
       })
       .catch(function () {
         catDD.setItems([]);
+        initRegMoreDropdown();
       });
+  }
+
+  /* ═══════════════ Additional services (More Services) ═══════════════ */
+  var CATS = [];
+  var moreDD = null;
+
+  function regCatName(id) {
+    for (var i = 0; i < CATS.length; i++) {
+      if (CATS[i].id === id) return CATS[i].name;
+    }
+    return null;
+  }
+
+  function regCatItems() {
+    var primaryId = state.serviceCategory ? parseInt(state.serviceCategory, 10) : 0;
+    return CATS.filter(function (c) {
+      return c.id !== primaryId && state.moreServices.indexOf(c.id) === -1;
+    }).map(function (c) {
+      return {
+        value: String(c.id),
+        label: c.name,
+        icon: FA_CAT_ICONS[c.slug] || "fa-tools",
+      };
+    });
+  }
+
+  function refreshRegMoreItems() {
+    if (!moreDD) return;
+    var items = regCatItems();
+    moreDD.setItems(items);
+    if (items.length === 0) {
+      moreDD.trigger.querySelector(".cdd-value .cdd-label").innerHTML = '<span class="ph">No more services to add</span>';
+    }
+  }
+
+  function renderRegChips() {
+    var wrap = q("#regMoreChips");
+    if (!wrap) return;
+    var html = "";
+    for (var i = 0; i < state.moreServices.length; i++) {
+      var id = state.moreServices[i];
+      var name = regCatName(id) || ("Service " + id);
+      html +=
+        '<span class="reg-chip" data-id="' + id + '">' +
+          "<span>" + name + "</span>" +
+          '<button type="button" class="reg-chip-x" data-remove="' + id + '" aria-label="Remove ' + name + '"><i class="fas fa-times"></i></button>' +
+        "</span>";
+    }
+    wrap.innerHTML = html;
+    q("#regAdditionalServices").value = state.moreServices.join(",");
+    wrap.classList.toggle("has-chips", state.moreServices.length > 0);
+
+    var xs = qa(".reg-chip-x", wrap);
+    for (var j = 0; j < xs.length; j++) {
+      xs[j].addEventListener("click", function () {
+        var rid = parseInt(this.getAttribute("data-remove"), 10);
+        state.moreServices = state.moreServices.filter(function (x) { return x !== rid; });
+        renderRegChips();
+        refreshRegMoreItems();
+      });
+    }
+  }
+
+  function initRegMoreDropdown() {
+    var moreTrigger = q("#regMoreTrigger");
+    var moreMenu = q("#regMoreMenu");
+    if (!moreTrigger || !moreMenu) return;
+    var items = regCatItems();
+    moreDD = initDropdown({
+      trigger: moreTrigger,
+      menu: moreMenu,
+      placeholder: "+ Add another service",
+      items: items,
+      onChange: function (value) {
+        var id = parseInt(value, 10);
+        if (!id || state.moreServices.indexOf(id) !== -1) return;
+        state.moreServices.push(id);
+        renderRegChips();
+        refreshRegMoreItems();
+      },
+    });
+    renderRegChips();
+    refreshRegMoreItems();
+  }
+
+  /* ═══════════════ Government ID (required for service providers) ═══════════════ */
+  var GOV_ID_TYPES = [
+    { value: "aadhaar", label: "Aadhaar" },
+    { value: "pan", label: "PAN Card" },
+    { value: "passport", label: "Passport" },
+    { value: "voter_id", label: "Voter ID" },
+    { value: "driving_license", label: "Driving Licence" },
+    { value: "other", label: "Other Government ID" },
+  ];
+
+  var govTypeTrigger = q("#govTypeTrigger");
+  var govTypeMenu = q("#govTypeMenu");
+  if (govTypeTrigger && govTypeMenu) {
+    initDropdown({
+      trigger: govTypeTrigger,
+      menu: govTypeMenu,
+      placeholder: "Select ID type",
+      items: GOV_ID_TYPES,
+      onChange: function (value) {
+        state.govIdType = value;
+        q("#regGovIdType").value = value;
+        checkCreateEligibility();
+      },
+    });
   }
 
   /* ═══════════════ Password strength ═══════════════ */
@@ -664,7 +788,13 @@
       var pan = q("#regPan");
       if (pan.value.trim() && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan.value.trim().toUpperCase())) { showErr(pan, "Invalid PAN format"); ok = false; } else clearErr(pan);
     }
-    if (state.role === "service_provider" && !state.serviceCategory) { showErr(catTrigger, "Select a service type"); ok = false; } else clearErr(catTrigger);
+    if (state.role === "service_provider") {
+      if (!state.serviceCategory) { showErr(catTrigger, "Select a service type"); ok = false; } else clearErr(catTrigger);
+      var govType = q("#regGovIdType");
+      var govNum = q("#regGovIdNumber");
+      if (!state.govIdType) { showErr(govTypeTrigger, "Select a government ID type"); ok = false; } else clearErr(govTypeTrigger);
+      if (!govNum.value.trim()) { showErr(govNum, "Enter your government ID number"); ok = false; } else clearErr(govNum);
+    }
 
     var terms = q("#regTerms");
     if (!terms.checked) { if (errBox) errBox.textContent = "Please agree to the Terms & Privacy Policy to continue."; ok = false; }
@@ -757,6 +887,11 @@
       }
       if (state.role === "service_provider") {
         fd.append("service_category_id", state.serviceCategory);
+        fd.append("government_id_type", state.govIdType);
+        fd.append("government_id_number", q("#regGovIdNumber").value.trim());
+        if (state.moreServices.length) {
+          fd.append("additional_service_ids", state.moreServices.join(","));
+        }
       }
 
       // Loading state

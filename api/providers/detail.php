@@ -72,6 +72,7 @@ try {
         'business_name'            => $p['business_name'],
         'description'              => $p['description'],
         'category'                 => ['id' => (int) $p['category_id'], 'name' => $p['category_name'], 'slug' => $p['category_slug'], 'icon' => $p['category_icon']],
+        'categories'               => provider_services_categories($db, $providerId),
         'food'                     => $food,
         'experience_years'         => (int) $p['experience_years'],
         'skills'                   => $p['skills'] ? json_decode($p['skills'], true) : [],

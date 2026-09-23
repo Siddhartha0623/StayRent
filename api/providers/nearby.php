@@ -59,7 +59,11 @@ try {
     $params = [];
 
     if ($categoryId) {
-        $where[] = 'sp.category_id = :cid';
+        // Match providers offering this category — primary OR additional.
+        $where[] = '(sp.category_id = :cid OR EXISTS (
+            SELECT 1 FROM service_provider_services sps
+            WHERE sps.provider_id = sp.id AND sps.service_category_id = :cid
+        ))';
         $params[':cid'] = $categoryId;
     }
 
@@ -131,6 +135,28 @@ try {
     $stmt->execute();
     $candidates = $stmt->fetchAll();
 
+    // Batch-load every category each candidate offers (incl. additional).
+    $categoriesByProvider = [];
+    if ($candidates) {
+        $cpIds = implode(',', array_map(fn($p) => (int) $p['id'], $candidates));
+        $cpRows = $db->query("
+            SELECT sps.provider_id, sc.id, sc.name, sc.slug, sc.icon, sps.is_primary
+            FROM service_provider_services sps
+            JOIN service_categories sc ON sc.id = sps.service_category_id
+            WHERE sps.provider_id IN ($cpIds)
+            ORDER BY sps.is_primary DESC, sc.name ASC
+        ")->fetchAll();
+        foreach ($cpRows as $cr) {
+            $categoriesByProvider[(int) $cr['provider_id']][] = [
+                'id'         => (int) $cr['id'],
+                'name'       => $cr['name'],
+                'slug'       => $cr['slug'],
+                'icon'       => $cr['icon'],
+                'is_primary' => (bool) $cr['is_primary'],
+            ];
+        }
+    }
+
     // Fine-filter with Haversine (only on bounding-box subset)
     $results = [];
     foreach ($candidates as $p) {
@@ -155,7 +181,7 @@ try {
         usort($results, fn($a, $b) => $a['distance_km'] <=> $b['distance_km']);
     }
 
-    $formatted = array_map(function ($p) {
+    $formatted = array_map(function ($p) use ($categoriesByProvider) {
         $addressParts = array_filter([
             $p['user_location'] ?: null,
             $p['user_area'] ?: null,
@@ -172,6 +198,7 @@ try {
                 'slug'  => $p['category_slug'],
                 'icon'  => $p['category_icon'],
             ],
+            'categories'        => $categoriesByProvider[(int) $p['id']] ?? [],
             'description'       => $p['description'],
             'experience_years'  => (int) $p['experience_years'],
             'base_price'        => (float) $p['base_price'],
