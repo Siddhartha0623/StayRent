@@ -24,7 +24,13 @@ class Validators {
       return 'Phone number is required';
     }
     final cleaned = value.replaceAll(RegExp(r'[\s\-\(\)]'), '');
-    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(cleaned)) {
+    var normalized = cleaned;
+    if (normalized.startsWith('+91')) {
+      normalized = normalized.substring(3);
+    } else if (normalized.startsWith('91') && normalized.length == 12) {
+      normalized = normalized.substring(2);
+    }
+    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(normalized)) {
       return 'Please enter a valid 10-digit phone number';
     }
     return null;

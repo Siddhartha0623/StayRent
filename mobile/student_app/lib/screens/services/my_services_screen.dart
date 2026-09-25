@@ -52,23 +52,33 @@ class _MyServicesScreenState extends ConsumerState<MyServicesScreen>
         ),
       ),
       body: RefreshIndicator(
-        onRefresh: () => ref.read(serviceProvider.notifier).fetchServiceRequests(),
+        onRefresh: () =>
+            ref.read(serviceProvider.notifier).fetchServiceRequests(),
         child: TabBarView(
           controller: _tabController,
           children: [
             _buildRequestList(
-              serviceState.requests.where((r) =>
-                  r.status == 'pending' || r.status == 'accepted' || r.status == 'active').toList(),
+              serviceState.requests
+                  .where((r) =>
+                      r.status == 'pending' ||
+                      r.status == 'accepted' ||
+                      r.status == 'active')
+                  .toList(),
               serviceState.isLoadingRequests,
               'active',
             ),
             _buildRequestList(
-              serviceState.requests.where((r) => r.status == 'completed').toList(),
+              serviceState.requests
+                  .where((r) => r.status == 'completed')
+                  .toList(),
               serviceState.isLoadingRequests,
               'completed',
             ),
             _buildRequestList(
-              serviceState.requests.where((r) => r.status == 'cancelled' || r.status == 'rejected').toList(),
+              serviceState.requests
+                  .where(
+                      (r) => r.status == 'cancelled' || r.status == 'rejected')
+                  .toList(),
               serviceState.isLoadingRequests,
               'cancelled',
             ),
@@ -78,7 +88,8 @@ class _MyServicesScreenState extends ConsumerState<MyServicesScreen>
     );
   }
 
-  Widget _buildRequestList(List<ServiceRequest> requests, bool isLoading, String type) {
+  Widget _buildRequestList(
+      List<ServiceRequest> requests, bool isLoading, String type) {
     if (isLoading && requests.isEmpty) {
       return ListView.builder(
         itemCount: 3,
@@ -144,7 +155,8 @@ class _MyServicesScreenState extends ConsumerState<MyServicesScreen>
           const SizedBox(height: 8),
           Row(
             children: [
-              const Icon(Icons.calendar_today, size: 14, color: AppColors.textHintLight),
+              const Icon(Icons.calendar_today,
+                  size: 14, color: AppColors.textHintLight),
               const SizedBox(width: 4),
               Text(
                 Formatters.formatDate(request.serviceDate),
@@ -152,9 +164,11 @@ class _MyServicesScreenState extends ConsumerState<MyServicesScreen>
               ),
               if (request.serviceTime != null) ...[
                 const SizedBox(width: 12),
-                const Icon(Icons.access_time, size: 14, color: AppColors.textHintLight),
+                const Icon(Icons.access_time,
+                    size: 14, color: AppColors.textHintLight),
                 const SizedBox(width: 4),
-                Text(request.serviceTime!, style: Theme.of(context).textTheme.bodySmall),
+                Text(Formatters.formatTimeString(request.serviceTime),
+                    style: Theme.of(context).textTheme.bodySmall),
               ],
             ],
           ),

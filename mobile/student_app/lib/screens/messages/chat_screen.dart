@@ -19,6 +19,8 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
+  final _messageFocus = FocusNode();
+  bool _dismissedKeyboardByBack = false;
   Timer? _pollTimer;
 
   @override
@@ -28,13 +30,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ref.read(messageProvider.notifier).fetchMessages(widget.conversationId);
     });
     // Lightweight real-time: poll for new messages while this chat is open.
-    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) => _pollMessages());
+    _pollTimer =
+        Timer.periodic(const Duration(seconds: 4), (_) => _pollMessages());
   }
 
   Future<void> _pollMessages() async {
     if (!mounted) return;
     final previous = ref.read(messageProvider).currentMessages.length;
-    await ref.read(messageProvider.notifier).fetchMessages(widget.conversationId, silent: true);
+    await ref
+        .read(messageProvider.notifier)
+        .fetchMessages(widget.conversationId, silent: true);
     if (!mounted) return;
     if (ref.read(messageProvider).currentMessages.length > previous) {
       _scrollToBottom();
@@ -46,6 +51,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _pollTimer?.cancel();
     _messageController.dispose();
     _scrollController.dispose();
+    _messageFocus.dispose();
     super.dispose();
   }
 
@@ -88,41 +94,58 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final authState = ref.watch(authProvider);
     final currentUserId = authState.user?.id ?? '';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Chat'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios),
-          onPressed: () {
-            ref.read(messageProvider.notifier).clearMessages();
-            Navigator.pop(context);
-          },
-        ),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: msgState.isLoadingMessages
-                ? const Center(child: CircularProgressIndicator())
-                : msgState.currentMessages.isEmpty
-                    ? const EmptyState(
-                        icon: Icons.chat_bubble_outline,
-                        title: 'Start Conversation',
-                        message: 'Send a message to get started',
-                      )
-                    : ListView.builder(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.all(16),
-                        itemCount: msgState.currentMessages.length,
-                        itemBuilder: (context, index) {
-                          final msg = msgState.currentMessages[index];
-                          final isMine = msg.senderId == currentUserId;
-                          return _buildMessageBubble(msg.content, isMine, msg.createdAt);
-                        },
-                      ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+        if (_dismissedKeyboardByBack && !keyboardOpen) {
+          _dismissedKeyboardByBack = false;
+          Navigator.of(context).pop();
+        } else if (keyboardOpen) {
+          FocusManager.instance.primaryFocus?.unfocus();
+          _dismissedKeyboardByBack = true;
+        } else {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Chat'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios),
+            onPressed: () {
+              ref.read(messageProvider.notifier).clearMessages();
+              Navigator.pop(context);
+            },
           ),
-          _buildInputBar(msgState.isSending),
-        ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: msgState.isLoadingMessages
+                  ? const Center(child: CircularProgressIndicator())
+                  : msgState.currentMessages.isEmpty
+                      ? const EmptyState(
+                          icon: Icons.chat_bubble_outline,
+                          title: 'Start Conversation',
+                          message: 'Send a message to get started',
+                        )
+                      : ListView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.all(16),
+                          itemCount: msgState.currentMessages.length,
+                          itemBuilder: (context, index) {
+                            final msg = msgState.currentMessages[index];
+                            final isMine = msg.senderId == currentUserId;
+                            return _buildMessageBubble(
+                                msg.content, isMine, msg.createdAt);
+                          },
+                        ),
+            ),
+            _buildInputBar(msgState.isSending),
+          ],
+        ),
       ),
     );
   }
@@ -147,7 +170,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           border: isMine
               ? null
               : Border.all(
-                  color: Theme.of(context).dividerTheme.color ?? AppColors.borderLight,
+                  color: Theme.of(context).dividerTheme.color ??
+                      AppColors.borderLight,
                 ),
         ),
         child: Column(
@@ -156,7 +180,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             Text(
               text,
               style: TextStyle(
-                color: isMine ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color,
+                color: isMine
+                    ? Colors.white
+                    : Theme.of(context).textTheme.bodyMedium?.color,
               ),
             ),
             const SizedBox(height: 4),
@@ -196,11 +222,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   color: Theme.of(context).cardTheme.color,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: Theme.of(context).dividerTheme.color ?? AppColors.borderLight,
+                    color: Theme.of(context).dividerTheme.color ??
+                        AppColors.borderLight,
                   ),
                 ),
                 child: TextField(
                   controller: _messageController,
+                  focusNode: _messageFocus,
                   decoration: const InputDecoration(
                     hintText: 'Type a message...',
                     border: InputBorder.none,
@@ -225,7 +253,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                     )
                   : IconButton(
-                      icon: const Icon(Icons.send, color: Colors.white, size: 20),
+                      icon:
+                          const Icon(Icons.send, color: Colors.white, size: 20),
                       onPressed: _sendMessage,
                     ),
             ),

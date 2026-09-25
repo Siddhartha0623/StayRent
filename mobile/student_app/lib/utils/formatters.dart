@@ -38,6 +38,18 @@ class Formatters {
     return timeFormat.format(date);
   }
 
+  static String formatTimeString(String? value) {
+    if (value == null || value.isEmpty) return '';
+    final parts = value.split(':');
+    if (parts.length < 2) return value;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return value;
+    final period = hour >= 12 ? 'PM' : 'AM';
+    final displayHour = hour % 12 == 0 ? 12 : hour % 12;
+    return '$displayHour:${minute.toString().padLeft(2, '0')} $period';
+  }
+
   static String formatShortDate(DateTime date) {
     return shortDateFormat.format(date);
   }
