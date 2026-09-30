@@ -56,12 +56,29 @@ foreach (['available_from', 'deposit_amount', 'latitude', 'longitude',
     }
 }
 
+// ─── Sanitize free-text fields (Stored-XSS hardening) ─────
+// The JSON write path used to store these raw while multipart only ran
+// strip_tags via sanitizeArray(). Apply one consistent, non-encoding rule
+// to both paths so raw markup is never persisted. Apostrophes, quotes,
+// ampersands, Unicode and newlines (description) are preserved.
+foreach (['title', 'description', 'address', 'city', 'state'] as $field) {
+    if (array_key_exists($field, $input)) {
+        $input[$field] = sanitizePropertyTextField($input[$field], $field === 'description');
+    }
+}
+
 // ─── Validate ──────────────────────────────────────────────
 $errors = [];
 $required = ['title', 'address', 'city', 'rent_amount'];
 foreach ($required as $field) {
     if (empty(trim($input[$field] ?? ''))) {
         $errors[$field] = ucwords(str_replace('_', ' ', $field)) . ' is required';
+    }
+}
+// DB column caps: title VARCHAR(255), city/state VARCHAR(100).
+foreach (['title' => 255, 'city' => 100, 'state' => 100] as $field => $max) {
+    if (isset($input[$field]) && mb_strlen((string) $input[$field]) > $max) {
+        $errors[$field] = ucwords(str_replace('_', ' ', $field)) . " must be at most {$max} characters";
     }
 }
 if (!empty($errors)) {

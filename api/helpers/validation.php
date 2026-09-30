@@ -166,6 +166,53 @@ function sanitizeArray(array $inputs): array
 }
 
 /**
+ * Sanitize a property free-text field before it is persisted.
+ *
+ * Removes HTML markup, invalid UTF-8 and control characters so that
+ * attacker-supplied markup can never be stored raw. It deliberately does
+ * NOT HTML-entity encode anything — apostrophes, quotes, ampersands, the
+ * Rupee sign and general Unicode round-trip unchanged — and it never
+ * silently truncates a value (callers enforce any column-length limit).
+ *
+ * @param mixed $value     Field value; scalars/strings are expected.
+ * @param bool  $multiline Preserve newlines/tabs (description). Single-line
+ *                         fields collapse all whitespace to one space.
+ */
+function sanitizePropertyTextField(mixed $value, bool $multiline = false): string
+{
+    $s = is_string($value) ? $value : (is_scalar($value) ? (string) $value : '');
+
+    if ($s === '') {
+        return '';
+    }
+
+    // Normalize to valid UTF-8 before regex/strip work. Malformed bytes can
+    // smuggle tag delimiters. mbstring is already a hard API dependency
+    // (mb_strlen is used in contact.php and owner-wallet/payout-accounts.php).
+    if (!mb_check_encoding($s, 'UTF-8')) {
+        $s = mb_convert_encoding($s, 'UTF-8', 'ASCII, UTF-8, Windows-1252, ISO-8859-1');
+        if (!mb_check_encoding($s, 'UTF-8')) {
+            return '';
+        }
+    }
+
+    // Drop NUL + control bytes BEFORE stripping tags so obfuscated markup
+    // like "<\0script>" becomes a real tag that strip_tags() removes.
+    // TAB/LF/CR are excluded here and kept for multiline fields.
+    $s = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $s) ?? $s;
+
+    $s = strip_tags($s);
+
+    if (!$multiline) {
+        // Single-line fields (title, address, city, state): normalize all
+        // whitespace runs to a single space, mirroring sanitize().
+        $s = preg_replace('/\s+/', ' ', $s);
+    }
+
+    return trim($s);
+}
+
+/**
  * Get JSON input from request body.
  * Returns decoded array or empty array on failure.
  */

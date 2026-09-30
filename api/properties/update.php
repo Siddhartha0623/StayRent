@@ -55,6 +55,26 @@ try {
         }
     }
 
+    // ─── Sanitize free-text fields (Stored-XSS hardening) ───
+    // Same rules as create.php; only fields actually supplied are touched so
+    // partial-update behavior is preserved. Raw markup is never persisted.
+    foreach (['title', 'description', 'address', 'city', 'state'] as $field) {
+        if (array_key_exists($field, $input)) {
+            $input[$field] = sanitizePropertyTextField($input[$field], $field === 'description');
+        }
+    }
+
+    // DB column caps: title VARCHAR(255), city/state VARCHAR(100).
+    $errors = [];
+    foreach (['title' => 255, 'city' => 100, 'state' => 100] as $field => $max) {
+        if (isset($input[$field]) && mb_strlen((string) $input[$field]) > $max) {
+            $errors[$field] = ucwords(str_replace('_', ' ', $field)) . " must be at most {$max} characters";
+        }
+    }
+    if (!empty($errors)) {
+        sendValidationErrors($errors);
+    }
+
     if (empty($input)) {
         sendValidationErrors(['body' => 'No fields to update']);
     }
