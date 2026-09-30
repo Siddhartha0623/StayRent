@@ -335,6 +335,12 @@ function payment_process_capture(int $poId, string $gatewayPaymentId, string $pa
 
         $entity = payment_apply_ledger($db, $po, $gatewayPaymentId, $paymentMethod);
 
+        // Owner earnings ledger (reporting balance, NOT custodial funds).
+        // Additive only: it reads the paid installments this capture just
+        // stamped and appends idempotent owner_ledger credits. Deposits,
+        // tenancy_settlements and bookings.total_amount are never touched.
+        owner_wallet_credit_rent_paid($db, $po, $gatewayPaymentId);
+
         $db->commit();
         return ['status' => 'applied', 'message' => 'Payment verified and applied', 'entity' => $entity];
 
@@ -1075,7 +1081,10 @@ function payment_reverse_food_payout(PDO $db, array $po, string $gatewayPaymentI
  *      provider wallet by the net payout and flip the commission to 'refunded'
  *      (all logged in wallet_transactions)
  *   4. owner subscription: cancelled (a refunded plan must not stay active)
- *   5. payment_refunds row recorded (unique per gateway refund id)
+ *   5. owner earnings: any credited rent for a fully refunded tenancy /
+ *      rent_installment payment is reversed in owner_ledger (see
+ *      owner_wallet_reverse_rent_paid)
+ *   6. payment_refunds row recorded (unique per gateway refund id)
  *
  * Partial refunds are recorded as audit rows but never touch the wallet (the
  * gateway's full-refund event is the only wallet-reversing signal we trust).
@@ -1189,9 +1198,23 @@ function payment_process_refund(string $gatewayRefundId, string $gatewayPaymentI
                     }
                 }
             }
+
+            // 4. Owner earnings reversal. Only for a fully refunded rent
+            // payment, matching the "only full refunds reverse money" policy
+            // above. The amounts come from the recorded owner_ledger credit
+            // rows (not from rent_installments, whose paid_amount was just
+            // cleared), and each reversal is a one-shot 'debit' under the
+            // SAME (source, source_id) as the original credit - so a replayed
+            // refund event can never reverse twice and can never reverse more
+            // than was credited. A negative resulting balance is allowed and
+            // surfaced as `overdrawn` rather than clamped, so the wallet never
+            // silently disagrees with the ledger.
+            if ($kind === 'tenancy' || $kind === 'rent_installment') {
+                owner_wallet_reverse_rent_paid($db, $po, $gatewayRefundId, $gatewayPaymentId, $refundAmount);
+            }
         }
 
-        // 4. refund event audit row (uk_pr_gateway_refund = idempotency)
+        // 5. refund event audit row (uk_pr_gateway_refund = idempotency)
         $ins = $db->prepare("
             INSERT INTO payment_refunds
                 (payment_order_id, payment_id, user_id, kind, ref_id, amount, currency,

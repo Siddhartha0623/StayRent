@@ -254,28 +254,42 @@ dbq("UPDATE rent_installments SET due_date = ?, updated_at = NOW() WHERE id = ?"
 $cp = api_call("$base/api/tenancies/complete.php", array('id' => $d['tenancy_id']), $otoken);
 check('due-today pending installment blocks completion (422)', $cp['http'] === 422, $cp['raw']);
 
-/* ═══════════ CLEANUP ═══════════ */
+/* ═══════════ CLEANUP ═══════════
+   owner_ledger is append-only with RESTRICT foreign keys, so the earnings rows
+   produced by these captures must be purged (trigger temporarily disabled)
+   before the payment orders / tenancies / users they reference. */
 $txIds = $cleanup['gateways'];
-dbq("DELETE FROM payments WHERE transaction_id IN (" . implode(',', array_fill(0, count($txIds), '?')) . ")", $txIds);
-dbq("DELETE FROM payment_orders WHERE gateway_payment_id IN (" . implode(',', array_fill(0, count($txIds), '?')) . ")", $txIds);
-dbq("DELETE FROM payment_refunds WHERE gateway_payment_id IN (" . implode(',', array_fill(0, count($txIds), '?')) . ")", $txIds);
+$ph    = implode(',', array_fill(0, count($txIds), '?'));
+dbq("ALTER TABLE owner_ledger DISABLE TRIGGER trg_owner_ledger_no_update");
+try {
+    dbq("DELETE FROM owner_ledger WHERE payment_order_id IN (SELECT id FROM payment_orders WHERE gateway_payment_id IN ($ph))", $txIds);
+    dbq("DELETE FROM owner_ledger WHERE owner_id IN (?, ?)", array($studentId, $ownerId));
+    dbq("DELETE FROM payments WHERE transaction_id IN ($ph)", $txIds);
+    dbq("DELETE FROM payment_orders WHERE gateway_payment_id IN ($ph)", $txIds);
+    dbq("DELETE FROM payment_refunds WHERE gateway_payment_id IN ($ph)", $txIds);
 
-if (!empty($cleanup['tenancies'])) {
-    $in = implode(',', array_fill(0, count($cleanup['tenancies']), '?'));
-    dbq("DELETE FROM rent_installments WHERE tenancy_id IN ($in)", $cleanup['tenancies']);
-    dbq("DELETE FROM tenancy_settlements WHERE tenancy_id IN ($in)", $cleanup['tenancies']);
-    dbq("DELETE FROM payment_extensions WHERE tenancy_id IN ($in)", $cleanup['tenancies']);
-    dbq("DELETE FROM tenancies WHERE id IN ($in)", $cleanup['tenancies']);
+    if (!empty($cleanup['tenancies'])) {
+        $in = implode(',', array_fill(0, count($cleanup['tenancies']), '?'));
+        dbq("DELETE FROM rent_installments WHERE tenancy_id IN ($in)", $cleanup['tenancies']);
+        dbq("DELETE FROM tenancy_settlements WHERE tenancy_id IN ($in)", $cleanup['tenancies']);
+        dbq("DELETE FROM payment_extensions WHERE tenancy_id IN ($in)", $cleanup['tenancies']);
+        dbq("DELETE FROM tenancies WHERE id IN ($in)", $cleanup['tenancies']);
+    }
+    if (!empty($cleanup['bookings'])) {
+        $in = implode(',', array_fill(0, count($cleanup['bookings']), '?'));
+        dbq("DELETE FROM bookings WHERE id IN ($in)", $cleanup['bookings']);
+    }
+    if (!empty($cleanup['properties'])) {
+        $in = implode(',', array_fill(0, count($cleanup['properties']), '?'));
+        dbq("DELETE FROM properties WHERE id IN ($in)", $cleanup['properties']);
+    }
+    dbq("DELETE FROM notifications WHERE user_id IN (?, ?)", array($studentId, $ownerId));
+    dbq("DELETE FROM users WHERE id IN (?, ?)", array($studentId, $ownerId));
+} finally {
+    dbq("ALTER TABLE owner_ledger ENABLE TRIGGER trg_owner_ledger_no_update");
 }
-if (!empty($cleanup['bookings'])) {
-    $in = implode(',', array_fill(0, count($cleanup['bookings']), '?'));
-    dbq("DELETE FROM bookings WHERE id IN ($in)", $cleanup['bookings']);
-}
-if (!empty($cleanup['properties'])) {
-    $in = implode(',', array_fill(0, count($cleanup['properties']), '?'));
-    dbq("DELETE FROM properties WHERE id IN ($in)", $cleanup['properties']);
-}
-dbq("DELETE FROM users WHERE id IN (?, ?)", array($studentId, $ownerId));
+check('cleanup: no owner_ledger rows left', (int) dbq("SELECT COUNT(*) FROM owner_ledger WHERE owner_id IN (?, ?)", array($studentId, $ownerId))->fetchColumn() === 0);
+check('cleanup: no users left', (int) dbq("SELECT COUNT(*) FROM users WHERE id IN (?, ?)", array($studentId, $ownerId))->fetchColumn() === 0);
 
 echo str_repeat('=', 72) . "\n";
 echo "RESULT: {$passed} passed, {$failed} failed\n";

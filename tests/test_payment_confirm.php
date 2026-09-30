@@ -93,15 +93,28 @@ check('re-confirm idempotent (200)', $cf2['http'] === 200, $cf2['raw']);
 $anon = api_call("$base/api/payments/confirm.php", array('payment_order_id' => $poId, 'payment_method' => 'upi'));
 check('anonymous confirm blocked', $anon['http'] === 401, $anon['raw']);
 
-/* Cleanup */
-dbq("DELETE FROM payment_orders WHERE id = ?", array($poId));
-dbq("DELETE FROM rent_installments WHERE tenancy_id = ?", array($tenancyId));
-dbq("DELETE FROM tenancy_settlements WHERE tenancy_id = ?", array($tenancyId));
-dbq("DELETE FROM tenancies WHERE id = ?", array($tenancyId));
-dbq("DELETE FROM bookings WHERE id = ?", array($bookingId));
-dbq("DELETE FROM properties WHERE id = ?", array($propertyId));
-dbq("DELETE FROM users WHERE id IN (?, ?)", array($studentId, $ownerId));
-dbq("DELETE FROM notifications WHERE data LIKE '%" . $bookingId . "%' AND user_id IN (?, ?)", array($studentId, $ownerId));
+/* Cleanup.
+   owner_ledger is append-only and its foreign keys are RESTRICT, so the
+   earnings rows this capture created must be purged (with the trigger
+   temporarily disabled) before the payment order / tenancy / user rows they
+   point at. */
+$in = "{$studentId}, {$ownerId}";
+dbq("ALTER TABLE owner_ledger DISABLE TRIGGER trg_owner_ledger_no_update");
+try {
+    dbq("DELETE FROM owner_ledger WHERE owner_id IN ({$in})");
+    dbq("DELETE FROM payment_orders WHERE id = ?", array($poId));
+    dbq("DELETE FROM rent_installments WHERE tenancy_id = ?", array($tenancyId));
+    dbq("DELETE FROM tenancy_settlements WHERE tenancy_id = ?", array($tenancyId));
+    dbq("DELETE FROM tenancies WHERE id = ?", array($tenancyId));
+    dbq("DELETE FROM bookings WHERE id = ?", array($bookingId));
+    dbq("DELETE FROM properties WHERE id = ?", array($propertyId));
+    dbq("DELETE FROM notifications WHERE data LIKE '%" . $bookingId . "%' AND user_id IN ({$in})");
+    dbq("DELETE FROM users WHERE id IN ({$in})");
+} finally {
+    dbq("ALTER TABLE owner_ledger ENABLE TRIGGER trg_owner_ledger_no_update");
+}
+check('cleanup: no owner_ledger rows left', (int) dbq("SELECT COUNT(*) FROM owner_ledger WHERE owner_id IN ({$in})")->fetchColumn() === 0);
+check('cleanup: no users left', (int) dbq("SELECT COUNT(*) FROM users WHERE id IN ({$in})")->fetchColumn() === 0);
 
 echo "========================================================================\n";
 echo "RESULT: {$passed} passed, {$failed} failed\n";

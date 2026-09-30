@@ -291,19 +291,33 @@ $pv2b = dbq("SELECT is_available FROM properties WHERE id = ?", array($propertyI
 $pv2bVal = $pv2b->fetchColumn();
 check('refunded property released', in_array($pv2bVal, array(true, 't', '1', 1), true), 'is_available=' . var_export($pv2bVal, true));
 
-/* ─── Cleanup ───────────────────────────────────────────────── */
+/* ─── Cleanup ─────────────────────────────────────────────────
+   owner_ledger is append-only with RESTRICT foreign keys, so the earnings rows
+   produced by these captures must be purged (trigger temporarily disabled)
+   before the payment orders / tenancies / users they reference. */
 $txIds = array($gpid, $wgpid, $gpid2, $gpid3);
-dbq("DELETE FROM payments WHERE transaction_id IN (" . implode(',', array_fill(0, count($txIds), '?')) . ")", $txIds);
-dbq("DELETE FROM payment_orders WHERE gateway_payment_id IN (" . implode(',', array_fill(0, count($txIds), '?')) . ")", $txIds);
-dbq("DELETE FROM payment_refunds WHERE gateway_payment_id IN (" . implode(',', array_fill(0, count($txIds), '?')) . ")", $txIds);
-dbq("DELETE FROM rent_installments WHERE tenancy_id IN (?, ?, ?)", array($tenancyId, $tenancyId2, $tenancyId3));
-dbq("DELETE FROM tenancy_settlements WHERE tenancy_id IN (?, ?, ?)", array($tenancyId, $tenancyId2, $tenancyId3));
-dbq("DELETE FROM payment_extensions WHERE tenancy_id IN (?, ?, ?)", array($tenancyId, $tenancyId2, $tenancyId3));
-dbq("DELETE FROM tenancies WHERE id IN (?, ?, ?)", array($tenancyId, $tenancyId2, $tenancyId3));
-dbq("DELETE FROM bookings WHERE id IN (?, ?, ?)", array($bookingId, $bookingId2, $bookingId3));
-dbq("DELETE FROM properties WHERE id IN (?, ?, ?)", array($propertyId, $propertyId2, $propertyId3));
-dbq("DELETE FROM owner_reminder_config WHERE owner_id = ?", array($ownerId));
-dbq("DELETE FROM users WHERE id IN (?, ?)", array($studentId, $ownerId));
+$ph    = implode(',', array_fill(0, count($txIds), '?'));
+dbq("ALTER TABLE owner_ledger DISABLE TRIGGER trg_owner_ledger_no_update");
+try {
+    dbq("DELETE FROM owner_ledger WHERE payment_order_id IN (SELECT id FROM payment_orders WHERE gateway_payment_id IN ($ph))", $txIds);
+    dbq("DELETE FROM owner_ledger WHERE owner_id IN (?, ?)", array($studentId, $ownerId));
+    dbq("DELETE FROM payments WHERE transaction_id IN ($ph)", $txIds);
+    dbq("DELETE FROM payment_orders WHERE gateway_payment_id IN ($ph)", $txIds);
+    dbq("DELETE FROM payment_refunds WHERE gateway_payment_id IN ($ph)", $txIds);
+    dbq("DELETE FROM rent_installments WHERE tenancy_id IN (?, ?, ?)", array($tenancyId, $tenancyId2, $tenancyId3));
+    dbq("DELETE FROM tenancy_settlements WHERE tenancy_id IN (?, ?, ?)", array($tenancyId, $tenancyId2, $tenancyId3));
+    dbq("DELETE FROM payment_extensions WHERE tenancy_id IN (?, ?, ?)", array($tenancyId, $tenancyId2, $tenancyId3));
+    dbq("DELETE FROM tenancies WHERE id IN (?, ?, ?)", array($tenancyId, $tenancyId2, $tenancyId3));
+    dbq("DELETE FROM bookings WHERE id IN (?, ?, ?)", array($bookingId, $bookingId2, $bookingId3));
+    dbq("DELETE FROM properties WHERE id IN (?, ?, ?)", array($propertyId, $propertyId2, $propertyId3));
+    dbq("DELETE FROM owner_reminder_config WHERE owner_id = ?", array($ownerId));
+    dbq("DELETE FROM notifications WHERE user_id IN (?, ?)", array($studentId, $ownerId));
+    dbq("DELETE FROM users WHERE id IN (?, ?)", array($studentId, $ownerId));
+} finally {
+    dbq("ALTER TABLE owner_ledger ENABLE TRIGGER trg_owner_ledger_no_update");
+}
+check('cleanup: no owner_ledger rows left', (int) dbq("SELECT COUNT(*) FROM owner_ledger WHERE owner_id IN (?, ?)", array($studentId, $ownerId))->fetchColumn() === 0);
+check('cleanup: no users left', (int) dbq("SELECT COUNT(*) FROM users WHERE id IN (?, ?)", array($studentId, $ownerId))->fetchColumn() === 0);
 
 echo str_repeat('=', 72) . "\n";
 echo "RESULT: {$passed} passed, {$failed} failed\n";
