@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/assets/css/premium.css?v=26">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=27">
   <style>
     /* Critical inline styles - guarantees base look even if external CSS fails */
     html { scroll-behavior: smooth; }
@@ -758,7 +758,7 @@
     var avail = p.available_from && p.is_available === false
       ? '<span class="m-badge m-badge-muted">Available ' + esc(p.available_from) + "</span>"
       : '<span class="m-badge m-badge-ok">Available Now</span>';
-    var typeLine = [p.property_type, p.room_type].filter(Boolean).join(" &middot; ");
+    var typeLine = [p.property_type, p.room_type].filter(Boolean).join(" \u00B7 ");
     return (
       '<article class="m-card">' +
         '<a class="m-overlay" href="/property.php?id=' + esc(p.id) + '" aria-label="View ' + esc(p.title || 'property') + '"></a>' +
@@ -770,7 +770,7 @@
             '<div class="m-loc"><i class="fas fa-location-dot"></i> ' + esc(p.city || "") + (p.state ? ", " + esc(p.state) : "") + '</div>' +
           '</div>' +
           '<div class="m-meta">' + esc(typeLine) + '</div>' +
-          (amens ? '<div class="m-amens">' + amens + "</div>" : "") +
+          '<div class="m-amens">' + amens + "</div>" +
           '<div class="m-foot">' +
             '<span class="m-price">' + money(p.rent_amount) + '<em>/mo</em></span>' +
             '<span class="m-cta">View Details <i class="fas fa-arrow-right"></i></span>' +

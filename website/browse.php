@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/assets/css/premium.css?v=26">
-  <link rel="stylesheet" href="/assets/css/rental.css?v=1">
+  <link rel="stylesheet" href="/assets/css/premium.css?v=27">
+  <link rel="stylesheet" href="/assets/css/rental.css?v=2">
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overflow-x: hidden; }
@@ -226,7 +226,7 @@
 <script src="/assets/js/bg-animation.js"></script>
 <script src="/assets/js/social-links.js?v=2"></script>
 <script src="/assets/js/contact-form.js?v=1"></script>
-<script src="/assets/js/rental.js?v=1"></script>
+<script src="/assets/js/rental.js?v=2"></script>
 <script>
 (function(){
   var btn=document.getElementById('navToggle'),menu=document.getElementById('navMenuMobile');

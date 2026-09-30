@@ -115,7 +115,7 @@
             '<h3>' + esc(p.title || "Property") + "</h3>" +
             '<div class="rent-loc"><i class="fas fa-location-dot"></i> ' + esc(p.city || "") + (p.state ? ", " + esc(p.state) : "") + "</div>" +
             '<div class="rent-meta">' + esc(typeRow.join(" · ")) + "</div>" +
-            (amens ? '<div class="rent-amens">' + amens + "</div>" : "") +
+            '<div class="rent-amens">' + amens + "</div>" +
             '<div class="rent-foot">' +
               '<span class="rent-price">' + money(p.rent_amount) + '<em>/mo</em></span>' +
               '<span class="rent-view">View <i class="fas fa-arrow-right"></i></span>' +

@@ -2487,6 +2487,7 @@ body .navbar.hero-nav:not(.scrolled) .nav-toggle { color: #fff; border-color: rg
 
 .m-card {
   position: relative;
+  display: flex; flex-direction: column;
   background: #0F1524; border: 1px solid #1E293B; border-radius: 20px; overflow: hidden;
   box-shadow: 0 2px 10px rgba(0,0,0,0.25);
   transition: transform 0.3s cubic-bezier(0.16,1,0.3,1), box-shadow 0.3s ease, border-color 0.3s ease;
@@ -2519,7 +2520,7 @@ body .navbar.hero-nav:not(.scrolled) .nav-toggle { color: #fff; border-color: rg
 :root:not([data-theme="dark"]) .m-media i { color: #94A3B8; }
 .m-fallback { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
 
-.m-body { padding: 18px 18px 20px; }
+.m-body { padding: 18px 18px 20px; display: flex; flex-direction: column; flex: 1; }
 .m-top h3 { font-size: 1.05rem; font-weight: 600; color: #F1F5F9; margin-bottom: 4px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root:not([data-theme="dark"]) .m-top h3 { color: #0F172A; }
 .m-loc { font-size: 0.82rem; color: #94A3B8; }
@@ -2527,10 +2528,10 @@ body .navbar.hero-nav:not(.scrolled) .nav-toggle { color: #fff; border-color: rg
 .m-loc i { color: #818CF8; margin-right: 4px; }
 .m-meta { margin-top: 10px; font-size: 0.8rem; color: #E2E8F0; font-weight: 500; }
 :root:not([data-theme="dark"]) .m-meta { color: #334155; }
-.m-amens { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.m-amens { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; min-height: 26px; margin-bottom: 8px; }
 .m-amen { font-size: 0.72rem; font-weight: 500; color: #CBD5E1; background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.2); padding: 3px 10px; border-radius: 999px; }
 :root:not([data-theme="dark"]) .m-amen { color: #4338CA; background: rgba(79,70,229,0.08); border-color: rgba(79,70,229,0.18); }
-.m-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); }
+.m-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); }
 :root:not([data-theme="dark"]) .m-foot { border-top-color: #EEF2F8; }
 .m-price { font-size: 1.12rem; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
 :root:not([data-theme="dark"]) .m-price { color: #0F172A; }
