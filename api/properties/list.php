@@ -7,7 +7,14 @@
  * Query params (all optional):
  *   page, per_page, city, property_type_id, room_type_id,
  *   min_rent, max_rent, furnishing_status, is_available,
- *   sort_by (newest|price_low|price_high|rating), owner_id
+ *   sort_by (newest|price_low|price_high|rating)
+ *
+ * Authorization (owner management inventory vs public marketplace):
+ *   owner  -> always scoped to the JWT identity; any other owner_id is
+ *             rejected 403. May request any status (e.g. status=all).
+ *   admin  -> may filter by owner_id / status (moderation).
+ *   other  -> public marketplace only: active listings, no owner_id.
+ *             Anything else is rejected 403.
  *
  * Response: paginated properties with images, amenities, owner info
  */
@@ -33,8 +40,34 @@ try {
     $furnishing = trim($_GET['furnishing_status'] ?? '');
     $available  = isset($_GET['is_available']) ? (int) $_GET['is_available'] : -1;
     $sortBy     = trim($_GET['sort_by'] ?? 'newest');
-    $ownerId    = (int) ($_GET['owner_id'] ?? 0);
+    $requestedOwnerId = (int) ($_GET['owner_id'] ?? 0);
+    $ownerId    = $requestedOwnerId;
     $status     = trim($_GET['status'] ?? 'active');
+
+    // ─── Authorization scope ─────────────────────────────────
+    // owner_id is a client-supplied filter, so it must never decide who may
+    // read whose inventory. Owners are scoped by the JWT identity only.
+    $viewer  = Auth::optionalAuth();
+    $role    = $viewer['role'] ?? null;
+    $isOwner = $role === 'owner';
+    $isAdmin = $role === 'admin';
+
+    if ($isOwner) {
+        // Reject cross-owner access instead of silently returning own rows.
+        if ($requestedOwnerId > 0 && $requestedOwnerId !== (int) $viewer['id']) {
+            sendForbidden('You can only view your own properties.');
+        }
+        $ownerId = (int) $viewer['id'];
+    } elseif (!$isAdmin) {
+        // Guests, students and service providers only get the public
+        // marketplace: no owner filter and no unpublished inventory.
+        if ($requestedOwnerId > 0) {
+            sendForbidden('You do not have permission to view owner inventory.');
+        }
+        if ($status !== 'active') {
+            sendForbidden('You do not have permission to view unpublished properties.');
+        }
+    }
 
     // ─── Build WHERE ────────────────────────────────────────
     $where  = [];

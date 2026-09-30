@@ -247,7 +247,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
               if (success && mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Property deleted'), backgroundColor: AppColors.secondary));
-                context.go('/home');
+                context.go('/properties');
               }
             },
             child: const Text('Delete', style: TextStyle(color: AppColors.error)),

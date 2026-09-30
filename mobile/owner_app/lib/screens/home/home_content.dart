@@ -21,14 +21,21 @@ class HomeContent extends ConsumerStatefulWidget {
 }
 
 class _HomeContentState extends ConsumerState<HomeContent> {
+  Future<void> _loadAll() async {
+    await Future.wait([
+      ref.read(propertyProvider.notifier).fetchMyProperties(refresh: true),
+      ref.read(bookingProvider.notifier).fetchIncomingBookings(),
+      ref.read(subscriptionProvider.notifier).fetchCurrentSubscription(),
+      ref.read(dashboardProvider.notifier).fetchDashboard(),
+      ref.read(notificationProvider.notifier).fetchUnreadCount(),
+    ]);
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(propertyProvider.notifier).fetchMyProperties(refresh: true);
-      ref.read(bookingProvider.notifier).fetchIncomingBookings();
-      ref.read(subscriptionProvider.notifier).fetchCurrentSubscription();
-      ref.read(dashboardProvider.notifier).fetchDashboard();
+      if (mounted) _loadAll();
     });
   }
 
@@ -40,14 +47,13 @@ class _HomeContentState extends ConsumerState<HomeContent> {
     final subState = ref.watch(subscriptionProvider);
     final dashState = ref.watch(dashboardProvider);
     final user = authState.user;
+    final hasError = propertyState.error != null ||
+        bookingState.error != null ||
+        subState.error != null ||
+        dashState.error != null;
 
     return RefreshIndicator(
-      onRefresh: () async {
-        await ref.read(propertyProvider.notifier).fetchMyProperties(refresh: true);
-        await ref.read(bookingProvider.notifier).fetchIncomingBookings();
-        await ref.read(subscriptionProvider.notifier).fetchCurrentSubscription();
-        await ref.read(dashboardProvider.notifier).fetchDashboard();
-      },
+      onRefresh: _loadAll,
       child: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
@@ -141,17 +147,23 @@ class _HomeContentState extends ConsumerState<HomeContent> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (hasError) ...[
+                    _DashboardErrorBanner(onRetry: _loadAll),
+                    const SizedBox(height: 12),
+                  ],
                   const Text('Overview', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(child: StatsCard(
                         title: 'Properties', value: '${propertyState.properties.length}',
-                        icon: Icons.business, color: AppColors.primary)),
+                        icon: Icons.business, color: AppColors.primary,
+                        onTap: () => context.push('/properties'))),
                       const SizedBox(width: 12),
                       Expanded(child: StatsCard(
                         title: 'Bookings', value: '${bookingState.bookings.length}',
-                        icon: Icons.calendar_today, color: AppColors.secondary)),
+                        icon: Icons.calendar_today, color: AppColors.secondary,
+                        onTap: () => context.go('/bookings'))),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -168,46 +180,53 @@ class _HomeContentState extends ConsumerState<HomeContent> {
                   ),
                   const SizedBox(height: 16),
                   Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: AppColors.secondary.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(8),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => context.push('/wallet'),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.secondary.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Icon(Icons.account_balance_wallet, color: AppColors.secondary, size: 20),
                                 ),
-                                child: const Icon(Icons.account_balance_wallet, color: AppColors.secondary, size: 20),
-                              ),
-                              const SizedBox(width: 12),
-                              const Text('Earnings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(child: _earningsItem(
-                                'Total Revenue',
-                                '${AppConstants.defaultCurrency}${dashState.totalRevenue.toStringAsFixed(0)}',
-                                AppColors.secondary,
-                              )),
-                              Expanded(child: _earningsItem(
-                                'Active',
-                                '${dashState.totalBookings - dashState.completedBookings - dashState.pendingBookings}',
-                                AppColors.primary,
-                              )),
-                              Expanded(child: _earningsItem(
-                                'Completed',
-                                '${dashState.completedBookings}',
-                                AppColors.accent,
-                              )),
-                            ],
-                          ),
-                        ],
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Text('Earnings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                                ),
+                                const Icon(Icons.chevron_right, color: AppColors.grey),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(child: _earningsItem(
+                                  'Total Revenue',
+                                  '${AppConstants.defaultCurrency}${dashState.totalRevenue.toStringAsFixed(0)}',
+                                  AppColors.secondary,
+                                )),
+                                Expanded(child: _earningsItem(
+                                  'Active',
+                                  '${dashState.totalBookings - dashState.completedBookings - dashState.pendingBookings}',
+                                  AppColors.primary,
+                                )),
+                                Expanded(child: _earningsItem(
+                                  'Completed',
+                                  '${dashState.completedBookings}',
+                                  AppColors.accent,
+                                )),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -303,6 +322,42 @@ class _HomeContentState extends ConsumerState<HomeContent> {
         const SizedBox(height: 4),
         Text(label, style: TextStyle(color: AppColors.grey, fontSize: 12), textAlign: TextAlign.center),
       ],
+    );
+  }
+}
+
+class _DashboardErrorBanner extends StatelessWidget {
+  final Future<void> Function() onRetry;
+
+  const _DashboardErrorBanner({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off_outlined, size: 18, color: AppColors.error),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              "Couldn't load your dashboard. Pull down to retry.",
+              style: TextStyle(color: AppColors.error, fontSize: 13),
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
     );
   }
 }

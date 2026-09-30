@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../config/constants.dart';
 import '../../config/theme.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/notification_provider.dart';
 import '../../providers/verification_provider.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -20,6 +21,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(verificationProvider.notifier).checkStatus();
+      ref.read(notificationProvider.notifier).fetchUnreadCount();
     });
   }
 
@@ -28,6 +30,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final authState = ref.watch(authProvider);
     final user = authState.user;
     final vState = ref.watch(verificationProvider);
+    final unreadCount = ref.watch(notificationProvider).unreadCount;
     final showVerified = (vState.verification?.isVerified ?? false) || user?.isVerified == true;
 
     return Scaffold(
@@ -96,9 +99,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             const SizedBox(height: 8),
             _menuTile(context, Icons.edit_outlined, 'Edit Profile', () => context.push('/edit-profile')),
             _menuTile(context, Icons.verified_user_outlined, 'Verification', () => context.push('/verification')),
+            _menuTile(context, Icons.account_balance_wallet_outlined, 'Wallet', () => context.push('/wallet')),
             _menuTile(context, Icons.credit_card_outlined, 'Subscription', () => context.push('/subscription')),
             _menuTile(context, Icons.star_outline, 'Reviews', () => context.push('/reviews')),
-            _menuTile(context, Icons.business_outlined, 'My Properties', () => context.go('/home')),
+            _menuTile(
+              context,
+              Icons.notifications_outlined,
+              'Notifications',
+              () => context.push('/notifications'),
+              trailing: Badge(
+                isLabelVisible: unreadCount > 0,
+                label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
+                child: Icon(Icons.chevron_right, color: AppColors.grey),
+              ),
+            ),
+            _menuTile(context, Icons.business_outlined, 'My Properties', () => context.go('/properties')),
             _menuTile(context, Icons.chat_bubble_outline, 'Messages', () => context.go('/messages')),
             _menuTile(context, Icons.help_outline, 'Help & Support', () => context.push('/help')),
             _menuTile(context, Icons.language, 'Web Page', () {
@@ -124,10 +139,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                     TextButton(
-                      onPressed: () {
+                      onPressed: () async {
                         Navigator.pop(ctx);
-                        ref.read(authProvider.notifier).logout();
-                        context.go('/login');
+                        await ref.read(authProvider.notifier).logout();
+                        if (context.mounted) context.go('/login');
                       },
                       child: const Text('Logout', style: TextStyle(color: AppColors.error)),
                     ),
@@ -149,14 +164,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  Widget _menuTile(BuildContext context, IconData icon, String title, VoidCallback onTap, {bool isDestructive = false}) {
+  Widget _menuTile(BuildContext context, IconData icon, String title, VoidCallback onTap, {bool isDestructive = false, Widget? trailing}) {
     return ListTile(
       leading: Icon(icon, color: isDestructive ? AppColors.error : AppColors.dark),
       title: Text(title, style: TextStyle(
         color: isDestructive ? AppColors.error : AppColors.dark,
         fontWeight: FontWeight.w500,
       )),
-      trailing: Icon(Icons.chevron_right, color: AppColors.grey),
+      trailing: trailing ?? Icon(Icons.chevron_right, color: AppColors.grey),
       onTap: onTap,
     );
   }

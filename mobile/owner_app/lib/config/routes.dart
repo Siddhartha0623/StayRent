@@ -9,6 +9,7 @@ import '../screens/auth/signup_screen.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/otp_verification_screen.dart';
 import '../screens/home/home_screen.dart';
+import '../screens/home/home_content.dart';
 import '../screens/property/property_list_screen.dart';
 import '../screens/property/add_property_screen.dart';
 import '../screens/property/property_detail_screen.dart';
@@ -26,15 +27,17 @@ import '../screens/notifications/notifications_screen.dart';
 import '../screens/help/help_support_screen.dart';
 import '../screens/tenancy/tenancies_screen.dart';
 import '../screens/tenancy/tenancy_detail_screen.dart';
+import '../screens/wallet/wallet_screen.dart';
+import '../screens/wallet/withdraw_screen.dart';
+import '../screens/wallet/payout_accounts_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _shellNavigatorKey = GlobalKey<NavigatorState>();
 
-final routerProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
-    navigatorKey: _rootNavigatorKey,
-    initialLocation: '/',
-    routes: [
+/// Single source of truth for the owner navigation graph. Exposed so the
+/// route table itself can be exercised in tests.
+List<RouteBase> buildAppRoutes() {
+  return [
       GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(path: '/signup', builder: (context, state) => const SignupScreen()),
@@ -50,7 +53,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         navigatorKey: _shellNavigatorKey,
         builder: (context, state, child) => HomeScreen(child: child),
         routes: [
-          GoRoute(path: '/home', builder: (context, state) => const PropertyListScreen()),
+          GoRoute(path: '/home', builder: (context, state) => const HomeContent()),
+          GoRoute(path: '/properties', builder: (context, state) => const PropertyListScreen()),
           GoRoute(path: '/bookings', builder: (context, state) => const BookingsScreen()),
           GoRoute(path: '/tenancies', builder: (context, state) => const TenanciesScreen()),
           GoRoute(path: '/messages', builder: (context, state) => const ConversationsScreen()),
@@ -65,12 +69,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/reviews', builder: (context, state) => const ReviewsScreen()),
       GoRoute(path: '/subscription', builder: (context, state) => const SubscriptionScreen()),
       GoRoute(path: '/verification', builder: (context, state) => const VerificationScreen()),
+      GoRoute(path: '/wallet', builder: (context, state) => const WalletScreen()),
+      GoRoute(path: '/wallet/withdraw', builder: (context, state) => const WithdrawScreen()),
+      GoRoute(path: '/wallet/payout-accounts', builder: (context, state) => const PayoutAccountsScreen()),
       GoRoute(path: '/chat/:id', builder: (context, state) => ChatScreen(conversationId: state.pathParameters['id']!)),
       GoRoute(path: '/profile', builder: (context, state) => const ProfileScreen()),
       GoRoute(path: '/edit-profile', builder: (context, state) => const EditProfileScreen()),
       GoRoute(path: '/notifications', builder: (context, state) => const NotificationsScreen()),
       GoRoute(path: '/help', builder: (context, state) => const HelpSupportScreen()),
-    ],
+  ];
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  return GoRouter(
+    navigatorKey: _rootNavigatorKey,
+    initialLocation: '/',
+    routes: buildAppRoutes(),
     redirect: (context, state) async {
       final token = await Storage.getToken();
       final isAuthRoute = state.matchedLocation == '/login' ||
