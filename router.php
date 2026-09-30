@@ -7,6 +7,93 @@
 $uri = urldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
 
 /**
+ * Safely resolve a request path inside a base directory.
+ *
+ * Rejects `..` traversal (raw, URL-encoded and multi-encoded), dotfiles
+ * (`.env`, `.htaccess`, `.git`, ...), Windows `\` separators and NUL bytes,
+ * then confirms the realpath is still inside $baseDir so symlinks cannot
+ * escape either.
+ *
+ * @return string|null Absolute path of an existing regular file, or null.
+ *                      $reason is 'forbidden' (malicious path) or 'missing'.
+ */
+function sr_resolve_within(string $baseDir, string $relative, ?string &$reason = null): ?string
+{
+    $reason = 'missing';
+
+    if (str_contains($relative, "\0")) {
+        $reason = 'forbidden';
+        return null;
+    }
+
+    // Decode repeatedly so %2f, %252f and deeper nestings are all inspected.
+    $decoded = $relative;
+    for ($i = 0; $i < 3; $i++) {
+        $next = rawurldecode($decoded);
+        if ($next === $decoded) {
+            break;
+        }
+        $decoded = $next;
+        if (str_contains($decoded, "\0")) {
+            $reason = 'forbidden';
+            return null;
+        }
+    }
+
+    // '\' is a path separator on Windows, so normalise before validating.
+    $path = ltrim(str_replace('\\', '/', $decoded), '/');
+    $path = rtrim($path, '/');
+    if ($path === '') {
+        return null;
+    }
+
+    foreach (explode('/', $path) as $segment) {
+        // Rejects '..', '.' and dotfiles in one check (dot-prefixed only, so
+        // legitimate names like 'photo.1.jpg' keep working).
+        if ($segment === '' || $segment[0] === '.') {
+            $reason = 'forbidden';
+            return null;
+        }
+    }
+
+    $base = realpath($baseDir);
+    if ($base === false) {
+        $reason = 'forbidden';
+        return null;
+    }
+
+    $real = realpath($base . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $path));
+    if ($real === false || !is_file($real)) {
+        return null;
+    }
+
+    $prefix = rtrim($base, '\\/') . DIRECTORY_SEPARATOR;
+    if (strncmp($real, $prefix, strlen($prefix)) !== 0) {
+        $reason = 'forbidden';
+        return null;
+    }
+
+    return $real;
+}
+
+/**
+ * Reject a path with a generic response.
+ *
+ * Never echoes the requested path, the resolved path or the failure reason,
+ * so a probe cannot map the filesystem or infer file existence.
+ */
+function sr_reject_path(string $reason, string $message, string $contentType = 'application/json'): void
+{
+    http_response_code($reason === 'forbidden' ? 403 : 404);
+    header('Content-Type: ' . $contentType);
+    if ($contentType === 'application/json') {
+        echo json_encode(['success' => false, 'message' => $message]);
+    } else {
+        echo $message;
+    }
+}
+
+/**
  * Send a redirect response (legacy URL forwarders use 301).
  */
 function sr_redirect(string $url, int $code = 301): void
@@ -91,33 +178,60 @@ if (preg_match('#^/api/properties/(\d+)/images(?:/(\d+))?$#', $uri, $m)) {
     return require __DIR__ . '/api/properties/images.php';
 }
 
-// API routes — serve from api/ folder
-if (preg_match('#^/api(/.*)$#', $uri, $matches)) {
-    $file = __DIR__ . '/api' . $matches[1];
-    if (is_file($file)) {
-        $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-        $mimeTypes = [
-            'php'  => 'text/html',
-            'json' => 'application/json',
-            'css'  => 'text/css',
-            'js'   => 'application/javascript',
-            'png'  => 'image/png',
-            'jpg'  => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'gif'  => 'image/gif',
-            'svg'  => 'image/svg+xml',
-            'ico'  => 'image/x-icon',
-        ];
-        if ($ext === 'php') {
-            return false;
-        }
-        header('Content-Type: ' . ($mimeTypes[$ext] ?? 'application/octet-stream'));
-        readfile($file);
+// Static uploads (property / profile / service / food images).
+// Resolved strictly inside api/uploads: traversal and dotfiles are rejected
+// with 403, anything outside the upload tree is unreachable.
+if (preg_match('#^/api/uploads(/.*)$#', $uri, $matches)) {
+    $reason = null;
+    $file = sr_resolve_within(__DIR__ . '/api/uploads', $matches[1], $reason);
+    if ($file === null) {
+        sr_reject_path($reason, 'Not found');
         return;
     }
-    http_response_code(404);
-    header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'message' => 'API endpoint not found']);
+    $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+    $mimeTypes = [
+        'png'  => 'image/png',
+        'jpg'  => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'gif'  => 'image/gif',
+        'svg'  => 'image/svg+xml',
+        'webp' => 'image/webp',
+        'ico'  => 'image/x-icon',
+        'pdf'  => 'application/pdf',
+    ];
+    header('Content-Type: ' . ($mimeTypes[$ext] ?? 'application/octet-stream'));
+    readfile($file);
+    return;
+}
+
+// API routes — serve from api/ folder
+if (preg_match('#^/api(/.*)$#', $uri, $matches)) {
+    $reason = null;
+    $file = sr_resolve_within(__DIR__ . '/api', $matches[1], $reason);
+    if ($file === null) {
+        // Missing endpoints keep their original message; malicious paths get
+        // the same generic body so nothing about the filesystem leaks.
+        sr_reject_path($reason, $reason === 'forbidden' ? 'Not found' : 'API endpoint not found');
+        return;
+    }
+    $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+    $mimeTypes = [
+        'php'  => 'text/html',
+        'json' => 'application/json',
+        'css'  => 'text/css',
+        'js'   => 'application/javascript',
+        'png'  => 'image/png',
+        'jpg'  => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'gif'  => 'image/gif',
+        'svg'  => 'image/svg+xml',
+        'ico'  => 'image/x-icon',
+    ];
+    if ($ext === 'php') {
+        return false;
+    }
+    header('Content-Type: ' . ($mimeTypes[$ext] ?? 'application/octet-stream'));
+    readfile($file);
     return;
 }
 
@@ -137,9 +251,16 @@ if (preg_match('#^/admin(/.*)$#', $uri, $matches)) {
     } elseif (preg_match('#^/auth/([a-z_]+)$#', $sub, $tm)) {
         $sub = '/auth/' . $tm[1] . '.php';
     }
-    $file = __DIR__ . '/admin' . $sub;
+    $file = null;
     if ($sub === '' || $sub === '/') {
         $file = __DIR__ . '/admin/index.php';
+    } else {
+        $reason = null;
+        $file = sr_resolve_within(__DIR__ . '/admin', $sub, $reason);
+        if ($file === null) {
+            sr_reject_path($reason, 'Not Found', 'text/plain');
+            return;
+        }
     }
     if (is_file($file)) {
         $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
@@ -176,9 +297,16 @@ if (preg_match('#^/admin(/.*)$#', $uri, $matches)) {
 // Services routes — serve from services/ folder (Service Provider Portal)
 if (preg_match('#^/services(/.*)$#', $uri, $matches)) {
     $sub = $matches[1];
-    $file = __DIR__ . '/services' . $sub;
+    $file = null;
     if ($sub === '' || $sub === '/') {
         $file = __DIR__ . '/services/dashboard.php';
+    } else {
+        $reason = null;
+        $file = sr_resolve_within(__DIR__ . '/services', $sub, $reason);
+        if ($file === null) {
+            sr_reject_path($reason, 'Not Found', 'text/plain');
+            return;
+        }
     }
     if (is_file($file)) {
         $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
@@ -222,9 +350,16 @@ if (strpos($uri, '/website/') === 0) {
 }
 
 // Website routes — serve from website/ folder
-$websiteFile = __DIR__ . '/website' . $uri;
+$websiteFile = null;
 if ($uri === '/' || $uri === '') {
     $websiteFile = __DIR__ . '/website/index.php';
+} else {
+    $reason = null;
+    $websiteFile = sr_resolve_within(__DIR__ . '/website', $uri, $reason);
+    if ($websiteFile === null) {
+        sr_reject_path($reason, 'Not Found', 'text/plain');
+        return;
+    }
 }
 
 if (is_file($websiteFile)) {
