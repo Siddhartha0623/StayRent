@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/property.dart';
+import '../services/api_service.dart';
 import '../services/property_service.dart';
 
 class PropertyState {
@@ -32,6 +35,18 @@ class PropertyState {
       hasMore: hasMore ?? this.hasMore,
     );
   }
+}
+
+/// Outcome of a create attempt: either the new property id, or the messages
+/// the server returned (keyed by field when it sent field-level errors).
+class PropertyCreateResult {
+  final int? id;
+  final String? message;
+  final Map<String, dynamic>? fieldErrors;
+
+  const PropertyCreateResult({this.id, this.message, this.fieldErrors});
+
+  bool get isSuccess => id != null;
 }
 
 class PropertyNotifier extends StateNotifier<PropertyState> {
@@ -79,6 +94,33 @@ class PropertyNotifier extends StateNotifier<PropertyState> {
       return result['id'] as int?;
     } catch (e) {
       return null;
+    }
+  }
+
+  /// Creates a property together with its photos, reporting the server's
+  /// validation errors (keyed by field) so the form can show them inline.
+  Future<PropertyCreateResult> createPropertyWithImages(
+    Map<String, dynamic> data,
+    List<File> files, {
+    required List<String> categories,
+  }) async {
+    try {
+      final result = await _service.createPropertyWithImages(
+        data,
+        files,
+        categories: categories,
+      );
+      await fetchMyProperties(refresh: true);
+      return PropertyCreateResult(id: result['id'] as int?);
+    } on ApiException catch (e) {
+      return PropertyCreateResult(
+        message: e.statusCode == 422 && e.errors != null && e.errors!.isNotEmpty
+            ? e.errors!.values.join('\n')
+            : e.message,
+        fieldErrors: e.errors,
+      );
+    } catch (e) {
+      return PropertyCreateResult(message: 'Failed to create property');
     }
   }
 

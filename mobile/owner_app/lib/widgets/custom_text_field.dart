@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class CustomTextField extends StatelessWidget {
   final TextEditingController controller;
@@ -10,6 +11,8 @@ class CustomTextField extends StatelessWidget {
   final int maxLines;
   final String? Function(String?)? validator;
   final bool enabled;
+  final ValueChanged<String>? onChanged;
+  final List<TextInputFormatter>? inputFormatters;
 
   const CustomTextField({
     super.key,
@@ -22,6 +25,8 @@ class CustomTextField extends StatelessWidget {
     this.maxLines = 1,
     this.validator,
     this.enabled = true,
+    this.onChanged,
+    this.inputFormatters,
   });
 
   @override
@@ -33,6 +38,8 @@ class CustomTextField extends StatelessWidget {
       maxLines: maxLines,
       validator: validator,
       enabled: enabled,
+      onChanged: onChanged,
+      inputFormatters: inputFormatters,
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: prefixIcon != null ? Icon(prefixIcon) : null,

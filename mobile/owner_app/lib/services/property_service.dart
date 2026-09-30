@@ -35,6 +35,49 @@ class PropertyService {
     return unwrapped is Map<String, dynamic> ? unwrapped : response.data;
   }
 
+  /// Creates a property with its photos in a single multipart request.
+  ///
+  /// `create.php` requires at least one photo and validates the per-category
+  /// counts on the same request, so the photos cannot be uploaded afterwards.
+  /// Scalar values are sent as form fields under the names the endpoint reads
+  /// (`property_type_id`, `room_type_id`, `amenity_ids`, ...).
+  Future<Map<String, dynamic>> createPropertyWithImages(
+    Map<String, dynamic> data,
+    List<File> files, {
+    required List<String> categories,
+  }) async {
+    if (files.isEmpty) {
+      throw ArgumentError('At least one property photo is required');
+    }
+    if (files.length != categories.length) {
+      throw ArgumentError('Each property photo needs a category');
+    }
+    final formData = FormData();
+    data.forEach((key, value) {
+      if (value == null) return;
+      if (value is List) {
+        for (final item in value) {
+          formData.fields.add(MapEntry('$key[]', '$item'));
+        }
+      } else {
+        formData.fields.add(MapEntry(key, '$value'));
+      }
+    });
+    for (var i = 0; i < files.length; i++) {
+      formData.files.add(MapEntry(
+        'images[]',
+        await MultipartFile.fromFile(files[i].path),
+      ));
+      formData.fields.add(MapEntry('categories[]', categories[i]));
+    }
+    final response = await _api.upload(
+      ApiConstants.createProperty,
+      formData: formData,
+    );
+    final unwrapped = _api.extractData(response);
+    return unwrapped is Map<String, dynamic> ? unwrapped : response.data;
+  }
+
   Future<Map<String, dynamic>> updateProperty(String id, Map<String, dynamic> data) async {
     final response = await _api.post(ApiConstants.updateProperty(id), data: data);
     final unwrapped = _api.extractData(response);

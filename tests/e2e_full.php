@@ -475,9 +475,29 @@ if ($oTok !== '') {
     $newPropId = $okj['data']['id'] ?? 0;
     record(($rOk['status'] === 201) && $newPropId > 0, 'P2 valid property created (pending)', "id=$newPropId");
     if ($newPropId > 0) {
-        $detail2 = http('GET', "$BASE/api/properties/detail.php?id=$newPropId");
+        $detail2 = http('GET', "$BASE/api/properties/detail.php?id=$newPropId", ['headers' => $oh]);
         $d2 = jsonBody($detail2['body']);
-        record(($detail2['status'] === 200), 'P2 new property detail retrievable');
+        record(($detail2['status'] === 200), 'P2 new property detail retrievable (owner)');
+        // A pending listing must not be readable by guessing the id
+        $detailPub = http('GET', "$BASE/api/properties/detail.php?id=$newPropId");
+        expectStatus('P2 pending property hidden from public detail', $detailPub, [404]);
+        $dPub = jsonBody($detailPub['body']);
+        record(!isset($dPub['data']), 'P2 public detail returns no property payload');
+        // Foreign / non-owner roles must not reach the management data either
+        if ($sTok !== '') {
+            $detailStudent = http('GET', "$BASE/api/properties/detail.php?id=$newPropId", ['headers' => ['Authorization: Bearer ' . $sTok]]);
+            expectStatus('P2 student denied another pending property detail', $detailStudent, [404]);
+        }
+        // Public responses must never carry owner contact data
+        $activePub = http('GET', "$BASE/api/properties/list.php?per_page=1");
+        $apub = jsonBody($activePub['body']);
+        $pubId = $apub['data']['items'][0]['id'] ?? 0;
+        if ($pubId > 0) {
+            $pubDetail = http('GET', "$BASE/api/properties/detail.php?id=$pubId");
+            $pd = jsonBody($pubDetail['body']);
+            record(($pubDetail['status'] === 200), 'P2 public active property detail readable', "id=$pubId");
+            record(!isset($pd['data']['owner']['phone']), 'P2 public detail hides owner phone');
+        }
         // Verify images stored by category
         $cats2 = [];
         foreach (($d2['data']['images'] ?? []) as $im) { $cats2[$im['category']] = ($cats2[$im['category']] ?? 0) + 1; }
