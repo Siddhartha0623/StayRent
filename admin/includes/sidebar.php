@@ -18,6 +18,7 @@ $navItems = [
     ['page' => 'services', 'label' => 'Services', 'icon' => 'fa-tools'],
     ['page' => 'commissions', 'label' => 'Commissions', 'icon' => 'fa-dollar-sign'],
     ['page' => 'withdrawals', 'label' => 'Withdrawals', 'icon' => 'fa-money-bill-wave'],
+    ['page' => 'owner_withdrawals', 'label' => 'Owner Payouts', 'icon' => 'fa-hand-holding-dollar'],
     ['page' => 'platform_withdrawals', 'label' => 'Platform Commission', 'icon' => 'fa-coins'],
     ['page' => 'subscriptions', 'label' => 'Subscriptions', 'icon' => 'fa-credit-card'],
     ['page' => 'complaints', 'label' => 'Complaints', 'icon' => 'fa-exclamation-triangle'],
