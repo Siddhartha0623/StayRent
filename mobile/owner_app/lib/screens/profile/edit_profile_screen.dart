@@ -21,7 +21,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late TextEditingController _nameController;
   late TextEditingController _phoneController;
   late TextEditingController _locationController;
+  late String _initialName;
+  late String _initialPhone;
+  late String _initialLocation;
   bool _loading = false;
+  bool _saved = false;
+  bool _discardDialogOpen = false;
   File? _pickedImage;
   final _profileService = ProfileService();
   final _picker = ImagePicker();
@@ -33,6 +38,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _nameController = TextEditingController(text: user?.fullName ?? '');
     _phoneController = TextEditingController(text: user?.phone ?? '');
     _locationController = TextEditingController(text: user?.location ?? '');
+    _initialName = _nameController.text.trim();
+    _initialPhone = _phoneController.text.trim();
+    _initialLocation = _locationController.text.trim();
+    _nameController.addListener(_onFieldChanged);
+    _phoneController.addListener(_onFieldChanged);
+    _locationController.addListener(_onFieldChanged);
   }
 
   @override
@@ -43,6 +54,52 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     super.dispose();
   }
 
+  bool get _isDirty {
+    return _pickedImage != null ||
+        _nameController.text.trim() != _initialName ||
+        _phoneController.text.trim() != _initialPhone ||
+        _locationController.text.trim() != _initialLocation;
+  }
+
+  bool get _canPop => _saved || (!_loading && !_isDirty);
+
+  void _onFieldChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onPopInvoked(bool didPop, Object? result) {
+    if (didPop) return;
+    if (_loading || _saved) return;
+    _confirmDiscard();
+  }
+
+  Future<void> _confirmDiscard() async {
+    if (_discardDialogOpen || !mounted || _loading || _saved) return;
+    setState(() => _discardDialogOpen = true);
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: const Text('Your unsaved changes will be lost.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep Editing'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Discard', style: TextStyle(color: AppColors.error)),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _discardDialogOpen = false);
+    if (discard == true) {
+      context.pop();
+    }
+  }
+
   Future<void> _pickImage() async {
     final image = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
     if (image != null) {
@@ -51,9 +108,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   Future<void> _save() async {
+    if (_loading) return;
     setState(() => _loading = true);
+    Map<String, dynamic>? result;
     try {
-      final result = await _profileService.updateProfile(
+      result = await _profileService.updateProfile(
         fullName: _nameController.text.trim(),
         phone: _phoneController.text.trim(),
       );
@@ -61,40 +120,50 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       if (_pickedImage != null) {
         await _profileService.uploadPhoto(_pickedImage!);
       }
-
-      if (mounted) {
-        final userJson = result['user'];
-        if (userJson != null) {
-          final updatedUser = User.fromJson(userJson);
-          ref.read(authProvider.notifier).updateUser(updatedUser);
-        } else {
-          final current = ref.read(authProvider).user;
-          if (current != null) {
-            ref.read(authProvider.notifier).updateUser(current.copyWith(
-              fullName: _nameController.text.trim(),
-              phone: _phoneController.text.trim(),
-            ));
-          }
-        }
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile updated'), backgroundColor: AppColors.secondary));
-        context.pop();
-      }
     } catch (e) {
       if (mounted) {
+        setState(() {
+          _loading = false;
+          _discardDialogOpen = false;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Update failed: $e'), backgroundColor: AppColors.error));
       }
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      return;
     }
+
+    if (!mounted) return;
+
+    final userJson = result['user'];
+    if (userJson != null) {
+      ref.read(authProvider.notifier).updateUser(User.fromJson(userJson));
+    } else {
+      final current = ref.read(authProvider).user;
+      if (current != null) {
+        ref.read(authProvider.notifier).updateUser(current.copyWith(
+          fullName: _nameController.text.trim(),
+          phone: _phoneController.text.trim(),
+        ));
+      }
+    }
+
+    setState(() {
+      _loading = false;
+      _saved = true;
+      _discardDialogOpen = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Profile updated'), backgroundColor: AppColors.secondary));
+    context.pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).user;
-    return Scaffold(
+    return PopScope(
+      canPop: _canPop,
+      onPopInvokedWithResult: _onPopInvoked,
+      child: Scaffold(
       appBar: AppBar(title: const Text('Edit Profile')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -145,6 +214,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             CustomButton(text: 'Save Changes', isLoading: _loading, onPressed: _save),
           ],
         ),
+      ),
       ),
     );
   }
