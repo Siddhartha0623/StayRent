@@ -117,6 +117,15 @@ class ApiConstants {
   // Owner Dashboard
   static const String ownerDashboard = '/owner/dashboard.php';
 
+  // Owner Wallet & Withdrawals
+  static const String walletBalance = '/owner-wallet/balance.php';
+  static const String walletLedger = '/owner-wallet/ledger.php';
+  static const String walletWithdrawals = '/owner-wallet/withdrawals.php';
+  static String walletWithdrawalStatus(int id) => '/owner-wallet/withdrawal-status.php?id=$id';
+  static const String walletWithdraw = '/owner-wallet/withdraw.php';
+  static const String walletCancelWithdrawal = '/owner-wallet/withdrawal-cancel.php';
+  static const String walletPayoutAccounts = '/owner-wallet/payout-accounts.php';
+
   // Health
   static const String health = '/health.php';
 }
