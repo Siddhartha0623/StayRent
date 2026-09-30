@@ -76,7 +76,7 @@ try {
 
     $db->commit();
 
-    sendSuccess(['id' => (int) $subscriptionId, 'status' => 'paused'], 'Subscription paused. Resume it anytime from My Food.');
+    sendSuccess(['id' => (int) $subscriptionId, 'status' => 'paused'], 'Subscription paused. Resume it anytime from My Meals.');
 
 } catch (PDOException $e) {
     if ($db->inTransaction()) {

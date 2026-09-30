@@ -101,7 +101,7 @@
   <div class="svc-tabs">
     <button type="button" class="svc-tab active" data-svc-tab="browse"><i class="fas fa-compass"></i> Browse Services</button>
     <button type="button" class="svc-tab" data-svc-tab="bookings"><i class="fas fa-list-check"></i> My Bookings</button>
-    <button type="button" class="svc-tab" data-svc-tab="food"><i class="fas fa-utensils"></i> My Food</button>
+    <button type="button" class="svc-tab" data-svc-tab="food"><i class="fas fa-utensils"></i> My Meals</button>
   </div>
 
   <!-- ─── Browse ─── -->
