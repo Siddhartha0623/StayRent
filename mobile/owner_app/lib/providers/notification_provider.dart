@@ -83,7 +83,7 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
   }
 
   Future<void> refresh() async {
-    await fetchNotifications();
+    await Future.wait([fetchNotifications(), fetchUnreadCount()]);
   }
 
   Future<void> markAsRead(int id) async {
